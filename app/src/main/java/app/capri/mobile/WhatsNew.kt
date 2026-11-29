@@ -6,11 +6,17 @@ package app.capri.mobile
  * Pure, so it is unit tested.
  */
 object WhatsNew {
-    const val VERSION = 11
+    const val VERSION = 14
 
     class Item(val en: String, val ar: String)
 
     val items = listOf(
+        Item("Prayer reminders: turn on \"Remind me at each prayer\" (Mods tab > Prayer) and she sends a notification and says it when the time comes, or 5, 10 or 15 minutes before. They are put back after a restart and topped up every day.",
+            "تذكير الصلاة: فعّل \"ذكّرني عند كل صلاة\" (تبويب المودات ← الصلاة) وتجيك إشعار وتقولها بوقتها، أو قبلها بـ5 أو 10 أو 15 دقيقة. ترجع بعد إعادة التشغيل وتتجدد كل يوم."),
+        Item("Shard (new in capri-desktop, now here): export her as one .capri-shard file with her notes about you, personality, voice and look settings and your companions, and open it on another phone (or a PC shard here) to put her on it. She asks first and keeps a copy of who she was. Keys and tokens never go in.",
+            "الشارد (جديد بالأصلي وصار عندك): صدّرها بملف واحد .capri-shard فيه ملاحظاتها عنك وشخصيتها وإعدادات صوتها وشكلها ورفقاءك، وافتحه على جوال ثاني (أو شارد من البيسي) عشان تنقلها. تسألك قبل وتحفظ نسخة من حالتها. المفاتيح والتوكنات ما تدخل أبداً."),
+        Item("Prayer times, qibla and the Hijri date, fully offline (no internet, no location): pick your city and method in the Mods tab, then ask \"prayer times\", \"next prayer\", \"when is maghrib\", \"qibla\" or \"hijri date\". 26 Iraqi and Gulf cities plus 8 methods (Umm al-Qura, Gulf, Kuwait, Qatar, Jafari...) and Hanafi Asr. Calculated from the sun, so check your mosque for the exact minute.",
+            "مواقيت الصلاة والقبلة والتاريخ الهجري بدون نت وبدون موقع: اختار مدينتك والطريقة من تبويب المودات، وبعدين اسأل \"مواقيت الصلاة\" أو \"الصلاة الجاية\" أو \"متى المغرب\" أو \"القبلة\" أو \"التاريخ الهجري\". ٢٦ مدينة عراقية وخليجية و٨ طرق حساب والعصر الحنفي. الحساب من الشمس، فتأكد من مسجدك للدقيقة الدقيقة."),
         Item("She now answers maths on her own, instantly and offline: \"15% of 240\", \"2+3*4\", \"5 miles to km\", \"98.6 f to c\", \"1024 mb to gb\" (works in Arabic too, with Arabic digits). Also \"flip a coin\", \"roll a d20\", \"pick a number between 1 and 10\", \"choose between pizza or burgers\", and \"what did you do lately?\" lists her recent actions.",
             "صارت تحل الحسابات بنفسها فوراً وبدون نت: «١٥٪ من ٢٤٠»، «٢+٣*٤»، «5 miles to km»، «98.6 f to c»، «1024 mb to gb» (وبالعربي بعد مع الأرقام العربية). وكمان: «اقلبي عملة»، «ارمي النرد»، «رقم عشوائي بين 1 و 10»، «اختاري بين البيتزا او البرجر»، و«وش سويتي؟» تعرض آخر أفعالها."),
         Item("Say \"undo that\" (or \"put it back\") and she puts back the last torch or volume change she made (within 15 minutes). A companion's own speaking pace is used for her voice.",

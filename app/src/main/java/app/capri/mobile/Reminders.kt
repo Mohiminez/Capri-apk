@@ -71,6 +71,33 @@ object Reminders {
         prefs.putS("reminders", keep.toString())
     }
 
+    /** Takes away every saved reminder whose text starts with [prefix] (and its alarm). */
+    fun removeStarting(ctx: Context, prefix: String) {
+        val prefs = Prefs(ctx)
+        val keep = JSONArray()
+        val list = load(prefs)
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (i in 0 until list.length()) {
+            val o = list.getJSONObject(i)
+            if (o.getString("text").startsWith(prefix)) {
+                try { am.cancel(PendingIntent.getBroadcast(ctx, (o.getLong("at") / 1000).toInt(), Intent(ctx, ReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (e: Throwable) {}
+            } else keep.put(o)
+        }
+        prefs.putS("reminders", keep.toString())
+    }
+
+    /** Puts today's and tomorrow's prayer reminders in place (or takes them away when turned off). Cheap to call often. */
+    fun syncPrayer(ctx: Context) {
+        try {
+            val prefs = Prefs(ctx)
+            removeStarting(ctx, Prayer.MARK)
+            if (!prefs.getB("prayerRemind", false)) return
+            val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+            for ((at, text) in Prayer.plan(java.time.ZonedDateTime.now(), prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), prefs.getI("prayerEarly", 0), L.ar))
+                add(ctx, fmt.format(java.util.Date(at)) + "|" + text)
+        } catch (e: Throwable) { }
+    }
+
     fun done(ctx: Context, at: Long) {
         val prefs = Prefs(ctx)
         val keep = JSONArray()
@@ -162,6 +189,7 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val text = intent.getStringExtra("text") ?: "Reminder"
         Reminders.done(ctx, intent.getLongExtra("at", 0L))
+        if (text.startsWith(Prayer.MARK)) Reminders.syncPrayer(ctx)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("capri_alerts", "Capri reminders", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -172,6 +200,6 @@ class ReminderReceiver : BroadcastReceiver() {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build())
-        speaker?.invoke(L.t("Reminder: $text", "تذكير: $text"))
+        speaker?.invoke(if (text.startsWith(Prayer.MARK)) text.removePrefix(Prayer.MARK) else L.t("Reminder: $text", "تذكير: $text"))
     }
 }

@@ -402,6 +402,7 @@ class ChessActivity : Activity() {
         b.setPadding(dp(2), dp(8), dp(2), dp(8))
         b.background = GradientDrawable().apply { setColor(Night.field); setStroke(dp(1), Night.deepEdge); cornerRadius = dp(18).toFloat() }
         b.foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), null, null)
+        b.contentDescription = label
         b.setOnClickListener(click)
         return b
     }

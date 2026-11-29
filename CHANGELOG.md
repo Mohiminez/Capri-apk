@@ -2,6 +2,18 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
+## Prayer reminders
+- Prayer.plan (pure, tested) + Reminders.syncPrayer: next two days of prayer reminders (text starts with an invisible U+200B mark so they can be replaced without touching yours); prefs prayerRemind, prayerEarly; re-synced on app open, boot, setting change and every time one fires. They use setAlarmClock like other reminders, so the phone shows its alarm icon. VERSION 14.
+
+## Shard
+- Shard.kt (pure, tested): .capri-shard zip (shard.json, settings.json, her/me.md, her/personality.md, mods/<id>.capri-companion) like capri-desktop's; whitelist of settings, key-shaped text scrubbed, entry/size limits, unknown entries ignored. MODS tab > SHARD exports to Downloads; opening a shard from the mod import asks, backs up the current state to filesDir/shards (last 5), then applies. VERSION 13. Desktop's Scanner tags, Night City mode, GIFs in the bubble, 21 more free voice languages not ported (PC-only).
+
+## Prayer
+- Prayer.kt (pure, tested against astral reference values): prayer times for 26 cities and 8 methods plus Hanafi Asr, qibla bearing, Hijri date (Umm al-Qura via HijrahDate), phrase parsing EN/AR. Hooked in QuickAsks via [[prayer:ASK]]; settings section in the Mods tab (prefs prayerCity, prayerMethod, prayerHanafi); guide topic "prayer". VERSION 12.
+
+## Guide
+- In-app guide gained two topics: "quick" (maths, units, dice, open my <kind>, undo, what did you do) and "companions". Chess tool buttons have content descriptions for screen readers.
+
 ## Calc + history
 - Calc.kt (pure, tested): sums with precedence/parentheses/^/sqrt, percentages, unit conversion (length, mass, volume, speed, data, time, temperature), coin, dice (dN), random number, "choose between A or B"; English + Arabic + Arabic-Indic digits; hooked in QuickAsks.match after LocalAsks so no brain call. ActionLog.recentAnswer: "what did you do lately" / "وش سويتي" via [[history:now]]. VERSION 11.
 

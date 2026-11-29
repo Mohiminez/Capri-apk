@@ -97,6 +97,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Reminders.syncPrayer(this)
         Stockfish.prepare(this)
         prefs = Prefs(this)
         freshInstall = prefs.isEmpty()
@@ -1470,6 +1471,80 @@ class MainActivity : Activity() {
     }
 
     // ---- companions: who she talks as (personality only; the sprite stays Capri)
+    private fun shardBytes(): ByteArray {
+        val st = LinkedHashMap<String, Any>()
+        for (k in Shard.SETTINGS) when (val v = prefs.raw(k)) { is Boolean, is Int, is String -> st[k] = v!!; else -> {} }
+        val packs = CompanionStore.installed(this).mapNotNull { p -> CompanionStore.zip(this, p.id)?.let { p.id to it } }.toMap()
+        return Shard.make(st, prefs.getS("notes", ""), prefs.getS("personality", ""), packs, java.time.LocalDate.now().toString())
+    }
+
+    private fun saveDownload(name: String, bytes: ByteArray): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29) { toast(t("Saving to Downloads needs Android 10 or newer.", "الحفظ بالتنزيلات يحتاج أندرويد 10 أو أحدث.")); return false }
+        return try {
+            val cv = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/zip")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            val u = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
+            if (u == null) { toast(t("Couldn't save it.", "ما قدرت أحفظه.")); false } else { contentResolver.openOutputStream(u)?.use { it.write(bytes) }; true }
+        } catch (e: Exception) { toast(t("Couldn't save it.", "ما قدرت أحفظه.")); false }
+    }
+
+    private fun exportShard() {
+        val name = "capri-" + java.time.LocalDate.now() + Shard.EXT
+        if (saveDownload(name, shardBytes())) toast(t("Saved in Downloads: ", "انحفظ بالتنزيلات: ") + name)
+    }
+
+    private fun askShard(bytes: ByteArray) {
+        val c = try { Shard.read(bytes) } catch (e: Shard.Bad) { toast(e.message ?: ""); return }
+        val msg = t("Put this shard on her? Her notes about you, personality, voice and look settings and companions are replaced with the shard's. Your keys, accounts and the rest of this phone's settings stay as they are. Who she is now is saved first in the app, so you can go back.",
+            "تحط هالشارد عليها؟ ملاحظاتها عنك وشخصيتها وإعدادات الصوت والشكل والرفقاء تنبدل بالي بالشارد. مفاتيحك وحساباتك وباقي إعدادات الجوال تبقى. وقبلها يتحفظ نسخة منها الحين بالتطبيق عشان ترجع.")
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(t("Shard", "الشارد")).setMessage(msg)
+            .setPositiveButton(t("PUT IT ON", "طبّقه")) { _, _ -> applyShard(c) }.setNegativeButton(t("Cancel", "إلغاء"), null).show()
+    }
+
+    private fun applyShard(c: Shard.Contents) {
+        try {
+            val dir = java.io.File(filesDir, "shards").also { it.mkdirs() }
+            java.io.File(dir, "before-import-" + System.currentTimeMillis() + Shard.EXT).writeBytes(shardBytes())
+            dir.listFiles()?.sortedBy { it.name }?.dropLast(5)?.forEach { it.delete() }
+            for ((k, v) in c.settings) when (v) { is Boolean -> prefs.putB(k, v); is Int -> prefs.putI(k, v); is String -> prefs.putS(k, v) }
+            prefs.putS("notes", c.notes); prefs.putS("personality", c.personality)
+            var n = 0
+            for ((_, b) in c.companions) try { CompanionStore.install(this, java.io.ByteArrayInputStream(b)); n++ } catch (e: Exception) {}
+            CompanionStore.applyWake(this, prefs)
+            toast(t("Shard on her.", "انلبست الشارد.") + (if (n > 0) " " + t("$n companion(s) added.", "انضاف $n رفيق.") else ""))
+            if (CapriService.running) { stopService(Intent(this, CapriService::class.java)); page.postDelayed({ startForegroundService(Intent(this, CapriService::class.java)) }, 700) }
+            showTab(tab)
+        } catch (e: Exception) { toast(t("Couldn't put the shard on her.", "ما قدرت أطبق الشارد.")) }
+    }
+
+    private fun shardSection(parent: LinearLayout) {
+        val box = section(t("SHARD: CARRY HER TO ANOTHER DEVICE", "الشارد: انقلها لجهاز ثاني"))
+        note(box, t("One .capri-shard file holds her notes about you, personality, voice and look settings and your companions. Keys, accounts and tokens never go in. Open the file from here (or from MODS > import) on another phone to put her on it. The PC app's shards open here too.",
+            "ملف .capri-shard واحد يشيل ملاحظاتها عنك وشخصيتها وإعدادات صوتها وشكلها ورفقاءك. المفاتيح والحسابات والتوكنات ما تدخل أبداً. افتحه على جوال ثاني عشان تنقلها. وشاردات تطبيق البيسي تنفتح هنا بعد."))
+        btn(box, t("EXPORT SHARD TO DOWNLOADS", "صدّر الشارد للتنزيلات"), true) { exportShard() }
+    }
+
+    private fun prayer(parent: LinearLayout) {
+        val box = section(t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"))
+        note(box, t("Offline: no internet and no location. Pick your city and method, then ask her \"prayer times\", \"next prayer\", \"qibla\" or \"hijri date\". It is calculated from the sun, usually within a couple of minutes of the official table, so check your local mosque for the exact time.",
+            "بدون نت وبدون موقع. اختار مدينتك والطريقة، بعدين اسألها \"مواقيت الصلاة\" أو \"الصلاة الجاية\" أو \"القبلة\" أو \"التاريخ الهجري\". الحساب من الشمس وغالباً يفرق دقيقتين عن الجدول الرسمي، فتأكد من مسجدك للوقت الدقيق."))
+        val cityIdx = prefs.getI("prayerCity", 0).coerceIn(0, Prayer.cities.size - 1)
+        spin(box, Prayer.cities.map { if (L.ar) it.ar else it.name }, cityIdx) { prefs.putI("prayerCity", it); Reminders.syncPrayer(this); showTab(tab) }
+        val mi = prefs.getI("prayerMethod", -1)
+        spin(box, listOf(t("Method: usual for the city", "الطريقة: المعتادة للمدينة")) + Prayer.methods.map { if (L.ar) it.ar else it.name }, mi + 1) { prefs.putI("prayerMethod", it - 1); Reminders.syncPrayer(this); showTab(tab) }
+        toggle(box, t("Hanafi Asr (later Asr)", "العصر حنفي (متأخر)"), "prayerHanafi", false) { Reminders.syncPrayer(this); showTab(tab) }
+        toggle(box, t("Remind me at each prayer (notification + she says it)", "ذكّرني عند كل صلاة (إشعار وتقولها)"), "prayerRemind", false) { Reminders.syncPrayer(this); showTab(tab) }
+        if (prefs.getB("prayerRemind", false)) spin(box, listOf(t("At the time", "بوقت الأذان"), t("5 minutes before", "قبل 5 دقايق"), t("10 minutes before", "قبل 10 دقايق"), t("15 minutes before", "قبل 15 دقيقة")),
+            listOf(0, 5, 10, 15).indexOf(prefs.getI("prayerEarly", 0)).coerceAtLeast(0)) { prefs.putI("prayerEarly", listOf(0, 5, 10, 15)[it]); Reminders.syncPrayer(this); showTab(tab) }
+        val now = java.time.ZonedDateTime.now()
+        body(box, Prayer.answer(Prayer.Ask.TIMES, cityIdx, mi, prefs.getB("prayerHanafi", false), now, L.ar), 14f, Night.white)
+        body(box, Prayer.answer(Prayer.Ask.QIBLA, cityIdx, mi, false, now, L.ar), 14f, Night.white)
+        body(box, Prayer.answer(Prayer.Ask.HIJRI, cityIdx, mi, false, now, L.ar), 14f, Night.white)
+    }
+
     private fun companions(parent: LinearLayout) {
         val box = section(t("COMPANIONS", "الرفقاء"))
         note(box, t("A companion is a different character to talk to: its own name, personality, greetings and wake names. Her safety lines still apply, and a pack is data only. On the phone her picture stays Capri. Packs made on the PC (.capri-companion) work here too.",
@@ -1553,6 +1628,8 @@ class MainActivity : Activity() {
         val box = section(t("MODS", "المودات"))
         note(box, t("A mod changes how she looks, sounds and talks, and turning it off puts your old settings back. Mods are data only: they can never carry code, keys or permissions. One mod is on at a time.",
             "المود يغيّر شكلها وصوتها وطريقة كلامها، وإذا طفّيته ترجع إعداداتك القديمة. المودات بيانات فقط: ما تحمل كود ولا مفاتيح ولا صلاحيات. مود واحد يشتغل بنفس الوقت."))
+        prayer(box)
+        shardSection(box)
         companions(box)
         val act = Mods.active(prefs)
         if (act.isNotEmpty()) note(box, t("Mod on: ", "المود المفعّل: ") + (Mods.all(this).firstOrNull { it.id == act }?.title(L.ar) ?: act))
@@ -1997,6 +2074,8 @@ class MainActivity : Activity() {
         try {
             val head = contentResolver.openInputStream(uri)?.use { val b = ByteArray(2); if (it.read(b) == 2) String(b, Charsets.ISO_8859_1) else "" } ?: ""
             if (head == "PK") {
+                val all = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                if (all.size <= Shard.MAX_FILE && Shard.isShard(all)) { askShard(all); return }
                 try {
                     val pk = contentResolver.openInputStream(uri)!!.use { CompanionStore.install(this, it) }
                     toast(t("Companion added: ", "انضاف الرفيق: ") + pk.name); showTab(tab); return

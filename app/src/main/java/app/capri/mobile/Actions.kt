@@ -40,7 +40,7 @@ object Actions {
     const val ASK_ALWAYS = 3
 
     // Lookups that only read public info: allowed even in Lockdown.
-    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history")
+    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer")
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
@@ -142,6 +142,10 @@ object Actions {
                 "volume" -> {
                     prefs.putS("undoStack", Undo.record(prefs.getS("undoStack", ""), System.currentTimeMillis(), "volume", Tools.volumePercent(ctx).toString()))
                     Tools.volume(ctx, arg)
+                }
+                "prayer" -> {
+                    val ask = runCatching { Prayer.Ask.valueOf(arg.trim().uppercase()) }.getOrNull() ?: return ""
+                    return "\n" + Prayer.answer(ask, prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), java.time.ZonedDateTime.now(), L.ar)
                 }
                 "history" -> return "\n" + ActionLog.recentAnswer(ActionLog.text(prefs), L.ar)
                 "undo" -> {
@@ -554,6 +558,7 @@ object QuickAsks {
         if (Regex("^(make you smaller|be smaller|smaller|get smaller|صغري نفسك|اصغري|اصغر)$").matches(t)) return "[[set:size|smaller]]"
         if (Regex("^(stop wandering|dont wander|do not wander|stay put|اثبتي|لا تتمشين|وقفي التمشي)$").matches(t)) return "[[set:wander|off]]"
         if (Regex("^(wander around|wander|you can wander|تمشي|تمشين)$").matches(t)) return "[[set:wander|1]]"
+        Prayer.parse(t)?.let { return "[[prayer:${it.name}]]" }
         if (Undo.ask(t)) return "[[undo:now]]"
         if (ActionLog.askRecent(t)) return "[[history:now]]"
         if (Regex("^(quiet mode|be quiet|go quiet|وضع الصمت|اسكتي)$").matches(t)) return "[[set:quiet|on]]"

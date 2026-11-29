@@ -118,6 +118,64 @@ object Guide {
             "HER tab > MODS. A gallery of mod cards (Bubblegum, Cyber Cyan, Royal, Toxic, Robo Capri, Gulf Gremlin, Study Buddy, Business Mode) and your own .json mods change colours, tone and personality lines. A .capri look made in the desktop editor changes her shape. One tap turns it on; one tap returns your old settings. Mods are data only, never code.",
             "تبويب السلوك > المودات. معرض بطاقات (Bubblegum، Cyber Cyan، Royal، Toxic، Robo Capri، Gulf Gremlin، Study Buddy، Business Mode) وملفات .json حقتك تغيّر الألوان والأسلوب وجمل الشخصية. ملف .capri من محرر الديسكتوب يغيّر شكلها. ضغطة تشغّله وضغطة ترجّع إعداداتك. المودات بيانات فقط، مو كود."),
 
+        GuideTopic("quick", "\u03A3", "Quick answers: maths, units, dice, undo", "إجابات سريعة: حساب، وحدات، نرد، تراجع",
+            "These work instantly, offline, and without using the brain:\n" +
+                "• Maths: \"2+3*4\", \"(2+3)*4\", \"15% of 240\", \"add 15% to 100\", \"sqrt(9)\". Arabic digits work too.\n" +
+                "• Units: length, weight, volume, speed, data, time and temperature, e.g. \"5 miles to km\", \"212 f to c\", \"1024 mb to gb\".\n" +
+                "• Luck: \"flip a coin\", \"roll a d20\", \"pick a number between 1 and 10\", \"choose between pizza or burgers\".\n" +
+                "• \"Open my browser / music / chat / maps\": she opens the app you use most of that kind and learns from what you open through her.\n" +
+                "• \"Undo that\": puts back the last torch or volume change (within 15 minutes).\n" +
+                "• \"What did you do lately?\": lists her last actions (the full list is in MORE > WHAT SHE DID).",
+            "هذي تشتغل فوراً وبدون نت وبدون ما تستهلك العقل:\n" +
+                "• حساب: «٢+٣*٤»، «(٢+٣)*٤»، «١٥٪ من ٢٤٠»، «add 15% to 100»، «sqrt(9)». والأرقام العربية تشتغل.\n" +
+                "• وحدات: طول ووزن وحجم وسرعة وبيانات ووقت وحرارة، مثل «5 miles to km»، «212 f to c»، «1024 mb to gb».\n" +
+                "• حظ: «اقلبي عملة»، «ارمي النرد»، «رقم عشوائي بين 1 و 10»، «اختاري بين البيتزا او البرجر».\n" +
+                "• «افتح المتصفح / الموسيقى / الشات / الخرائط»: تفتح التطبيق اللي تستخدمه أكثر من هذا النوع، وتتعلم من اللي تفتحه عن طريقها.\n" +
+                "• «تراجع»: ترجّع آخر تغيير بالكشاف أو الصوت (خلال 15 دقيقة).\n" +
+                "• «وش سويتي؟»: تعرض آخر أفعالها (القائمة الكاملة في المزيد ← وش سوّت على جوالك).",
+            listOf("15% of 240", "5 miles to km", "flip a coin", "open my browser", "undo that", "what did you do lately?"),
+            listOf("١٥٪ من ٢٤٠", "5 miles to km", "اقلبي عملة", "افتح المتصفح", "تراجع", "وش سويتي؟")),
+
+        GuideTopic("prayer", "\u262A", "Prayer & qibla", "الصلاة والقبلة",
+            "Prayer times, qibla and the Hijri date, all offline (no internet, no location). Pick your city and method in MODS tab > PRAYER, QIBLA, HIJRI, then just ask:\n" +
+                "• \"prayer times\" lists today's five times and sunrise.\n" +
+                "• \"next prayer\" or \"when is maghrib\" gives the time and how long is left.\n" +
+                "• \"qibla\" gives the bearing from your city, \"hijri date\" today's Hijri date.\n" +
+                "• Turn on \"Remind me at each prayer\" to get a notification (and her voice) at each prayer, or 5, 10 or 15 minutes before.\n" +
+                "Times are calculated from the sun and are usually within a couple of minutes of the official table; check your mosque for the exact time. The Hijri date follows Umm al-Qura, and local moon sighting can differ by a day.",
+            "مواقيت الصلاة والقبلة والتاريخ الهجري كلها بدون نت وبدون موقع. اختار مدينتك والطريقة من تبويب المودات ← الصلاة والقبلة والهجري، وبعدين اسأل:\n" +
+                "• \"مواقيت الصلاة\" تعطيك أوقات اليوم مع الشروق.\n" +
+                "• \"الصلاة الجاية\" أو \"متى المغرب\" تعطيك الوقت وكم باقي.\n" +
+                "• \"القبلة\" تعطيك الاتجاه من مدينتك، و\"التاريخ الهجري\" تاريخ اليوم.\n" +
+                "• فعّل \"ذكّرني عند كل صلاة\" عشان يجيك إشعار وصوتها بوقت كل صلاة، أو قبلها بـ5 أو 10 أو 15 دقيقة.\n" +
+                "الأوقات محسوبة من الشمس وغالباً تفرق دقيقتين عن الجدول الرسمي، فتأكد من مسجدك. التاريخ الهجري على أم القرى وممكن يفرق يوم عن رؤية الهلال.",
+            listOf("prayer times", "next prayer", "when is maghrib", "qibla", "hijri date"),
+            listOf("مواقيت الصلاة", "الصلاة الجاية", "متى المغرب", "القبلة", "التاريخ الهجري")),
+
+        GuideTopic("shard", "\u25C7", "Shard: move her to another device", "الشارد: انقلها لجهاز ثاني",
+            "A shard is Capri in one .capri-shard file: her notes about you, personality, voice and look settings and your companions. MODS tab > SHARD:\n" +
+                "• EXPORT SHARD saves it to Downloads.\n" +
+                "• To put one on her, open the file from the MODS import button. She asks first, and saves who she is now inside the app so you can go back.\n" +
+                "• Keys, accounts, tokens and addresses never go in, and anything shaped like a key is cut out of her notes. Shards made by the PC app open here too.",
+            "الشارد هو كابري بملف واحد .capri-shard: ملاحظاتها عنك وشخصيتها وإعدادات صوتها وشكلها ورفقاءك. تبويب المودات ← الشارد:\n" +
+                "• صدّر الشارد يحفظه بالتنزيلات.\n" +
+                "• عشان تطبقه، افتح الملف من زر الاستيراد بالمودات. تسألك أول، وتحفظ نسخة من حالتها الحالية بالتطبيق عشان ترجع.\n" +
+                "• المفاتيح والحسابات والتوكنات والعناوين ما تدخل أبداً، وأي شي شكله مفتاح ينشال من ملاحظاتها. وشاردات تطبيق البيسي تنفتح هنا بعد.",
+            listOf("export shard"), listOf("صدّر الشارد")),
+
+        GuideTopic("companions", "\u2740", "Companions", "الرفقاء",
+            "A companion is a different character to talk to: its own name, personality, three greetings and extra wake names. MODS tab > COMPANIONS:\n" +
+                "• ADD THE SAMPLE: Pip (a bright sidekick) or Bramble (a sleepy night owl).\n" +
+                "• MAKE A COMPANION: pick one of five templates, change the name, names and greetings, press Make and wear.\n" +
+                "• SAVE TO DOWNLOADS: makes a .capri-companion file you can share; packs from the PC app and from the mod browser import the same way.\n" +
+                "• BACK TO CAPRI puts her back. A companion changes who talks and how; her safety lines and what she is allowed to do stay exactly the same, and the picture stays Capri on the phone.",
+            "الرفيق شخصية ثانية تحچي وياها: اسمها وشخصيتها وثلاث تحيات وأسماء نداء إضافية. تبويب المودات ← الرفقاء:\n" +
+                "• أضف النموذج: Pip (رفيق مرح) أو Bramble (بومة نعسانة).\n" +
+                "• سوّ رفيق: اختار واحد من خمس قوالب، غيّر الاسم والأسماء والتحيات، واضغط سوّه والبسه.\n" +
+                "• احفظ بالتنزيلات: يسوي ملف .capri-companion تشاركه؛ وحزم البيسي ومتصفح المودات تنستورد بنفس الطريقة.\n" +
+                "• ارجع كابري ترجعها. الرفيق يغيّر منو يحچي وكيف؛ خطوط الأمان وصلاحياتها تبقى نفسها، والشكل يبقى كابري على الجوال.",
+            listOf("(open MODS and scroll to COMPANIONS)"), listOf("(افتح المودات وانزل لـ الرفقاء)")),
+
         GuideTopic("privacy", "⛨", "Privacy and security", "الخصوصية والأمان",
             "• Privacy shield: card numbers, emails, phone numbers and codes are hidden from screen text before it goes to an online model.\n• Keys are encrypted with the Android Keystore; your library is encrypted too.\n• Password boxes are never read or typed into.\n• Risky taps are refused unless you asked.\n• Security Center (HOME tile) shows the state of all of this in one place, with fixes.",
             "• درع الخصوصية: أرقام البطاقات والايميلات والهواتف والأكواد تنخفي من نص الشاشة قبل لا يروح لموديل أونلاين.\n• المفاتيح مشفرة بـ Android Keystore؛ ومكتبتك مشفرة هم.\n• خانات كلمات المرور ما تنقرا ولا ينكتب بيها.\n• الضغطات الخطرة ترفضها إلا إذا انت طلبتها.\n• مركز الأمان (زر بالرئيسية) يعرض حالة كل هذا بمكان واحد وياه الحلول."),
