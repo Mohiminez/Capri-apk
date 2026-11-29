@@ -6,8 +6,8 @@ import java.net.URL
 
 /**
  * The mod directory, the same one capri-desktop's Mods window browses: the capri-mods repository on GitHub.
- * Its index.json lists every mod. A phone can use skins (.capri-skin) and settings mods (.capri-mod); code mods, tools and
- * companions run C# or MCP on a PC, so they are counted but not offered. Nothing is installed without the person pressing Install.
+ * Its index.json lists every mod. A phone can use skins (.capri-skin), settings mods (.capri-mod) and companions (.capri-companion, personality only); code mods and tools
+ * run C# or MCP on a PC, so they are counted but not offered. Nothing is installed without the person pressing Install.
  * Parsing and filtering are pure (unit tested); the download is the only part that touches the network.
  */
 object ModDirectory {
@@ -19,7 +19,7 @@ object ModDirectory {
     private val safeName = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
     class Listing(val folder: String, val file: String, val name: String, val kind: String, val author: String, val about: String) {
-        val usable get() = kind == "skin" || kind == "settings"
+        val usable get() = kind == "skin" || kind == "settings" || kind == "companion"
         val url get() = RAW + "mods/" + folder + "/" + file
         val preview get() = RAW + "mods/" + folder + "/preview.png"
     }
@@ -28,7 +28,7 @@ object ModDirectory {
 
     /** The file's extension decides what it is: the index's own "kind" is not reliable (colour mods are listed as skins). */
     fun kindOf(file: String): String = when (file.substringAfterLast('.', "").lowercase()) {
-        "capri-skin" -> "skin"; "capri-mod" -> "settings"; else -> "other"
+        "capri-skin" -> "skin"; "capri-mod" -> "settings"; "capri-companion" -> "companion"; else -> "other"
     }
 
     /** Reads index.json. Entries with odd folder or file names are dropped (they become part of a URL and a file name). */
@@ -56,6 +56,7 @@ object ModDirectory {
     fun kindLabel(kind: String, ar: Boolean) = when (kind) {
         "skin" -> if (ar) "سكن" else "Skin"
         "settings" -> if (ar) "مود إعدادات" else "Settings mod"
+        "companion" -> if (ar) "رفيق" else "Companion"
         else -> kind
     }
 

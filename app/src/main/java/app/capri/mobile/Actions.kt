@@ -40,7 +40,7 @@ object Actions {
     const val ASK_ALWAYS = 3
 
     // Lookups that only read public info: allowed even in Lockdown.
-    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch")
+    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history")
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
@@ -89,7 +89,7 @@ object Actions {
         "hands" to "control", "do" to "control", "playgame" to "control", "watch" to "screen", "point" to "screen", "scrollforme" to "control", "dictate" to "control",
         "music" to "media", "media" to "media", "volume" to "media", "health" to "device", "wol" to "device",
         "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "focus" to "alerts",
-        "flash" to "device", "nav" to "device", "search" to "device", "copy" to "device",
+        "flash" to "device", "undo" to "device", "nav" to "device", "search" to "device", "copy" to "device",
         "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "browse" to "apps", "playing" to "lookup")
 
     // Returns extra text to add to her reply when something went wrong.
@@ -134,8 +134,23 @@ object Actions {
                 "look" -> hooks?.look(arg)
                 "weather", "wiki", "web", "read", "brief", "playing" -> hooks?.tool(name, arg)
                 "browse" -> hooks?.browse(arg)
-                "flash" -> Tools.flashlight(ctx, !arg.lowercase().startsWith("off"))
-                "volume" -> Tools.volume(ctx, arg)
+                "flash" -> {
+                    val on = !arg.lowercase().startsWith("off")
+                    prefs.putS("undoStack", Undo.record(prefs.getS("undoStack", ""), System.currentTimeMillis(), "flash", if (on) "off" else "on"))
+                    Tools.flashlight(ctx, on)
+                }
+                "volume" -> {
+                    prefs.putS("undoStack", Undo.record(prefs.getS("undoStack", ""), System.currentTimeMillis(), "volume", Tools.volumePercent(ctx).toString()))
+                    Tools.volume(ctx, arg)
+                }
+                "history" -> return "\n" + ActionLog.recentAnswer(ActionLog.text(prefs), L.ar)
+                "undo" -> {
+                    val (e, rest) = Undo.take(prefs.getS("undoStack", ""), System.currentTimeMillis())
+                    prefs.putS("undoStack", rest)
+                    if (e == null) return "\n" + L.t("There's nothing recent I can put back. I can undo the torch and the volume.", "ما عندي شي قريب أرجعه. أقدر أرجع الكشاف والصوت.")
+                    if (e.tool == "flash") Tools.flashlight(ctx, e.arg == "on") else Tools.volume(ctx, e.arg)
+                    return "\n" + L.t("Put it back.", "رجّعتها.")
+                }
                 "nav" -> Tools.navigate(ctx, arg)
                 "search" -> Tools.webSearch(ctx, arg)
                 "copy" -> Tools.copy(ctx, arg)
@@ -218,6 +233,12 @@ object Actions {
 
     fun findApp(ctx: Context, name: String): Pair<String, String>? {
         val pm = ctx.packageManager
+        // "my browser" / "the music app": the one she has seen you use most
+        Favourites.kindOf(name)?.let { kind ->
+            val have = (Favourites.kinds[kind] ?: emptyList()).filter { try { pm.getLaunchIntentForPackage(it) != null } catch (e: Throwable) { false } }.toSet()
+            val pick = Favourites.choose(kind, have, Favourites.parse(Prefs(ctx).getS("favCounts", "")))
+            if (pick != null) return Pair(try { pm.getApplicationLabel(pm.getApplicationInfo(pick, 0)).toString() } catch (e: Throwable) { pick }, pick)
+        }
         val apps = try { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0) } catch (e: Throwable) { emptyList() }
         var q = norm(name).removePrefix("تطبيق ").removePrefix("application ").removePrefix("app ").trim()
         val aliasKey = aliases.keys.firstOrNull { norm(it) == q || norm(it) == q.removePrefix("ال") }
@@ -248,6 +269,7 @@ object Actions {
         val found = findApp(ctx, name) ?: return false
         val launch = ctx.packageManager.getLaunchIntentForPackage(found.second) ?: return false
         start(ctx, launch)
+        try { val pr = Prefs(ctx); if (Favourites.kindOfPackage(found.second) != null) pr.putS("favCounts", Favourites.bump(pr.getS("favCounts", ""), found.second)) } catch (e: Throwable) { }
         return true
     }
 
@@ -389,6 +411,8 @@ object QuickAsks {
         val r = raw.trim()
         ReminderAsk.match(r)?.let { return it }
         LocalAsks.match(r)?.let { return it }
+        // sums, percentages, unit conversions, coin / dice / pick-one: exact and instant, no brain needed
+        Calc.answer(r, L.ar)?.let { return it }
         // "play X on Anghami / Spotify / Deezer / YouTube Music", "شغل X على انغامي"
         MusicApps.parse(r)?.let { return L.t("On it. ", "ابشر. ") + MusicApps.tag(it) }
         StopwatchTalk.request(r, false)?.let { return "[[stopwatch:$it]]" }
@@ -530,6 +554,8 @@ object QuickAsks {
         if (Regex("^(make you smaller|be smaller|smaller|get smaller|صغري نفسك|اصغري|اصغر)$").matches(t)) return "[[set:size|smaller]]"
         if (Regex("^(stop wandering|dont wander|do not wander|stay put|اثبتي|لا تتمشين|وقفي التمشي)$").matches(t)) return "[[set:wander|off]]"
         if (Regex("^(wander around|wander|you can wander|تمشي|تمشين)$").matches(t)) return "[[set:wander|1]]"
+        if (Undo.ask(t)) return "[[undo:now]]"
+        if (ActionLog.askRecent(t)) return "[[history:now]]"
         if (Regex("^(quiet mode|be quiet|go quiet|وضع الصمت|اسكتي)$").matches(t)) return "[[set:quiet|on]]"
         if (Regex("^(talk again|voice on|you can talk|تكلمي|ارجعي تتكلمين)$").matches(t)) return "[[set:quiet|off]]"
         if (Regex("^(talk faster|speak faster|اسرعي)$").matches(t)) return "[[set:speed|faster]]"

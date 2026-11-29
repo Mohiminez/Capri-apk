@@ -277,7 +277,7 @@ class ChessActivity : Activity() {
         says.setPadding(dp(12), dp(8), dp(12), dp(8))
         says.background = NeonPanel(resources.displayMetrics.density)
         capHer = TextView(this); capHer.setTextColor(Night.faint); capHer.textSize = 15f; capHer.setPadding(dp(8), 0, 0, 0)
-        val herName = TextView(this); herName.text = "CAPRI"; herName.setTextColor(Night.white); herName.typeface = Typeface.DEFAULT_BOLD; herName.textSize = 14f
+        val herName = TextView(this); herName.text = (CompanionStore.worn(this, prefs)?.name ?: "Capri").uppercase(); herName.setTextColor(Night.white); herName.typeface = Typeface.DEFAULT_BOLD; herName.textSize = 14f
         herLevel = TextView(this); herLevel.setTextColor(Night.faint); herLevel.textSize = 11f; herLevel.typeface = Typeface.MONOSPACE; herLevel.setPadding(dp(8), 0, 0, 0)
         val herLine = LinearLayout(this); herLine.orientation = LinearLayout.HORIZONTAL; herLine.gravity = Gravity.CENTER_VERTICAL
         herLine.addView(herName); herLine.addView(herLevel); herLine.addView(capHer)

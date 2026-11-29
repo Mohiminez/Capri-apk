@@ -105,8 +105,8 @@ object Streak {
     }
 
     /** What she says when you open the app: time of day, and a nudge on long streaks. */
-    fun greeting(hour: Int, streak: Int, ar: Boolean): String {
-        val base = when (hour) {
+    fun greeting(hour: Int, streak: Int, ar: Boolean, pack: Companions.Pack? = null): String {
+        val base = Companions.greet(pack, hour) ?: when (hour) {
             in 5..11 -> if (ar) "صباح الخير" else "Morning, choom"
             in 12..16 -> if (ar) "هلا والله" else "Hey, choom"
             in 17..21 -> if (ar) "مساء الخير" else "Evening, choom"

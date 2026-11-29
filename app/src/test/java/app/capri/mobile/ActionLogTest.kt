@@ -21,4 +21,11 @@ class ActionLogTest {
         assertEquals("a", ActionLog.push("a", "  "))
         assertEquals("x y", ActionLog.push("", "x\ny"))
     }
+
+    @Test fun recentAnswer() {
+        assertTrue(ActionLog.askRecent("what did you do lately")); assertTrue(ActionLog.askRecent("وش سويتي")); assertFalse(ActionLog.askRecent("what did you do with my file yesterday"))
+        assertEquals("I haven't done anything yet.", ActionLog.recentAnswer("", false))
+        val a = ActionLog.recentAnswer("11-29 10:00  tag  open: A\n11-29 10:05  tag  open: B", false)
+        assertTrue(a.indexOf("open: B") < a.indexOf("open: A")); assertTrue(a.contains("1. 11-29 10:05 tag open: B"))
+    }
 }

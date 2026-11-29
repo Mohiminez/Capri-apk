@@ -36,3 +36,5 @@ Chimes.kt/ChimePlayer.kt (chime sets), Night palettes in Ui.kt (Night.use(look),
 ## Chess screen
 ChessActivity layout rewritten (see CHANGELOG "Chess screen redesign"). ChessLook.kt = BoardThemes + Captured (pure, ChessLookTest). Not verified on a device (layout/colours only compile-checked).
 Test flake note: Engine can choose a non-promoting winning move in K+P endings (depth/time dependent); tests must not depend on it.
+
+Companions.kt (pure + CompanionStore): pref `companion` = worn id; files in filesDir/companions/<id>/. Not verified on a device.

@@ -754,7 +754,7 @@ class MainActivity : Activity() {
         // a live card: greeting, her rotating thoughts, a box to talk to her, one-tap things to say
         val live = section(null)
         val streak = Streak.touch(prefs)
-        val greet = body(live, Streak.greeting(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), streak, L.ar), 17f, Night.white, true)
+        val greet = body(live, Streak.greeting(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), streak, L.ar, CompanionStore.worn(this, prefs)), 17f, Night.white, true)
         if (streak >= 2) body(live, t("STREAK  $streak DAYS", "السلسلة  $streak يوم"), 13f, Night.amber)
         Modes.current(prefs).let { m ->
             val auto = prefs.getB("autoModes", false) && prefs.getS("autoBy", "") == m.id
@@ -1413,7 +1413,7 @@ class MainActivity : Activity() {
             return
         }
         edit(box, t("Search mods", "ابحث عن مود"), dirSearch) { dirSearch = it }
-        spin(box, listOf(t("All", "الكل"), t("Skins", "سكنات"), t("Settings mods", "مودات إعدادات")), when (dirKind) { "skin" -> 1; "settings" -> 2; else -> 0 }) {
+        spin(box, listOf(t("All", "الكل"), t("Skins", "سكنات"), t("Settings mods", "مودات إعدادات"), t("Companions", "رفقاء")), when (dirKind) { "skin" -> 1; "settings" -> 2; "companion" -> 3; else -> 0 }) {
             val k = when (it) { 1 -> "skin"; 2 -> "settings"; else -> "" }
             if (k != dirKind) { dirKind = k; showTab(tab) }
         }
@@ -1445,7 +1445,10 @@ class MainActivity : Activity() {
             val file = java.io.File(cacheDir, "dl/" + l.file)
             try {
                 ModDirectory.download(l, file) { }
-                if (l.kind == "skin") {
+                if (l.kind == "companion") {
+                    val pk = file.inputStream().use { CompanionStore.install(this, it) }
+                    msg = t("Companion added: ", "انضاف الرفيق: ") + pk.name + t(". Wear it under COMPANIONS.", ". البسه من الرفقاء.")
+                } else if (l.kind == "skin") {
                     val name = file.inputStream().use { Skins.install(this, prefs, it) }
                     msg = if (name != null) { restart = true; t("Skin on: ", "انلبس السكن: ") + name } else t("That skin has no skin.json.", "السكن ما فيه skin.json.")
                 } else {
@@ -1466,10 +1469,91 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    // ---- companions: who she talks as (personality only; the sprite stays Capri)
+    private fun companions(parent: LinearLayout) {
+        val box = section(t("COMPANIONS", "الرفقاء"))
+        note(box, t("A companion is a different character to talk to: its own name, personality, greetings and wake names. Her safety lines still apply, and a pack is data only. On the phone her picture stays Capri. Packs made on the PC (.capri-companion) work here too.",
+            "الرفيق شخصية ثانية تحكي وياها: اسمها وشخصيتها وتحياتها وأسماء النداء. خطوط الأمان تبقى شغالة والحزمة بيانات فقط. على الجوال شكلها يبقى كابري. حزم البيسي (.capri-companion) تشتغل هنا بعد."))
+        val wornPack = CompanionStore.worn(this, prefs)
+        note(box, if (wornPack == null) t("Now: Capri herself.", "الحين: كابري نفسها.") else t("Now: ", "الحين: ") + wornPack.name)
+        if (wornPack != null) btn(box, t("BACK TO CAPRI", "ارجع كابري")) { prefs.putS("companion", ""); CompanionStore.applyWake(this, prefs); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
+        for (p in CompanionStore.installed(this)) {
+            body(box, p.name + (if (p.about.isNotEmpty()) " \u2014 " + p.about else ""), 14f, Night.white)
+            if (wornPack?.id != p.id) btn(box, t("WEAR ", "البس ") + p.name) {
+                prefs.putS("companion", p.id); CompanionStore.applyWake(this, prefs)
+                toast(p.name + t(" is here instead of Capri.", " بدل كابري.")); showTab(tab)
+            }
+            btn(box, t("SAVE ", "احفظ ") + p.name + t(" TO DOWNLOADS", " بالتنزيلات")) { exportCompanion(p) }
+            btn(box, t("REMOVE ", "احذف ") + p.name) {
+                if (wornPack?.id == p.id) { prefs.putS("companion", ""); CompanionStore.applyWake(this, prefs) }
+                CompanionStore.delete(this, p.id); showTab(tab)
+            }
+        }
+        for (s in Companions.samples) {
+            val sp = Companions.parse(s.json, s.personality)
+            if (CompanionStore.installed(this).none { it.id == sp.id }) btn(box, t("ADD THE SAMPLE: ", "أضف النموذج: ") + sp.name) {
+                CompanionStore.save(this, sp, s.json, s.personality); showTab(tab)
+            }
+        }
+        btn(box, t("MAKE A COMPANION", "سوّ رفيق"), true) { companionMaker() }
+    }
+
+    private fun exportCompanion(p: Companions.Pack) {
+        val bytes = CompanionStore.zip(this, p.id)
+        if (bytes == null) { toast(t("Couldn't read it.", "ما قدرت أقرأه.")); return }
+        if (android.os.Build.VERSION.SDK_INT < 29) { toast(t("Saving to Downloads needs Android 10 or newer.", "الحفظ بالتنزيلات يحتاج أندرويد 10 أو أحدث.")); return }
+        try {
+            val cv = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, p.id + Companions.EXT)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/zip")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            val u = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
+            if (u == null) { toast(t("Couldn't save it.", "ما قدرت أحفظه.")); return }
+            contentResolver.openOutputStream(u)?.use { it.write(bytes) }
+            toast(t("Saved in Downloads: ", "انحفظ بالتنزيلات: ") + p.id + Companions.EXT)
+        } catch (e: Exception) { toast(t("Couldn't save it.", "ما قدرت أحفظه.")) }
+    }
+
+    private fun companionMaker() {
+        fun field(hint: String, text: String, multi: Boolean = false) = EditText(this).apply {
+            setHint(hint); setText(text); setTextColor(Night.white); setHintTextColor(Night.faint); textSize = 14f
+            if (multi) { setSingleLine(false); minLines = 4; gravity = Gravity.TOP }
+        }
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(18), dp(8), dp(18), 0)
+        val tpl = Companions.templates
+        val name = field(t("Name", "الاسم"), "")
+        val wake = field(t("Other names that wake it (commas)", "أسماء ثانية تناديه (بفواصل)"), "")
+        val kind = Spinner(this)
+        kind.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, tpl.map { if (L.ar) it.nameAr else it.name })
+        val g = tpl[0].greetings.map { field(t("Greeting", "تحية"), it) }
+        val text = field(t("Personality", "الشخصية"), tpl[0].text, true)
+        kind.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(a: AdapterView<*>?, v: View?, i: Int, id: Long) { text.setText(tpl[i].text); for (k in 0..2) g[k].setText(tpl[i].greetings[k]) }
+            override fun onNothingSelected(a: AdapterView<*>?) {}
+        }
+        for (v in listOf<View>(name, wake, kind) + g + text) col.addView(v)
+        val sv = ScrollView(this); sv.addView(col)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(t("Make a companion", "سوّ رفيق")).setView(sv)
+            .setNegativeButton(t("Cancel", "إلغاء"), null)
+            .setPositiveButton(t("Make and wear", "سوّه والبسه")) { _, _ ->
+                try {
+                    val n = name.text.toString().trim()
+                    val personality = text.text.toString().replace("{name}", n)
+                    val json = Companions.json(n, wake.text.toString().split(',', '\u060C').map { it.trim() }.filter { it.isNotEmpty() }, g.map { it.text.toString().trim() }, 2, 1.1)
+                    val p = Companions.parse(json, personality)
+                    CompanionStore.save(this, p, json, personality)
+                    prefs.putS("companion", p.id); CompanionStore.applyWake(this, prefs)
+                    toast(p.name + t(" is here instead of Capri.", " بدل كابري.")); showTab(tab)
+                } catch (e: Companions.Bad) { toast(e.message ?: "") }
+            }.show()
+    }
+
     private fun modsGallery() {
         val box = section(t("MODS", "المودات"))
         note(box, t("A mod changes how she looks, sounds and talks, and turning it off puts your old settings back. Mods are data only: they can never carry code, keys or permissions. One mod is on at a time.",
             "المود يغيّر شكلها وصوتها وطريقة كلامها، وإذا طفّيته ترجع إعداداتك القديمة. المودات بيانات فقط: ما تحمل كود ولا مفاتيح ولا صلاحيات. مود واحد يشتغل بنفس الوقت."))
+        companions(box)
         val act = Mods.active(prefs)
         if (act.isNotEmpty()) note(box, t("Mod on: ", "المود المفعّل: ") + (Mods.all(this).firstOrNull { it.id == act }?.title(L.ar) ?: act))
         for (m in Mods.all(this)) modCard(box, m, m.id == act)
@@ -1913,6 +1997,10 @@ class MainActivity : Activity() {
         try {
             val head = contentResolver.openInputStream(uri)?.use { val b = ByteArray(2); if (it.read(b) == 2) String(b, Charsets.ISO_8859_1) else "" } ?: ""
             if (head == "PK") {
+                try {
+                    val pk = contentResolver.openInputStream(uri)!!.use { CompanionStore.install(this, it) }
+                    toast(t("Companion added: ", "انضاف الرفيق: ") + pk.name); showTab(tab); return
+                } catch (e: Companions.Bad) { if (e.message?.contains("missing") != true) { toast(e.message ?: ""); return } }
                 // a .capri-skin (skin.json + strips) goes on her as a layer; otherwise it is a .capri look made in the desktop editor
                 val skin = Skins.install(this, prefs, uri)
                 if (skin != null) {

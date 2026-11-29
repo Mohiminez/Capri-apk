@@ -401,7 +401,9 @@ class CapriService : Service(), Actions.Hooks {
                     val best = tts?.voices?.filter { it.locale.language == loc.language && !it.features.contains("notInstalled") }?.maxByOrNull { it.quality }
                     if (best != null) tts?.voice = best
                 } catch (e: Exception) { }
-                tts?.setSpeechRate(1.08f * prefs.getI("ttsSpeed", 100) / 100f)
+                // a worn companion's own pace (its free_speed, 1.1 being the normal one)
+                val packPace = CompanionStore.worn(this, prefs)?.let { if (it.speaker >= 0) (it.speed / 1.1).toFloat().coerceIn(0.7f, 1.3f) else 1f } ?: 1f
+                tts?.setSpeechRate(1.08f * packPace * prefs.getI("ttsSpeed", 100) / 100f)
                 tts?.setPitch(1.12f * prefs.getI("ttsPitch", 100) / 100f)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}

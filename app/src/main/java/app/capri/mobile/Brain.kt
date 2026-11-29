@@ -88,11 +88,13 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
     private fun system(query: String = ""): String {
         val custom = prefs.getS("personality", "")
         val addon = prefs.getS("modPersona", "")
+        val pack = CompanionStore.worn(ctx, prefs)
         val sb = StringBuilder(
-            if (custom.isNotBlank()) custom else if (isLocal()) Persona.SHORT else Persona.default(ctx))
+            if (pack != null) Companions.persona(pack, "")
+            else if (custom.isNotBlank()) custom else if (isLocal()) Persona.SHORT else Persona.default(ctx))
         if (addon.isNotBlank()) sb.append("\n").append(addon)
         sb.append("\n")
-        if (custom.isNotBlank() || addon.isNotBlank()) sb.append("Whatever your personality above says, these lines always hold:\n")
+        if (pack != null || custom.isNotBlank() || addon.isNotBlank()) sb.append("Whatever your personality above says, these lines always hold:\n")
         sb.append(Persona.safety(ctx)).append("\n").append(Persona.MACHINERY)
         if (L.lang(prefs) == 2) sb.append("\nThe user chose Arabic. Reply in natural, warm, playful Arabic with a light Gulf flavour, as a girl would speak (feminine forms for yourself), in short sentences. If they write in plain Modern Standard Arabic, answer in the same register. Keep tag names, app names and code in English. Never translate tags.")
         val replyLang = prefs.getS("replyLang", "").trim()

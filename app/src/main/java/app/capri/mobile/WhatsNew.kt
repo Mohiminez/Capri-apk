@@ -6,11 +6,19 @@ package app.capri.mobile
  * Pure, so it is unit tested.
  */
 object WhatsNew {
-    const val VERSION = 7
+    const val VERSION = 11
 
     class Item(val en: String, val ar: String)
 
     val items = listOf(
+        Item("She now answers maths on her own, instantly and offline: \"15% of 240\", \"2+3*4\", \"5 miles to km\", \"98.6 f to c\", \"1024 mb to gb\" (works in Arabic too, with Arabic digits). Also \"flip a coin\", \"roll a d20\", \"pick a number between 1 and 10\", \"choose between pizza or burgers\", and \"what did you do lately?\" lists her recent actions.",
+            "صارت تحل الحسابات بنفسها فوراً وبدون نت: «١٥٪ من ٢٤٠»، «٢+٣*٤»، «5 miles to km»، «98.6 f to c»، «1024 mb to gb» (وبالعربي بعد مع الأرقام العربية). وكمان: «اقلبي عملة»، «ارمي النرد»، «رقم عشوائي بين 1 و 10»، «اختاري بين البيتزا او البرجر»، و«وش سويتي؟» تعرض آخر أفعالها."),
+        Item("Say \"undo that\" (or \"put it back\") and she puts back the last torch or volume change she made (within 15 minutes). A companion's own speaking pace is used for her voice.",
+            "قل «تراجع» أو «رجعها» وترجّع آخر تغيير سوته بالكشاف أو الصوت (خلال 15 دقيقة). وسرعة كلام الرفيق تنطبق على صوتها."),
+        Item("Say the kind of app instead of its name: \"open my browser\", \"my music\", \"my chat\", \"my maps\". She opens the one you use most (she learns from what you open through her). Two sample companions, Pip and Bramble, can be added with one press, and a worn companion's name shows in the chess card.",
+            "قل نوع التطبيق بدل اسمه: «افتح المتصفح»، «الموسيقى»، «الشات»، «الخرائط». تفتح اللي تستخدمه أكثر (تتعلم من اللي تفتحه عن طريقها). وفي رفيقين نموذجيين، Pip وBramble، تضيفهم بضغطة، واسم الرفيق اللي لابسه يطلع ببطاقة الشطرنج."),
+        Item("Companions: wear a different character (own name, personality, greetings and wake names). Make one in the app from five templates, import a .capri-companion pack from the PC, or install one from the mod browser. Her safety lines still apply; the picture stays Capri.",
+            "الرفقاء: البس شخصية ثانية (اسم وشخصية وتحيات وأسماء نداء). سوّ واحد من التطبيق من خمس قوالب، أو استورد حزمة .capri-companion من البيسي، أو ثبّت واحد من متصفح المودات. خطوط الأمان تبقى شغالة والشكل يبقى كابري."),
         Item("Chess screen redesigned: Capri has her own card (face, level, what she has taken, what she says), your bar sits under the board with captured pieces and the material lead, a status pill changes colour for check / her turn / game over, the moves scroll along a strip with the opening's name, and the five main buttons are in one row. Five board looks (Neon, Classic, Wood, Ice, Midnight) under MORE, plus flip the board and copy the game as PGN.",
             "شاشة الشطرنج انعاد تصميمها: كابري لها بطاقتها (وجهها، مستواها، اللي أكلته، وكلامها)، وشريطك تحت الرقعة فيه القطع اللي أكلتها والفرق بالمادة، وشريط حالة يتغير لونه (كش / دورها / نهاية اللعبة)، والنقلات تمر بشريط مع اسم الافتتاحية، والأزرار الخمسة الأساسية بصف واحد. وخمس أشكال للرقعة (نيون، كلاسيك، خشب، جليد، منتصف الليل) تحت «المزيد»، مع قلب الرقعة ونسخ اللعبة بصيغة PGN."),
         Item("Chess coach: the review now has an eval graph and a \"Train my mistakes\" button that replays your worst positions as puzzles. Hint is gentler (first press names the piece, second shows the move). You can resign or offer a draw (she accepts only when she is not better).",

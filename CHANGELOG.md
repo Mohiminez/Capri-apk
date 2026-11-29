@@ -2,6 +2,19 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
+## Calc + history
+- Calc.kt (pure, tested): sums with precedence/parentheses/^/sqrt, percentages, unit conversion (length, mass, volume, speed, data, time, temperature), coin, dice (dN), random number, "choose between A or B"; English + Arabic + Arabic-Indic digits; hooked in QuickAsks.match after LocalAsks so no brain call. ActionLog.recentAnswer: "what did you do lately" / "وش سويتي" via [[history:now]]. VERSION 11.
+
+## Undo
+- Undo.kt: "undo that" / "تراجع" puts back the last torch or music-volume change (inverse recorded before the change, 15 min, 5 deep; pref `undoStack`). Companion free_speed scales her TTS pace. VERSION 10.
+
+## Favourites + sample companions
+- Favourites.kt (from capri-desktop Favourites.cs): "open my browser/music/chat/video/maps/mail/notes/camera" picks the most used installed app (counts in pref `favCounts`, fading), else the first installed in default order. Wired in Actions.findApp/openApp. Samples Pip and Bramble in Companions.samples. What's new VERSION 9.
+
+## Companions (from capri-desktop's new Companion Maker)
+- Companions.kt: .capri-companion packs (companion.json + personality.md), checks like the desktop's, 5 templates, wake names, greetings by hour, zip pack/unpack. Worn one replaces her personality in Brain.system (safety lines kept), adds wake names (Listen.extra) and greetings. UI: Mods tab > COMPANIONS (wear/remove/save to Downloads/make). Mod browser lists companions. Art/drawing part of the desktop maker is not ported (sprite stays Capri). Other new desktop work (Holocall poses, Night City mode, Windows installer/mic/reminder fixes) is desktop-only.
+- What's new: VERSION 8.
+
 ## Chess screen redesign + CI fix
 - ChessActivity relaid out: header (back, level chip, side chip), Capri card (face, level, captured, speech), rounded eval bar, board with rounded corners/check glow/coordinates, "you" bar with captured pieces and material lead, colour-changing status pill, scrolling move strip with opening name, 5 big tool buttons (NEW/UNDO/REDO/HINT/PLAY), REVIEW/EXPLAIN/MORE. MORE: voice, comments, auto, board look, flip board, copy PGN, FEN, resign, draw.
 - ChessLook.kt (pure): 5 board themes (Neon, Classic, Wood, Ice, Midnight) with contrast tests, and Captured (lost pieces, material lead). Pref `chessBoard`.

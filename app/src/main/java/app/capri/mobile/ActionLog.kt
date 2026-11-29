@@ -30,6 +30,18 @@ object ActionLog {
         prefs.putS(KEY, push(prefs.getS(KEY, ""), "$stamp  $source  $text"))
     }
 
+    private val askRe = Regex("^(?:(?:hey )?capri[, ]*)?(?:what (?:did|have) you (?:do|done|been doing)(?: lately| recently| today)?|what have you been up to|show (?:me )?(?:your )?(?:activity|history|log)|your activity|your history)$|^(?:يا كابري[، ]*)?(?:وش|شنو|ايش|شو|ماذا) (?:سويتي|سويتين|عملتي|سوّيتي|سوتي)(?: (?:اخر|آخر) شي| اليوم| قبل شوي)?$|^(?:سجل|سجلّ) (?:نشاطك|اعمالك|أعمالك)$", RegexOption.IGNORE_CASE)
+
+    /** "what did you do lately?" asked out loud. */
+    fun askRecent(raw: String): Boolean = askRe.matches(raw.trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " "))
+
+    /** The last [n] things she did, newest first and numbered, ready to say. */
+    fun recentAnswer(log: String, ar: Boolean, n: Int = 8): String {
+        val lines = log.split("\n").filter { it.isNotBlank() }.takeLast(n).reversed()
+        if (lines.isEmpty()) return if (ar) "ما سويت شي للحين." else "I haven't done anything yet."
+        return (if (ar) "آخر اللي سويته:\n" else "Here's what I did lately:\n") + lines.mapIndexed { i, l -> (i + 1).toString() + ". " + l.replace(Regex("\\s{2,}"), " ") }.joinToString("\n")
+    }
+
     fun tag(prefs: Prefs, name: String, arg: String) = add(prefs, "tag", describe(name, arg))
     fun text(prefs: Prefs): String = prefs.getS(KEY, "")
     fun clear(prefs: Prefs) = prefs.remove(KEY)

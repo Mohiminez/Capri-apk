@@ -93,6 +93,13 @@ object Tools {
         cm.setTorchMode(id, on)
     }
 
+    /** Music volume now, 0..100, so it can be put back. */
+    fun volumePercent(ctx: Context): Int {
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        return am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max
+    }
+
     fun volume(ctx: Context, what: String) {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         when (val w = what.lowercase().trim()) {
