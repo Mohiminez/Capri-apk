@@ -32,4 +32,12 @@ class ModDirectoryTest {
 
     @Test fun badJsonIsEmpty() { assertEquals(0, ModDirectory.parse("nope").usable.size) }
     @Test fun extensionDecidesKind() { assertEquals("settings", ModDirectory.parse(json).usable[1].kind) }
+
+    @Test fun explainsEveryKindInBothLanguages() {
+        for (k in listOf("skin", "settings", "companion")) {
+            assertTrue(ModDirectory.explain(k, true).length > 20 && ModDirectory.explain(k, true).any { it in '\u0600'..'\u06FF' })
+            assertTrue(ModDirectory.explain(k, false).isNotEmpty() && ModDirectory.whereAfter(k, true).isNotEmpty())
+        }
+        assertEquals("", ModDirectory.explain("other", true))
+    }
 }

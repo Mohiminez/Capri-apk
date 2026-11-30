@@ -87,4 +87,25 @@ class PrayerTest {
         assertEquals(p[0].first - 600000L, early[0].first)
         assertTrue(Prayer.plan(now, 0, -1, false, 0, false, days = 1).size == 3)
     }
+
+    @Test fun eventsAndWords() {
+        val today = java.time.LocalDate.of(2026, 11, 30)
+        val (d, n) = Prayer.nextHijri(today, 9, 1)!!
+        assertTrue(d.isAfter(java.time.LocalDate.of(2027, 2, 6)) && d.isBefore(java.time.LocalDate.of(2027, 2, 11)))
+        assertEquals(java.time.temporal.ChronoUnit.DAYS.between(today, d).toInt(), n)
+        assertTrue(Prayer.eventAnswer(Prayer.Ask.RAMADAN, today, true).contains("باقي"))
+        assertTrue(Prayer.eventAnswer(Prayer.Ask.RAMADAN, today, false).contains("days until Ramadan"))
+        assertEquals(Prayer.Ask.RAMADAN, Prayer.parse("كم باقي على رمضان؟")); assertEquals(Prayer.Ask.RAMADAN, Prayer.parse("When is Ramadan"))
+        assertEquals(Prayer.Ask.EID_FITR, Prayer.parse("how many days until eid al fitr")); assertEquals(Prayer.Ask.EID_ADHA, Prayer.parse("متى عيد الاضحى"))
+        assertEquals(Prayer.Ask.ONE_MAGHRIB, Prayer.parse("when is iftar")); assertEquals(Prayer.Ask.ONE_FAJR, Prayer.parse("وقت السحور"))
+        assertEquals(null, Prayer.parse("when is the meeting"))
+    }
+
+    @Test fun settingsByVoice() {
+        assertEquals("city|1", Prayer.parseConfig("my city is Basra")); assertEquals("city|0", Prayer.parseConfig("مدينتي بغداد"))
+        assertEquals("city|13", Prayer.parseConfig("غير مدينة الصلاة ل المدينة")); assertEquals(null, Prayer.parseConfig("my city is Atlantis"))
+        assertEquals("remind|on", Prayer.parseConfig("ذكرني بالصلاة")); assertEquals("remind|on", Prayer.parseConfig("remind me about prayers"))
+        assertEquals("remind|off", Prayer.parseConfig("stop prayer reminders")); assertEquals("remind|off", Prayer.parseConfig("وقف تذكير الصلاة"))
+        assertEquals(null, Prayer.parseConfig("remind me to call mom"))
+    }
 }

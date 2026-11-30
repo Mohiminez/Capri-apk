@@ -156,25 +156,37 @@ object Prayer {
     }
 
     // ---------- asked out loud ----------
-    private val ask = Regex("^(?:(?:when|what time) (?:is|s) |what s |what is |when s |when )?(?:the )?(?:next )?(fajr|dawn|sunrise|dhuhr|zuhr|duhr|asr|maghrib|sunset|isha|ishaa|prayer|prayers|salah|salat|adhan|azan|athan|prayer times?)(?: time| times| today)?$|^(?:متى |كم |شكثر |وقت |الساعه كم |ساعه كم )?(?:اذان |أذان |صلاه |صلاة )?(?:ال)?(فجر|الفجر|شروق|الشروق|ظهر|الظهر|عصر|العصر|مغرب|المغرب|عشاء|العشاء|الصلاه|الصلاة|الصلاه الجايه|الصلاة الجاية|الصلاه الجاية|الصلوات|مواقيت الصلاه|مواقيت الصلاة|اوقات الصلاه|أوقات الصلاة|الاذان|الأذان)(?: اليوم| الجاي| الجايه| الجاية)?$", RegexOption.IGNORE_CASE)
+    private val ask = Regex("^(?:(?:when|what time) (?:is|s) |what s |what is |when s |when )?(?:the )?(?:next )?(fajr|dawn|imsak|suhoor|sehri|sunrise|dhuhr|zuhr|duhr|asr|maghrib|sunset|iftar|isha|ishaa|prayer|prayers|salah|salat|adhan|azan|athan|prayer times?)(?: time| times| today)?$|^(?:متى |كم |شكثر |وقت |الساعه كم |ساعه كم )?(?:اذان |أذان |صلاه |صلاة )?(?:ال)?(فجر|الفجر|امساك|الامساك|سحور|السحور|شروق|الشروق|ظهر|الظهر|عصر|العصر|مغرب|المغرب|افطار|الافطار|عشاء|العشاء|الصلاه|الصلاة|الصلاه الجايه|الصلاة الجاية|الصلاه الجاية|الصلوات|مواقيت الصلاه|مواقيت الصلاة|اوقات الصلاه|أوقات الصلاة|الاذان|الأذان)(?: اليوم| الجاي| الجايه| الجاية)?$", RegexOption.IGNORE_CASE)
     private val qiblaAsk = Regex("^(?:what s |where s |where is |which way is |show )?(?:the )?qibla(?: direction)?(?: from here)?$|^(?:وين |اين |أين |شنو |اتجاه )?(?:ال)?(?:قبله|قبلة)(?: وين| اين| أين)?$", RegexOption.IGNORE_CASE)
     private val hijriAsk = Regex("^(?:what s |what is |whats )?(?:the |today s |todays )?(?:hijri|islamic)(?: date)?(?: today)?$|^(?:شنو |ما |كم |وش )?(?:ال)?(?:تاريخ )?(?:ال)?(?:هجري|هجريه|هجرية)(?: اليوم)?$|^التاريخ الهجري(?: اليوم)?$|^اليوم كم هجري$", RegexOption.IGNORE_CASE)
 
-    enum class Ask { TIMES, NEXT, QIBLA, HIJRI, ONE_FAJR, ONE_SUNRISE, ONE_DHUHR, ONE_ASR, ONE_MAGHRIB, ONE_ISHA }
+    private val eventAsk = Regex("^(?:when is|when s|whens|how long until|how long till|how many days until|how many days till|how many days to|days until|days to|countdown to)\\s+(?:the )?(ramadan|eid al fitr|eid ul fitr|eid al adha|eid ul adha|ashura|hijri new year|islamic new year)$" +
+        "|^(?:متى|كم باقي على|كم باقي ل|كم باقي|باقي كم على|كم يوم باقي على|كم يوم باقي ل|كم يوم على)\\s*(?:على |ل)?(?:ال)?(رمضان|عيد الفطر|عيد الاضحى|عيد الاضحي|العيد|عاشوراء|راس السنه الهجريه|راس السنه|راس السنة الهجرية)$")
+
+    private fun eventOf(w: String): Ask = when {
+        w.startsWith("ramadan") || w == "رمضان" -> Ask.RAMADAN
+        w.contains("adha") || w.contains("اضح") || w.contains("العيد") -> Ask.EID_ADHA
+        w.contains("fitr") || w.contains("الفطر") -> Ask.EID_FITR
+        w.contains("ashura") || w.contains("عاشوراء") -> Ask.ASHURA
+        else -> Ask.NEW_YEAR
+    }
+
+    enum class Ask { TIMES, NEXT, QIBLA, HIJRI, ONE_FAJR, ONE_SUNRISE, ONE_DHUHR, ONE_ASR, ONE_MAGHRIB, ONE_ISHA, RAMADAN, EID_FITR, EID_ADHA, ASHURA, NEW_YEAR }
 
     fun parse(raw: String): Ask? {
         val s = raw.trim().lowercase().replace('’', '\'').replace("'", "").replace(Regex("[?.!؟,]"), "").replace(Regex("\\s+"), " ").replace('أ', 'ا').trim()
+        eventAsk.find(s)?.let { m -> return eventOf(m.groupValues[1].ifEmpty { m.groupValues[2] }) }
         if (qiblaAsk.matches(s)) return Ask.QIBLA
         if (hijriAsk.matches(s)) return Ask.HIJRI
         val m = ask.find(s) ?: return null
         if (Regex("prayers?( times?)?( today)?$|prayer times?|الصلوات|مواقيت|اوقات|أوقات").containsMatchIn(s) && !Regex("^(?:next|when|what time)").containsMatchIn(s) || Regex("prayer times?|مواقيت|اوقات|الصلوات").containsMatchIn(s)) return Ask.TIMES
         val w = (m.groupValues[1].ifEmpty { m.groupValues[2] }).removePrefix("ال")
         return when (w) {
-            "fajr", "dawn", "فجر" -> Ask.ONE_FAJR
+            "fajr", "dawn", "imsak", "suhoor", "sehri", "فجر", "امساك", "سحور" -> Ask.ONE_FAJR
             "sunrise", "شروق" -> Ask.ONE_SUNRISE
             "dhuhr", "zuhr", "duhr", "ظهر" -> Ask.ONE_DHUHR
             "asr", "عصر" -> Ask.ONE_ASR
-            "maghrib", "sunset", "مغرب" -> Ask.ONE_MAGHRIB
+            "maghrib", "sunset", "iftar", "مغرب", "افطار" -> Ask.ONE_MAGHRIB
             "isha", "ishaa", "عشاء" -> Ask.ONE_ISHA
             "prayer", "salah", "salat", "adhan", "azan", "athan", "صلاه", "صلاة", "الصلاه الجايه", "صلاه الجايه", "الصلاة الجاية", "صلاة الجاية", "صلاه الجاية", "اذان", "أذان" -> Ask.NEXT
             else -> Ask.TIMES
@@ -191,6 +203,7 @@ object Prayer {
         val city = if (ar) c.ar else c.name
         fun nm(k: String) = if (ar) names.getValue(k).second else names.getValue(k).first
         return when (ask) {
+            Ask.RAMADAN, Ask.EID_FITR, Ask.EID_ADHA, Ask.ASHURA, Ask.NEW_YEAR -> eventAnswer(ask, today, ar)
             Ask.QIBLA -> { val b = qibla(c.lat, c.lon); val n = Math.round(b).toInt(); (if (ar) "القبلة من $city: ${arabicDigits("$n")}° باتجاه ${compass(b, true)}." else "Qibla from $city: $n° toward the ${compass(b, false)}.") }
             Ask.HIJRI -> (if (ar) "اليوم " else "Today is ") + hijri(today, ar) + (if (ar) " (حسب أم القرى)." else " (Umm al-Qura).")
             Ask.TIMES -> t.list().joinToString("\n", prefix = (if (ar) "مواقيت $city اليوم:\n" else "Prayer times for $city today:\n")) { (k, h) -> nm(k) + ": " + clock(h, ar) }
@@ -231,5 +244,70 @@ object Prayer {
             }
         }
         return out
+    }
+
+    /** The next day (today counts) on which the Hijri calendar shows [month]/[day], and how many days away it is; null if not within about 13 months. */
+    fun nextHijri(today: LocalDate, month: Int, day: Int): Pair<LocalDate, Int>? {
+        for (d in 0..400) {
+            val date = today.plusDays(d.toLong())
+            val h = HijrahDate.from(date)
+            if (h.get(java.time.temporal.ChronoField.MONTH_OF_YEAR) == month && h.get(java.time.temporal.ChronoField.DAY_OF_MONTH) == day) return date to d
+        }
+        return null
+    }
+
+    private val monthsAr2 = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+    private fun dateWords(d: LocalDate, ar: Boolean): String =
+        if (ar) arabicDigits("${d.dayOfMonth}") + " " + monthsAr2[d.monthValue - 1] + " " + arabicDigits("${d.year}")
+        else d.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " ${d.dayOfMonth}, ${d.year}"
+
+    /** "How long until Ramadan / Eid": days left and the date by Umm al-Qura (the sighting may move it a day). */
+    fun eventAnswer(ask: Ask, today: LocalDate, ar: Boolean): String {
+        val (month, day, nameEn, nameAr) = when (ask) {
+            Ask.RAMADAN -> Quad(9, 1, "Ramadan", "رمضان")
+            Ask.EID_FITR -> Quad(10, 1, "Eid al-Fitr", "عيد الفطر")
+            Ask.EID_ADHA -> Quad(12, 10, "Eid al-Adha", "عيد الأضحى")
+            Ask.ASHURA -> Quad(1, 10, "Ashura", "عاشوراء")
+            else -> Quad(1, 1, "the Hijri new year", "رأس السنة الهجرية")
+        }
+        val hn = HijrahDate.from(today).get(java.time.temporal.ChronoField.MONTH_OF_YEAR)
+        val hd = HijrahDate.from(today).get(java.time.temporal.ChronoField.DAY_OF_MONTH)
+        if (ask == Ask.RAMADAN && hn == 9) return if (ar) "نحن بشهر رمضان، اليوم ${arabicDigits("$hd")} رمضان. الله يتقبل منا ومنكم." else "It is Ramadan now, today is day $hd."
+        val (date, n) = nextHijri(today, month, day) ?: return if (ar) "ما قدرت أحسبه." else "I couldn't work that out."
+        val note = if (ar) " (حسب أم القرى، وممكن يتغير يوم برؤية الهلال)" else " (Umm al-Qura; moon sighting can move it a day)"
+        return when (n) {
+            0 -> if (ar) "اليوم $nameAr! كل عام وأنتم بخير." else "Today is $nameEn!"
+            1 -> if (ar) "بكرة $nameAr" + " (" + dateWords(date, true) + ")." + note else "$nameEn is tomorrow (${dateWords(date, false)})." + note
+            else -> if (ar) "باقي ${arabicDigits("$n")} يوم على $nameAr، يوم " + dateWords(date, true) + "." + note else "$n days until $nameEn, on ${dateWords(date, false)}." + note
+        }
+    }
+
+    private data class Quad(val a: Int, val b: Int, val c: String, val d: String)
+
+    // ---- settings by voice ----
+    private val cityCmd = Regex("^(?:my city is|set my city to|set prayer city to|change prayer city to|change my prayer city to|prayer city is|prayer city)\\s+(.+)$|^(?:مدينتي|غير مدينه الصلاه ل|غير مدينه الصلاه الى|مدينه الصلاه|حط مدينتي)\\s*(?:هي |ل|الى )?(.+)$")
+    private val remindOn = Regex("^(?:turn on |enable |start )?prayer (?:reminders|alerts|notifications)(?: on)?$|^remind me (?:of|about|at) (?:the )?prayers?(?: times)?$|^(?:فعل|شغل|ابدا) (?:تذكير|تنبيه|تنبيهات|اشعارات|تذكيرات) (?:ال)?صلاه$|^ذكرني (?:ب|عند )?(?:ال)?(?:صلاه|صلوات|اذان)$")
+    private val remindOff = Regex("^(?:turn off |disable |stop )prayer (?:reminders|alerts|notifications)$|^prayer (?:reminders|alerts|notifications) off$|^(?:وقف|طفي|الغي|اوقف|عطل) (?:تذكير|تنبيه|تنبيهات|اشعارات|تذكيرات) (?:ال)?صلاه$")
+
+    private fun clean(raw: String) = raw.trim().lowercase().replace('’', '\'').replace("'", "").replace(Regex("[?.!؟,]"), "").replace(Regex("\\s+"), " ").replace('أ', 'ا').replace('إ', 'ا').replace('ة', 'ه').replace('ى', 'ي').trim()
+
+    fun cityIndex(name: String): Int {
+        val q = clean(name).removePrefix("ال").trim()
+        if (q.length < 2) return -1
+        val i = cities.indexOfFirst { clean(it.name) == q || clean(it.ar).removePrefix("ال") == q }
+        return if (i >= 0) i else cities.indexOfFirst { clean(it.name).startsWith(q) && q.length >= 3 }
+    }
+
+    /** "my city is Basra" / "ذكرني بالصلاة": the settings argument for the [[prayercfg:...]] tag ("city|3", "remind|on", "remind|off"), or null. */
+    fun parseConfig(raw: String): String? {
+        val s = clean(raw)
+        if (remindOff.matches(s)) return "remind|off"
+        if (remindOn.matches(s)) return "remind|on"
+        cityCmd.find(s)?.let { m ->
+            val i = cityIndex(m.groupValues[1].ifEmpty { m.groupValues[2] })
+            if (i >= 0) return "city|$i"
+        }
+        return null
     }
 }

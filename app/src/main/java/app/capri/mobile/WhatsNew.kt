@@ -6,11 +6,17 @@ package app.capri.mobile
  * Pure, so it is unit tested.
  */
 object WhatsNew {
-    const val VERSION = 14
+    const val VERSION = 6
 
     class Item(val en: String, val ar: String)
 
     val items = listOf(
+        Item("Prayer asks got smarter: \"how many days until Ramadan\" (also Eid al-Fitr, Eid al-Adha, Ashura, the Hijri new year) with the date, \"when is iftar\" and \"when is suhoor\", and you can set it by voice: \"my city is Basra\", \"remind me about prayers\", \"stop prayer reminders\". She also tells you once a day when you reach 90% and 100% of your own token budget.",
+            "أسئلة الصلاة صارت أذكى: \"كم باقي على رمضان\" (وعيد الفطر والأضحى وعاشوراء ورأس السنة الهجرية) مع التاريخ، و\"متى الإفطار\" و\"وقت السحور\"، وتقدر تضبطها بالصوت: \"مدينتي البصرة\"، \"ذكرني بالصلاة\"، \"وقف تذكير الصلاة\". وتنبهك مرة باليوم لما توصل ٩٠٪ و١٠٠٪ من ميزانية التوكن."),
+        Item("AI usage panel (Brain tab, top): tokens used today and over 7 days, per provider, counted from what the provider really reports for every answer (chat, games, phone jobs, translation). Where the provider says what is left (Groq, OpenAI, Mistral...) it shows that; and you can set your own daily token budget to see a bar and what is left. Versions now look like other apps: 7 for a big update, 6.1 for a small feature, 6.0.1 for a fix.",
+            "لوحة استهلاك الذكاء (تبويب العقل، فوق): التوكن المستخدم اليوم وخلال ٧ أيام، لكل مزوّد، محسوب من اللي يرجّعه المزوّد فعلاً مع كل رد (محادثة، ألعاب، مهام الجوال، ترجمة). وإذا المزوّد يقول وش المتبقي (Groq وOpenAI وMistral...) يعرضه؛ وتقدر تحدد ميزانية يومية خاصة بك عشان يطلع شريط والمتبقي. والإصدارات الحين مثل باقي التطبيقات: ٧ للتحديث الكبير، و٦.١ لميزة صغيرة، و٦.٠.١ لإصلاح."),
+        Item("Mod browser now shows a preview picture for each skin and mod, says in plain words what installing it does (skin, settings mod, companion) and what happens afterwards, and has a button that translates a mod's English description into Arabic with her brain. Installed mods also say what they change. Versions are now one number that goes up only for a big update (this one is 6).",
+            "متصفح المودات الحين يعرض صورة معاينة لكل سكن ومود، ويشرح بالعربي وش يسوي التثبيت (سكن، مود إعدادات، رفيق) وشنو يصير بعده، وفيه زر يترجم وصف المود من الإنجليزي للعربي بعقلها. والمودات المثبتة تقول وش تغيّر. والإصدارات صارت رقم واحد يزيد بس مع التحديث الكبير (هذا رقم 6)."),
         Item("Prayer reminders: turn on \"Remind me at each prayer\" (Mods tab > Prayer) and she sends a notification and says it when the time comes, or 5, 10 or 15 minutes before. They are put back after a restart and topped up every day.",
             "تذكير الصلاة: فعّل \"ذكّرني عند كل صلاة\" (تبويب المودات ← الصلاة) وتجيك إشعار وتقولها بوقتها، أو قبلها بـ5 أو 10 أو 15 دقيقة. ترجع بعد إعادة التشغيل وتتجدد كل يوم."),
         Item("Shard (new in capri-desktop, now here): export her as one .capri-shard file with her notes about you, personality, voice and look settings and your companions, and open it on another phone (or a PC shard here) to put her on it. She asks first and keeps a copy of who she was. Keys and tokens never go in.",
@@ -58,5 +64,5 @@ object WhatsNew {
     fun text(ar: Boolean): String = items.joinToString("\n\n") { "• " + (if (ar) it.ar else it.en) }
 
     /** Show it when the person has not seen this version of the news, except on a brand new install (nothing to have changed from). */
-    fun due(seen: Int, fresh: Boolean): Boolean = !fresh && seen < VERSION
+    fun due(seen: Int, fresh: Boolean): Boolean = !fresh && seen != VERSION
 }

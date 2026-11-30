@@ -60,6 +60,22 @@ object ModDirectory {
         else -> kind
     }
 
+    /** A plain sentence about what installing this kind of thing does, so nobody has to guess from an English name. */
+    fun explain(kind: String, ar: Boolean): String = when (kind) {
+        "skin" -> if (ar) "سكن: يغيّر شكل كابري (ألوان وملابس وتفاصيل) فوق شكلها الحالي. ما يغيّر كلامها ولا إعداداتك، وتقدر تشيله بأي وقت." else "Skin: changes how Capri looks (colours, outfit, details) on top of her current look. It doesn't change what she says or your settings, and you can take it off any time."
+        "settings" -> if (ar) "مود إعدادات: يغيّر ألوان الواجهة وطريقة كلامها وصوتها حسب الموجود فيه. إذا طفّيته ترجع إعداداتك القديمة." else "Settings mod: changes interface colours, how she talks and her voice, as listed in it. Turning it off puts your old settings back."
+        "companion" -> if (ar) "رفيق: شخصية ثانية تحچي وياها باسم وطريقة كلام مختلفة. خطوط الأمان تبقى نفسها، وشكلها على الجوال يبقى كابري." else "Companion: a different character to talk to, with its own name and way of speaking. Her safety lines stay the same, and on the phone her picture stays Capri."
+        else -> ""
+    }
+
+    /** Where an install ends up, for the line under the explanation. */
+    fun whereAfter(kind: String, ar: Boolean): String = when (kind) {
+        "skin" -> if (ar) "بعد التثبيت: ينلبس مباشرة (تنعاد تشغيلها)." else "After install: it goes on her straight away (she restarts)."
+        "settings" -> if (ar) "بعد التثبيت: فعّله من قائمة المودات فوق." else "After install: turn it on in the mods list above."
+        "companion" -> if (ar) "بعد التثبيت: البسه من قسم الرفقاء." else "After install: wear it under Companions."
+        else -> ""
+    }
+
     private fun open(url: String): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000; c.readTimeout = 30000; c.instanceFollowRedirects = true
@@ -79,6 +95,17 @@ object ModDirectory {
     }
 
     /** Downloads one mod's file into [dest]; [progress] gets 0..100 when the size is known. */
+    /** Downloads a preview picture (at most 3 MB) and returns its bytes, or null when there is none. */
+    fun fetchPreview(url: String): ByteArray? = try {
+        val c = open(url)
+        if (c.contentLengthLong > 3L * 1024 * 1024) null
+        else c.inputStream.use { ins ->
+            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(16 * 1024); var total = 0L
+            while (true) { val n = ins.read(buf); if (n < 0) break; total += n; if (total > 3L * 1024 * 1024) return@use null; out.write(buf, 0, n) }
+            out.toByteArray()
+        }
+    } catch (e: Exception) { null }
+
     fun download(l: Listing, dest: File, progress: (Int) -> Unit) {
         val c = open(l.url)
         val size = c.contentLengthLong

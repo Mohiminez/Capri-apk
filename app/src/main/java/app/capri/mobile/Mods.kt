@@ -23,6 +23,18 @@ object Mods {
     // The only plain settings a mod may touch.
     private val allowedSettings = setOf("size", "theme", "quiet", "sounds", "lang")
 
+    /** What turning this mod on will change, in one plain sentence (used when the mod has no Arabic description of its own). */
+    fun effects(m: Mod, ar: Boolean): String {
+        val parts = ArrayList<String>()
+        if (m.colors.values.any { it.isNotEmpty() } || m.accent.isNotEmpty()) parts.add(if (ar) "ألوان الواجهة وشكلها" else "the interface colours")
+        if (m.persona.isNotEmpty() || m.nickname.isNotEmpty() || m.tone != null) parts.add(if (ar) "طريقة كلامها وشخصيتها" else "how she talks")
+        if (m.voice.isNotEmpty()) parts.add(if (ar) "صوتها" else "her voice")
+        if (m.settings.isNotEmpty()) parts.add(if (ar) "بعض الإعدادات" else "a few settings")
+        if (parts.isEmpty()) return if (ar) "ما يغيّر شي ظاهر." else "It changes nothing visible."
+        val list = if (ar) parts.joinToString("، ") else parts.joinToString(", ")
+        return if (ar) "وش يسوي: يغيّر $list. وإذا طفّيته ترجع إعداداتك القديمة." else "What it does: changes $list. Turning it off puts your old settings back."
+    }
+
     fun slug(s: String): String = s.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40)
 
     private fun clean(s: String, max: Int) = s.replace(Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"), "").trim().take(max)

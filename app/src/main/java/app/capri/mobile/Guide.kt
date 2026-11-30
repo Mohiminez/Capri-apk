@@ -141,12 +141,16 @@ object Guide {
                 "• \"prayer times\" lists today's five times and sunrise.\n" +
                 "• \"next prayer\" or \"when is maghrib\" gives the time and how long is left.\n" +
                 "• \"qibla\" gives the bearing from your city, \"hijri date\" today's Hijri date.\n" +
+                "• \"how many days until Ramadan\" (also Eid al-Fitr, Eid al-Adha, Ashura), \"when is iftar\" and \"when is suhoor\".\n" +
+                "• By voice: \"my city is Basra\", \"remind me about prayers\" or \"stop prayer reminders\".\n" +
                 "• Turn on \"Remind me at each prayer\" to get a notification (and her voice) at each prayer, or 5, 10 or 15 minutes before.\n" +
                 "Times are calculated from the sun and are usually within a couple of minutes of the official table; check your mosque for the exact time. The Hijri date follows Umm al-Qura, and local moon sighting can differ by a day.",
             "مواقيت الصلاة والقبلة والتاريخ الهجري كلها بدون نت وبدون موقع. اختار مدينتك والطريقة من تبويب المودات ← الصلاة والقبلة والهجري، وبعدين اسأل:\n" +
                 "• \"مواقيت الصلاة\" تعطيك أوقات اليوم مع الشروق.\n" +
                 "• \"الصلاة الجاية\" أو \"متى المغرب\" تعطيك الوقت وكم باقي.\n" +
                 "• \"القبلة\" تعطيك الاتجاه من مدينتك، و\"التاريخ الهجري\" تاريخ اليوم.\n" +
+                "• \"كم باقي على رمضان\" (وعيد الفطر والأضحى وعاشوراء)، و\"متى الإفطار\" و\"وقت السحور\".\n" +
+                "• بالصوت: \"مدينتي البصرة\" أو \"ذكرني بالصلاة\" أو \"وقف تذكير الصلاة\".\n" +
                 "• فعّل \"ذكّرني عند كل صلاة\" عشان يجيك إشعار وصوتها بوقت كل صلاة، أو قبلها بـ5 أو 10 أو 15 دقيقة.\n" +
                 "الأوقات محسوبة من الشمس وغالباً تفرق دقيقتين عن الجدول الرسمي، فتأكد من مسجدك. التاريخ الهجري على أم القرى وممكن يفرق يوم عن رؤية الهلال.",
             listOf("prayer times", "next prayer", "when is maghrib", "qibla", "hijri date"),

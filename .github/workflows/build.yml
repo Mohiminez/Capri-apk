@@ -60,7 +60,10 @@ jobs:
       - name: Name the APK
         id: apk
         run: |
-          VERSION="0.5.${{ github.run_number }}"
+          # The version comes from the VERSION file (MAJOR.MINOR.PATCH, shown without trailing .0). Pushes with the same version replace that release.
+          read MAJ MIN PAT <<< "$(tr '.' ' ' < VERSION)"
+          MIN=${MIN:-0}; PAT=${PAT:-0}
+          if [ "$PAT" != "0" ]; then VERSION="$MAJ.$MIN.$PAT"; elif [ "$MIN" != "0" ]; then VERSION="$MAJ.$MIN"; else VERSION="$MAJ"; fi
           mkdir -p dist
           ls -la app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/*arm64-v8a*.apk "dist/Capri-${VERSION}-arm64.apk"
@@ -78,11 +81,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ steps.apk.outputs.version }}" dist/*.apk \
-            --title "Capri ${{ steps.apk.outputs.version }}" \
-            --notes-file dist/release-notes.md \
-            --target "${{ github.sha }}" \
-            --latest
+          TAG="v${{ steps.apk.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # same big update, newer build: replace the files and the notes instead of failing on "tag exists"
+            gh release upload "$TAG" dist/*.apk --clobber
+            gh release edit "$TAG" --notes-file dist/release-notes.md --latest
+          else
+            gh release create "$TAG" dist/*.apk \
+              --title "Capri ${{ steps.apk.outputs.version }}" \
+              --notes-file dist/release-notes.md \
+              --target "${{ github.sha }}" \
+              --latest
+          fi
 
       # The README is refreshed inside the zip you upload (tools/update_readme.py), not committed back by CI: a commit made on GitHub made your phone
       # app report merge conflicts on every upload.

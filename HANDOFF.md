@@ -38,3 +38,6 @@ ChessActivity layout rewritten (see CHANGELOG "Chess screen redesign"). ChessLoo
 Test flake note: Engine can choose a non-promoting winning move in K+P endings (depth/time dependent); tests must not depend on it.
 
 Companions.kt (pure + CompanionStore): pref `companion` = worn id; files in filesDir/companions/<id>/. Not verified on a device.
+
+## Versions
+The VERSION file (MAJOR.MINOR.PATCH) is the only version number: big update = first number, small feature = second, fix = third. Keep WhatsNew.VERSION equal to the major number (the news window shows whenever the two differ) when the first one changes.

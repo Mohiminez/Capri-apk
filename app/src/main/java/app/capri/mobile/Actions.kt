@@ -147,6 +147,14 @@ object Actions {
                     val ask = runCatching { Prayer.Ask.valueOf(arg.trim().uppercase()) }.getOrNull() ?: return ""
                     return "\n" + Prayer.answer(ask, prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), java.time.ZonedDateTime.now(), L.ar)
                 }
+                "prayercfg" -> {
+                    val a = arg.split("|")
+                    if (a.getOrNull(0) == "city") { val i = a.getOrNull(1)?.toIntOrNull() ?: return ""; prefs.putI("prayerCity", i.coerceIn(0, Prayer.cities.size - 1)); Reminders.syncPrayer(ctx)
+                        return "\n" + L.t("Prayer city: ", "مدينة الصلاة: ") + (if (L.ar) Prayer.cities[i.coerceIn(0, Prayer.cities.size - 1)].ar else Prayer.cities[i.coerceIn(0, Prayer.cities.size - 1)].name) }
+                    if (a.getOrNull(0) == "remind") { val on = a.getOrNull(1) == "on"; prefs.putB("prayerRemind", on); Reminders.syncPrayer(ctx)
+                        return "\n" + (if (on) L.t("Prayer reminders are on.", "تذكير الصلاة شغّال.") else L.t("Prayer reminders are off.", "تذكير الصلاة متوقف.")) }
+                    return ""
+                }
                 "history" -> return "\n" + ActionLog.recentAnswer(ActionLog.text(prefs), L.ar)
                 "undo" -> {
                     val (e, rest) = Undo.take(prefs.getS("undoStack", ""), System.currentTimeMillis())
@@ -559,6 +567,7 @@ object QuickAsks {
         if (Regex("^(stop wandering|dont wander|do not wander|stay put|اثبتي|لا تتمشين|وقفي التمشي)$").matches(t)) return "[[set:wander|off]]"
         if (Regex("^(wander around|wander|you can wander|تمشي|تمشين)$").matches(t)) return "[[set:wander|1]]"
         Prayer.parse(t)?.let { return "[[prayer:${it.name}]]" }
+        Prayer.parseConfig(t)?.let { return L.t("Okay. ", "تمام. ") + "[[prayercfg:$it]]" }
         if (Undo.ask(t)) return "[[undo:now]]"
         if (ActionLog.askRecent(t)) return "[[history:now]]"
         if (Regex("^(quiet mode|be quiet|go quiet|وضع الصمت|اسكتي)$").matches(t)) return "[[set:quiet|on]]"

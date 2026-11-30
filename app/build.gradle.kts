@@ -13,10 +13,13 @@ android {
         applicationId = "app.capri.mobile"
         minSdk = 26
         targetSdk = 34
-        // CI sets GITHUB_RUN_NUMBER, so every build gets a higher version (0.5.<run>) and installs over the previous one.
-        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
-        versionCode = 500 + run
-        versionName = "0.5.$run"
+        // The version lives in the VERSION file at the project root, written MAJOR.MINOR.PATCH like other apps: a big update raises the first
+        // number (15 -> 16), a small feature the second (15.1), a fix the third (15.0.1). It is shown without trailing ".0" parts (15, 15.1, 15.0.1).
+        // versionCode only has to rise with it, so every build still installs over the last one.
+        val parts = file("../VERSION").readText().trim().split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
+        val (major, minor, patch) = parts
+        versionCode = 1_000_000 + major * 10_000 + minOf(minor, 99) * 100 + minOf(patch, 99)
+        versionName = if (patch != 0) "$major.$minor.$patch" else if (minor != 0) "$major.$minor" else "$major"
     }
     // One fixed key for every build, so a new APK installs over the old one (a fresh random key each build would say "App not installed").
     signingConfigs {

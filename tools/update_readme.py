@@ -58,11 +58,14 @@ def music_apps():
 
 
 def version():
-    run = os.environ.get("GITHUB_RUN_NUMBER")
-    if run:
-        return "0.5.%s" % run
-    m = re.search(r'versionName\s*=\s*"([^"]+)"', open(os.path.join(ROOT, "app/build.gradle.kts"), encoding="utf-8").read())
-    return m.group(1) if m else "?"
+    # the one version number: the VERSION file, MAJOR.MINOR.PATCH, shown without trailing ".0" parts (15, 15.1, 15.0.1)
+    try:
+        parts = (open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip().split(".") + ["0", "0", "0"])[:3]
+    except OSError:
+        return "?"
+    while len(parts) > 1 and parts[-1] == "0":
+        parts.pop()
+    return ".".join(parts)
 
 
 def facts():

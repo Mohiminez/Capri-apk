@@ -47,4 +47,58 @@ object Spend {
         return if (ar) "اليوم: ${t.asks} طلب، ${tokens(t.tokens)} توكن  ·  الأسبوع: ${w.asks} طلب، ${tokens(w.tokens)} توكن"
         else "Today: ${t.asks} asks, ${tokens(t.tokens)} tokens  ·  7 days: ${w.asks} asks, ${tokens(w.tokens)} tokens"
     }
+
+    // ---- real numbers from the provider, and what is left ----
+
+    private val inRe = Regex("\"prompt_tokens\"\\s*:\\s*(\\d+)")
+    private val outRe = Regex("\"completion_tokens\"\\s*:\\s*(\\d+)")
+
+    /** (tokens in, tokens out) as the provider counted them, or null when the answer carries no usage block. */
+    fun usageFrom(body: String): Pair<Long, Long>? {
+        val a = inRe.find(body)?.groupValues?.get(1)?.toLongOrNull() ?: return null
+        val c = outRe.find(body)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        return a to c
+    }
+
+    /** What a provider says is left of its free allowance, from the x-ratelimit-* headers (Groq, OpenAI, Mistral and others send them). */
+    class Quota(val remTok: Long?, val limTok: Long?, val remReq: Long?, val limReq: Long?, val reset: String, val at: Long)
+
+    fun quotaFrom(header: (String) -> String?, now: Long): Quota? {
+        fun n(k: String) = header(k)?.trim()?.toDoubleOrNull()?.toLong()
+        val rt = n("x-ratelimit-remaining-tokens"); val lt = n("x-ratelimit-limit-tokens")
+        val rr = n("x-ratelimit-remaining-requests"); val lr = n("x-ratelimit-limit-requests")
+        if (rt == null && rr == null) return null
+        return Quota(rt, lt, rr, lr, (header("x-ratelimit-reset-tokens") ?: header("x-ratelimit-reset-requests") ?: "").trim().take(20), now)
+    }
+
+    fun quotaWrite(q: Quota) = listOf(q.remTok ?: "", q.limTok ?: "", q.remReq ?: "", q.limReq ?: "", q.reset.replace("|", ""), q.at).joinToString("|")
+
+    fun quotaRead(raw: String): Quota? {
+        val f = raw.split("|"); if (f.size != 6) return null
+        return Quota(f[0].toLongOrNull(), f[1].toLongOrNull(), f[2].toLongOrNull(), f[3].toLongOrNull(), f[4], f[5].toLongOrNull() ?: return null)
+    }
+
+    private fun ago(ms: Long, ar: Boolean): String {
+        val m = (ms / 60000).toInt()
+        return if (ar) (if (m < 1) "الحين" else if (m < 60) "قبل $m د" else "قبل ${m / 60} س") else (if (m < 1) "just now" else if (m < 60) "$m min ago" else "${m / 60} h ago")
+    }
+
+    /** "Left (as Groq said, 2 min ago): 5.4k of 6k tokens, 28 of 30 requests". */
+    fun quotaLine(q: Quota, provider: String, now: Long, ar: Boolean): String {
+        val parts = ArrayList<String>()
+        if (q.remTok != null) parts.add(tokens(q.remTok) + (if (q.limTok != null) (if (ar) " من " else " of ") + tokens(q.limTok) else "") + (if (ar) " توكن" else " tokens"))
+        if (q.remReq != null) parts.add("${q.remReq}" + (if (q.limReq != null) (if (ar) " من " else " of ") + q.limReq else "") + (if (ar) " طلب" else " requests"))
+        val w = ago(now - q.at, ar)
+        return (if (ar) "المتبقي ($provider، $w): " else "Left ($provider, $w): ") + parts.joinToString(if (ar) "، " else ", ")
+    }
+
+    /** Your own daily budget minus what you used today (never below zero), as 0..100 percent used. */
+    fun percentUsed(budget: Long, used: Long): Int = if (budget <= 0) 0 else (used * 100 / budget).toInt().coerceIn(0, 100)
+
+    fun budgetLine(budget: Long, used: Long, ar: Boolean): String {
+        if (budget <= 0) return if (ar) "ما حددت ميزانية يومية." else "No daily budget set."
+        val left = (budget - used).coerceAtLeast(0)
+        return if (ar) "الميزانية اليومية: استخدمت ${tokens(used)} من ${tokens(budget)} توكن (${percentUsed(budget, used)}٪)، والمتبقي ${tokens(left)}."
+        else "Daily budget: used ${tokens(used)} of ${tokens(budget)} tokens (${percentUsed(budget, used)}%), ${tokens(left)} left."
+    }
 }

@@ -135,12 +135,6 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
                 val stamp = longArrayOf(0L)
                 val onDelta: ((String) -> Unit)? = onPartial?.let { cb -> { full: String -> val n = System.currentTimeMillis(); if (n - stamp[0] > 120) { stamp[0] = n; main.post { cb(full) } } } }
                 val reply = complete(system(text) + (if (hidden) "" else Knowledge.context(ctx, text) + Guide.context(text) + Specialists.context(text, image != null, prefs.getB("agents", true))), past, text, image, route(text, image != null), onDelta)
-                try {
-                    if (!isLocal()) {
-                        val day = ((System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())) / 86_400_000L).toInt()
-                        prefs.putS("spend", Spend.add(prefs.getS("spend", ""), day, Spend.estimate(past.sumOf { it.text.length } + text.length + 2500), Spend.estimate(reply.length)))
-                    }
-                } catch (e: Throwable) { }
                 main.post {
                     if (remember && !reply.trim().uppercase().startsWith("NOTHING")) {
                         history.add(Msg("assistant", Actions.strip(reply), System.currentTimeMillis()))
@@ -204,11 +198,13 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         var firstErr: Throwable? = null
         for (i in health.order(chain(first), System.currentTimeMillis())) {
             try {
+                lastReal.set(null); lastQuota.set(null)
                 val raw = if (i == Providers.LOCAL) local(sys, past, user) else remote(i, sys, past, user, image, onDelta)
                 val out = raw.replace(Regex("(?s)<think>.*?</think>"), "").trim()
                 if (out.isEmpty()) throw Exception("the model sent an empty answer")
                 lastUsed = Providers.all[i].name
                 health.ok(i)
+                if (i != Providers.LOCAL) recordUse(i, sys.length + past.sumOf { it.text.length } + user.length + (if (image != null) 1500 else 0), out.length)
                 return out
             } catch (e: Throwable) {
                 health.fail(i, (e as? HttpErr)?.code ?: 0, System.currentTimeMillis())
@@ -216,6 +212,31 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             }
         }
         throw (firstErr ?: Exception("no brain is set up"))
+    }
+
+    // Real token counts and the provider's own "what is left" numbers are picked up by callRemote; this saves them (or an estimate) per provider and in total.
+    private val lastReal = ThreadLocal<Pair<Long, Long>?>()
+    private val lastQuota = ThreadLocal<Spend.Quota?>()
+
+    private fun recordUse(i: Int, charsIn: Int, charsOut: Int) {
+        try {
+            val real = lastReal.get()
+            val tin = real?.first ?: Spend.estimate(charsIn); val tout = real?.second ?: Spend.estimate(charsOut)
+            val day = ((System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())) / 86_400_000L).toInt()
+            prefs.putS("spend", Spend.add(prefs.getS("spend", ""), day, tin, tout))
+            prefs.putS("spendP$i", Spend.add(prefs.getS("spendP$i", ""), day, tin, tout))
+            lastQuota.get()?.let { prefs.putS("quota$i", Spend.quotaWrite(it)) }
+            // a heads-up once a day at 90% and once at 100% of your own daily budget
+            val budget = prefs.getL("tokenBudget", 0L)
+            if (budget > 0) {
+                val pct = Spend.percentUsed(budget, Spend.today(prefs.getS("spend", ""), day).tokens)
+                val level = if (pct >= 100) 2 else if (pct >= 90) 1 else 0
+                if (level > 0 && prefs.getI("budgetWarn", 0) < day * 10 + level) {
+                    prefs.putI("budgetWarn", day * 10 + level)
+                    CapriService.notifier?.invoke(if (level == 2) L.t("You've used your whole token budget for today.", "خلّصت ميزانية التوكن لليوم.") else L.t("You've used 90% of today's token budget.", "استخدمت ٩٠٪ من ميزانية التوكن لليوم."))
+                }
+            }
+        } catch (e: Throwable) { }
     }
 
     private fun local(sys: String, past: List<Msg>, user: String): String {
@@ -313,6 +334,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         if (key.isNotEmpty()) c.setRequestProperty("Authorization", "Bearer $key")
         c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = c.responseCode
+        if (code in 200..299) lastQuota.set(Spend.quotaFrom({ c.getHeaderField(it) }, System.currentTimeMillis()))
         // The answer arrives piece by piece: the bubble shows it while it is written. A server that ignores "stream" just answers in one piece (handled below).
         if (onDelta != null && !tools && code in 200..299 && (c.contentType ?: "").contains("event-stream", true)) {
             val sb = StringBuilder()
@@ -330,6 +352,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         val stream = if (code in 200..299) c.inputStream else c.errorStream
         val txt = stream?.bufferedReader()?.use { it.readText() } ?: ""
         if (code !in 200..299) throw HttpErr(code, describe(code, txt))
+        lastReal.set(Spend.usageFrom(txt))
         val msg = JSONObject(txt).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
         var content = if (msg.isNull("content")) "" else msg.getString("content")
         // native tool calls come back as structured data: turn each one into the same [[name:arg]] tag the rest of the app already handles

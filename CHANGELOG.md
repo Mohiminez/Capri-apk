@@ -2,6 +2,16 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
+## Prayer asks + budget alert
+- Prayer.nextHijri/eventAnswer: days until Ramadan, Eid al-Fitr, Eid al-Adha, Ashura, Hijri new year (Umm al-Qura); iftar/suhoor/imsak words; Prayer.parseConfig + [[prayercfg:city|N / remind|on|off]] (voice settings). Brain.recordUse warns once a day at 90% and 100% of tokenBudget via CapriService.notifier. Release 6.
+
+## Usage panel
+- Spend.kt: usageFrom (real prompt/completion tokens from the answer), quotaFrom/quotaLine (x-ratelimit-* headers), budgetLine/percentUsed. Brain.complete is now the one place that records use (every provider call: chat, jobs, games, translation), per provider (prefs spendP<i>, quota<i>) and in total (spend); streaming answers are estimated. Brain tab: AI USAGE section with 7-day numbers, provider-reported remaining, own daily budget (pref tokenBudget) with bar, reset.
+
+## Mods UI + one version number
+- ModDirectory.explain/whereAfter/fetchPreview, Mods.effects; directory cards show preview.png (3 downloads at a time, sampled to <=900px), kind explanation in Arabic/English, optional AI translation of the English about (button, cached per session). Installed mod cards show "what it does".
+- Versioning: the VERSION file at the root holds MAJOR.MINOR.PATCH (6.0.0, the next release after 0.5.44); shown without trailing ".0" (6, 6.1, 6.0.1). Big update = first number, small feature = second, fix = third. gradle reads it (versionCode = 1000000 + major*10000 + minor*100 + patch); CI tags the release v<shown version>; pushes with the same version replace that release's files and notes. WhatsNew.VERSION stays the major number (keep them equal). Updater compares dotted numbers, so 6 > 0.5.44 and 6.0.1 > 6. The What's-new window now shows when the stored number differs from WhatsNew.VERSION (it used to need a bigger one, which the new numbering would have hidden). Release 6.
+
 ## Prayer reminders
 - Prayer.plan (pure, tested) + Reminders.syncPrayer: next two days of prayer reminders (text starts with an invisible U+200B mark so they can be replaced without touching yours); prefs prayerRemind, prayerEarly; re-synced on app open, boot, setting change and every time one fires. They use setAlarmClock like other reminders, so the phone shows its alarm icon. VERSION 14.
 

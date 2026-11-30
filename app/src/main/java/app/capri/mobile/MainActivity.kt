@@ -26,6 +26,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -916,9 +917,47 @@ class MainActivity : Activity() {
 
     // ---- BRAIN ----
 
+    private fun usageSection() {
+        val u = section(t("AI USAGE (TOKENS)", "استهلاك الذكاء (التوكن)"))
+        val now = System.currentTimeMillis()
+        val day = ((now + java.util.TimeZone.getDefault().getOffset(now)) / 86_400_000L).toInt()
+        val total = prefs.getS("spend", "")
+        val today = Spend.today(total, day)
+        body(u, Spend.line(total, day, L.ar), 14f, Night.white)
+        note(u, t("Counted from what each provider reports for every answer (chat, games, phone jobs, translation); when one doesn't report, it's estimated at about 4 letters per token. Offline model use is free and isn't counted.",
+            "محسوب من اللي يرجّعه كل مزوّد مع كل رد (محادثة، ألعاب، مهام الجوال، ترجمة)؛ وإذا المزوّد ما يقول، يتقدّر بحوالي ٤ حروف للتوكن. استخدام الموديل المحلي مجاني وما ينحسب."))
+        // per provider, this week
+        val rows = Providers.all.indices.filter { it != Providers.LOCAL }.mapNotNull { i ->
+            val w = Spend.week(prefs.getS("spendP$i", ""), day)
+            if (w.asks > 0) Triple(i, w, Spend.today(prefs.getS("spendP$i", ""), day)) else null
+        }.sortedByDescending { it.second.tokens }
+        for ((i, w, td) in rows) {
+            body(u, Providers.all[i].name + ":  " + t("today ", "اليوم ") + Spend.tokens(td.tokens) + "  \u00B7  " + t("7 days ", "٧ أيام ") + Spend.tokens(w.tokens) + " (" + w.asks + t(" asks)", " طلب)"), 13f, Night.white)
+            Spend.quotaRead(prefs.getS("quota$i", ""))?.let { note(u, Spend.quotaLine(it, Providers.all[i].name, now, L.ar)) }
+        }
+        if (rows.isEmpty()) note(u, t("Nothing used yet. Numbers appear after her first online answer.", "ما استخدمتي شي للحين. الأرقام تطلع بعد أول رد أونلاين."))
+        note(u, t("\"Left\" comes from the provider itself and only some send it (Groq, OpenAI, Mistral...). Gemini's and others' free allowances aren't reported, so set your own daily budget below to see what's left.",
+            "\"المتبقي\" يجي من المزوّد نفسه وبعضهم بس يرسله (Groq وOpenAI وMistral...). مخصصات Gemini المجانية وغيرها ما تنرسل، فحدد ميزانيتك اليومية تحت عشان تشوف المتبقي."))
+        val budget = prefs.getL("tokenBudget", 0L)
+        edit(u, t("Daily token budget (0 = none)", "الميزانية اليومية بالتوكن (0 = بدون)"), if (budget > 0) budget.toString() else "") {
+            prefs.putL("tokenBudget", (it.filter { c -> c.isDigit() }.take(10).toLongOrNull() ?: 0L))
+        }
+        btn(u, t("SAVE BUDGET", "احفظ الميزانية")) { toast(t("Saved.", "انحفظت.")); showTab(tab) }
+        body(u, Spend.budgetLine(budget, today.tokens, L.ar), 14f, if (budget > 0 && Spend.percentUsed(budget, today.tokens) >= 90) Night.hot else Night.white)
+        if (budget > 0) {
+            val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); pb.max = 100; pb.progress = Spend.percentUsed(budget, today.tokens)
+            u.addView(pb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(4) })
+        }
+        btn(u, t("RESET THE COUNTERS", "صفّر العدادات")) {
+            prefs.remove("spend"); for (i in Providers.all.indices) { prefs.remove("spendP$i"); prefs.remove("quota$i") }
+            showTab(tab)
+        }
+    }
+
     private fun buildBrain() {
         val cur = prefs.cur
         val tier = tierOf(cur)
+        usageSection()
         val t0 = section(t("BRAIN", "العقل"))
         note(t0, t("Pick one. She can use more than one: any provider you add a key for becomes her backup.", "اختر واحد. تقدر تستخدم أكثر من مزوّد: أي مزوّد تضيف له مفتاح يصير احتياطي."))
         radios(t0, listOf(
@@ -1360,6 +1399,7 @@ class MainActivity : Activity() {
             val d = TextView(this); d.text = m.about(L.ar); d.typeface = tfBody; d.textSize = 13f; d.setTextColor(Night.white); d.setPadding(0, dp(6), 0, dp(4))
             card.addView(d)
         }
+        run { val e = TextView(this); e.text = Mods.effects(m, L.ar); e.typeface = tfBody; e.textSize = 12f; e.setTextColor(muted); e.setPadding(0, 0, 0, dp(4)); card.addView(e) }
         if (m.colors.isNotEmpty() || m.accent.isNotEmpty()) {
             val sw = LinearLayout(this); sw.orientation = LinearLayout.HORIZONTAL; sw.setPadding(0, dp(4), 0, dp(4))
             for (hx in (listOf(m.accent) + Mods.colorSlots.map { m.colors[it].orEmpty() }).distinct().filter { it.isNotEmpty() }) {
@@ -1427,15 +1467,68 @@ class MainActivity : Activity() {
             val id = Mods.slug(l.file.substringBeforeLast('.'))
             val installed = id in have || l.folder in have
             val busy = dirBusy == l.folder
-            val label = l.name + "  \u00B7  " + ModDirectory.kindLabel(l.kind, L.ar) + (if (l.author.isNotEmpty()) "  \u00B7  " + l.author else "")
-            body(box, label, 14f, Night.white, true)
-            if (l.about.isNotEmpty()) note(box, l.about.take(160))
-            btn(box, if (busy) t("INSTALLING...", "جاري التثبيت...") else if (installed) t("REINSTALL", "إعادة تثبيت") else t("INSTALL", "تثبيت"), !installed) { installFromDirectory(l) }
+            val card = LinearLayout(this); card.orientation = LinearLayout.VERTICAL; card.setPadding(dp(14), dp(12), dp(14), dp(12))
+            card.background = CardDrawable(resources.displayMetrics.density, if (l.kind == "skin") Night.pink else if (l.kind == "companion") Night.amber else Night.cyan)
+            if (l.kind != "companion") {
+                val iv = ImageView(this); iv.visibility = View.GONE; iv.adjustViewBounds = true; iv.scaleType = ImageView.ScaleType.FIT_CENTER
+                card.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)).apply { bottomMargin = dp(8) })
+                loadPreview(iv, l.preview)
+            }
+            body(card, l.name, 16f, Night.white, true)
+            note(card, ModDirectory.kindLabel(l.kind, L.ar) + (if (l.author.isNotEmpty()) "  \u00B7  " + t("by ", "من ") + l.author else ""))
+            body(card, ModDirectory.explain(l.kind, L.ar), 13f, Night.white)
+            if (l.about.isNotEmpty()) {
+                val tr = dirAr[l.folder]
+                if (L.ar && tr != null) { note(card, tr) }
+                else {
+                    note(card, l.about.take(220))
+                    if (L.ar) btn(card, if (dirTrBusy == l.folder) "جاري الترجمة..." else "ترجم الوصف للعربي") { translateAbout(l) }
+                }
+            }
+            note(card, ModDirectory.whereAfter(l.kind, L.ar))
+            btn(card, if (busy) t("INSTALLING...", "جاري التثبيت...") else if (installed) t("REINSTALL", "إعادة تثبيت") else t("INSTALL", "تثبيت"), !installed) { installFromDirectory(l) }
+            box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(6), 0, dp(6)) })
         }
         if (shown.size > 40) note(box, t("Showing the first 40. Search to narrow it down.", "يعرض أول ٤٠. استخدم البحث للتضييق."))
         btn(box, t("OPEN THE REPOSITORY (previews and readmes)", "افتح المستودع (صور وشرح)")) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ModDirectory.PAGE))) } catch (e: Exception) { toast(ModDirectory.PAGE) }
         }
+    }
+
+    private val prevCache = HashMap<String, android.graphics.Bitmap?>()
+    private val prevPool = java.util.concurrent.Executors.newFixedThreadPool(3)
+    private val dirAr = HashMap<String, String>()
+    private var dirTrBusy: String? = null
+
+    private fun loadPreview(iv: ImageView, url: String) {
+        if (prevCache.containsKey(url)) { prevCache[url]?.let { iv.setImageBitmap(it); iv.visibility = View.VISIBLE }; return }
+        prevPool.execute {
+            val bmp = try {
+                ModDirectory.fetchPreview(url)?.let { bytes ->
+                    val o = android.graphics.BitmapFactory.Options(); o.inJustDecodeBounds = true
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+                    var sample = 1; while (o.outWidth / sample > 900 || o.outHeight / sample > 900) sample *= 2
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                }
+            } catch (e: Throwable) { null }
+            runOnUiThread { prevCache[url] = bmp; if (bmp != null) { iv.setImageBitmap(bmp); iv.visibility = View.VISIBLE } }
+        }
+    }
+
+    // Puts a mod's English description into Arabic with her own brain, only when you press the button.
+    private fun translateAbout(l: ModDirectory.Listing) {
+        if (dirTrBusy != null) return
+        dirTrBusy = l.folder; showTab(tab)
+        Thread {
+            val r = try {
+                Brain(this, prefs).completeBlocking("You translate short app descriptions into clear Gulf-friendly Modern Standard Arabic. Reply with only the translation, no quotes.", l.about.take(300), null).trim()
+            } catch (e: Throwable) { "" }
+            runOnUiThread {
+                dirTrBusy = null
+                if (r.isNotEmpty() && !r.startsWith("[")) dirAr[l.folder] = r else toast("ما قدرت أترجم. تأكد إن عندها عقل شغال بتبويب العقل.")
+                showTab(tab)
+            }
+        }.start()
     }
 
     private fun installFromDirectory(l: ModDirectory.Listing) {
@@ -2005,7 +2098,7 @@ class MainActivity : Activity() {
     private fun showNewsOnce() {
         val seen = prefs.getI("newsSeen", 0)
         val due = WhatsNew.due(seen, freshInstall)
-        if (seen < WhatsNew.VERSION) prefs.putI("newsSeen", WhatsNew.VERSION)
+        if (seen != WhatsNew.VERSION) prefs.putI("newsSeen", WhatsNew.VERSION)
         if (!due || isFinishing) return
         val tv = TextView(this); tv.text = WhatsNew.text(L.ar); tv.typeface = tfBody; tv.textSize = 14f; tv.setTextColor(text)
         tv.setPadding(dp(20), dp(8), dp(20), dp(8)); tv.setLineSpacing(0f, 1.15f)
