@@ -40,4 +40,6 @@ Test flake note: Engine can choose a non-promoting winning move in K+P endings (
 Companions.kt (pure + CompanionStore): pref `companion` = worn id; files in filesDir/companions/<id>/. Not verified on a device.
 
 ## Versions
-The VERSION file (MAJOR.MINOR.PATCH) is the only version number: big update = first number, small feature = second, fix = third. Keep WhatsNew.VERSION equal to the major number (the news window shows whenever the two differ) when the first one changes.
+The VERSION file (MAJOR.MINOR.PATCH) is the only version number: while the app is 0.x: big update = second number (0.6, 0.7), fix = third (0.6.1); from 1.0 the usual rules. WhatsNew.VERSION is a counter (60 = 0.6), bump it for news (the news window shows whenever the two differ) when the first one changes.
+
+- tools/scan.sh: compile check with library stand-ins (tools/scan/*.kt.txt); 0 errors on 0.6. The real libraries could not be downloaded here, so Gradle CI stays the real check.

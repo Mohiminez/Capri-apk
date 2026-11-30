@@ -269,32 +269,67 @@ fun darkDialog(d: android.app.AlertDialog) {
 }
 
 
-// The new app background: the dark ground with a rose glow in one corner and a teal one in the other, so cards of glass have something to sit on.
+// The app background: Night City black with a red glow from the top-left corner (Arasaka), a cold teal haze in the opposite corner and faint scanlines.
 class Aurora : Drawable() {
     private val base = Paint(Paint.ANTI_ALIAS_FLAG)
     private val a = Paint(Paint.ANTI_ALIAS_FLAG)
     private val b = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint()
     private var w = 0f; private var h = 0f
     override fun onBoundsChange(r: Rect) {
         w = r.width().toFloat(); h = r.height().toFloat()
         base.color = Night.ground
-        a.shader = RadialGradient(0f, 0f, maxOf(w, h) * 0.75f, Night.alpha(if (Night.mono) Night.white else Night.glow, if (Night.mono) 40 else 235), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        b.shader = RadialGradient(w, h * 0.72f, maxOf(w, h) * 0.7f, Night.alpha(Night.rule, if (Night.mono) 40 else 120), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        a.shader = RadialGradient(0f, 0f, maxOf(w, h) * 0.8f, Night.alpha(if (Night.mono) Night.white else Night.glow, if (Night.mono) 40 else 240), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        b.shader = RadialGradient(w, h * 0.78f, maxOf(w, h) * 0.65f, Night.alpha(Night.rule, if (Night.mono) 36 else 90), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        line.color = Night.alpha(Night.white, 7)
     }
-    override fun draw(c: Canvas) { c.drawRect(bounds, base); c.drawRect(bounds, a); c.drawRect(bounds, b) }
+    override fun draw(c: Canvas) {
+        c.drawRect(bounds, base); c.drawRect(bounds, a); c.drawRect(bounds, b)
+        val step = 4f * 2.6f
+        var y = 0f
+        while (y < h) { c.drawRect(0f, y, w, y + 1.5f, line); y += step }
+    }
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(colorFilter: ColorFilter?) {}
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.OPAQUE
 }
 
-// A card of "glass": a faint white wash with a thin bright edge.
-fun glass(density: Float, radiusDp: Float = 24f, wash: Int = 16, edge: Int = 34): android.graphics.drawable.GradientDrawable =
-    android.graphics.drawable.GradientDrawable().apply {
-        cornerRadius = radiusDp * density
-        setColor(Night.alpha(Night.white, wash))
-        setStroke(maxOf(1, density.toInt()), Night.alpha(Night.white, edge))
+// The app's panel: dark glass with the top-left and bottom-right corners cut off like the desktop's cards, a neon edge, and (for the cards that matter)
+// short bright brackets on the two corners that were left square.
+class HudPanel(private val density: Float, private val edgeColor: Int, private val cutDp: Float = 12f, private val brackets: Boolean = false,
+               private val fillTop: Int = Night.alpha(Night.field, 238), private val fillBottom: Int = Night.alpha(Night.ground, 232)) : Drawable() {
+    private val path = Path()
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * density; color = edgeColor }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f * density; color = Night.alpha(edgeColor, 34) }
+    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.6f * density; color = Night.alpha(edgeColor, 255); strokeCap = Paint.Cap.SQUARE }
+    private val ticks = Path()
+    override fun onBoundsChange(b: Rect) {
+        val c = cutDp * density; val i = 1.2f * density
+        val l = b.left + i; val t = b.top + i; val r = b.right - i; val bt = b.bottom - i
+        path.reset()
+        path.moveTo(l + c, t); path.lineTo(r, t); path.lineTo(r, bt - c); path.lineTo(r - c, bt); path.lineTo(l, bt); path.lineTo(l, t + c)
+        path.close()
+        fill.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), fillTop, fillBottom, Shader.TileMode.CLAMP)
+        ticks.reset()
+        val k = 16f * density
+        ticks.moveTo(r - k, t); ticks.lineTo(r, t); ticks.lineTo(r, t + k)
+        ticks.moveTo(l, bt - k); ticks.lineTo(l, bt); ticks.lineTo(l + k, bt)
     }
+    override fun draw(canvas: Canvas) {
+        canvas.drawPath(path, fill); canvas.drawPath(path, glow); canvas.drawPath(path, edge)
+        if (brackets) canvas.drawPath(ticks, tick)
+    }
+    override fun getPadding(padding: Rect): Boolean = false
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+fun hud(density: Float, edge: Int = Night.alpha(Night.cyan, 110), cutDp: Float = 12f, brackets: Boolean = false,
+        fillTop: Int = Night.alpha(Night.field, 238), fillBottom: Int = Night.alpha(Night.ground, 232)) = HudPanel(density, edge, cutDp, brackets, fillTop, fillBottom)
 
 // A ring that fills to [percent], with a short text in the middle (the token budget on the home screen).
 class BudgetRing(ctx: android.content.Context) : android.view.View(ctx) {

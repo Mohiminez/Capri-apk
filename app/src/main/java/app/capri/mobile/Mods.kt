@@ -138,7 +138,14 @@ object Mods {
 
     fun save(ctx: Context, m: Mod, text: String): Boolean {
         if (text.length > 20_000) return false
-        File(dir(ctx), m.id + ".json").writeText(text)
+        val taken = builtins.map { it.id }.toMutableSet()
+        val inst = installed(ctx)
+        inst.forEach { taken.add(it.id) }
+        // the same mod installed again (same id and same name) replaces itself; anything else that asks for a taken id gets its own
+        val owner = inst.firstOrNull { it.id == m.id && it.name == m.name }?.id
+        val id = ModIds.unique(m.id, taken, owner)
+        val fixed = if (id == m.id) text else ModIds.withId(text, id)
+        File(dir(ctx), id + ".json").writeText(fixed)
         return true
     }
 

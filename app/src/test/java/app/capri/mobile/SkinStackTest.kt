@@ -34,4 +34,14 @@ class SkinStackTest {
         assertEquals(0, SkinStack.frames(116 * 300, 384, 116, 384)) // more than 240 frames
         assertEquals(0, SkinStack.frames(100, 384, 116, 384))
     }
+
+    @Test fun twoWholeSkinsDoNotMix() {
+        val acc = mapOf("red" to false, "blue" to false, "ears" to true)
+        assertEquals(listOf("blue"), SkinStack.effective(listOf("red", "blue"), acc))
+        assertEquals(listOf("ears", "blue"), SkinStack.effective(listOf("red", "ears", "blue"), acc))
+        assertEquals(listOf("ears"), SkinStack.effective(listOf("ears"), acc))
+        assertEquals(listOf("ears", "blue"), SkinStack.toggleExclusive(listOf("red", "ears"), "blue", acc))
+        assertEquals(listOf("red", "ears"), SkinStack.toggleExclusive(listOf("red"), "ears", acc))
+        assertEquals(listOf("ears"), SkinStack.toggleExclusive(listOf("red", "ears"), "red", acc))
+    }
 }

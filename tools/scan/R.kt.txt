@@ -1,0 +1,2 @@
+package app.capri.mobile
+object R { object drawable { const val ic_stat = 1 }; object layout { const val widget = 2 }; object id { const val w_root = 3; const val w_status = 4; const val w_line = 5 } }

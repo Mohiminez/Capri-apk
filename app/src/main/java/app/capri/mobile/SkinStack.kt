@@ -35,4 +35,18 @@ object SkinStack {
     /** Number of frames in a strip that fits her frame size (frame w x h), or 0 when it doesn't fit. */
     fun frames(sheetW: Int, sheetH: Int, w: Int, h: Int): Int =
         if (w <= 0 || h <= 0 || sheetH != h || sheetW < w || sheetW % w != 0 || sheetW / w > 240) 0 else sheetW / w
+
+    /** Skins to draw, bottom to top: only the newest whole skin counts (an older one would only leak mismatched parts through), accessories all stay. */
+    fun effective(stack: List<String>, accessory: Map<String, Boolean>): List<String> {
+        val order = stack.distinct()
+        val lastWhole = order.indexOfLast { accessory[it] != true }
+        return order.filterIndexed { i, id -> accessory[id] == true || i == lastWhole }
+    }
+
+    /** Turn [id] on (or off if on). Turning a whole skin on turns the other whole skins off; accessories stay. */
+    fun toggleExclusive(on: List<String>, id: String, accessory: Map<String, Boolean>): List<String> {
+        if (id in on) return on.filter { it != id }
+        val rest = if (accessory[id] == true) on else on.filter { accessory[it] == true }
+        return rest + id
+    }
 }

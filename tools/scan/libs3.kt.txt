@@ -1,0 +1,4 @@
+package com.google.android.gms.tasks
+import java.util.concurrent.TimeUnit
+class Task<T>
+class Tasks { companion object { @JvmStatic fun <T> await(t: Task<T>, timeout: Long, u: TimeUnit): T = throw UnsupportedOperationException() } }

@@ -172,8 +172,8 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 ## Project map / خريطة المشروع
 
 <!-- AUTO:facts -->
-- Latest build: **6** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **341**
+- Latest build: **0.6** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
+- Animation clips: **30**; unit tests: **344**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
@@ -236,6 +236,7 @@ Other source files (generated):
 | `Memory.kt` | Her notes about you, as a list you can search, pin, edit and delete. The file format is the old one (one "-... |
 | `MiniPlayer.kt` | The desktop's cyberpunk mini player: title, artist, progress and controls, shown while music plays. |
 | `ModDirectory.kt` | - |
+| `ModIds.kt` | Two mods that carry the same internal id used to overwrite each other, or both showed as "on" together, or... |
 | `ModJson.kt` | - |
 | `Mods.kt` | A mod is a small .json file of look-and-feel settings: colours, a few extra personality lines, a nickname,... |
 | `MusicApps.kt` | "play Blinding Lights on Spotify", "شغل لي اغنية على انغامي": the song AND the app it should play in. |

@@ -27,7 +27,8 @@ object Skins {
     fun on(prefs: Prefs): List<String> = prefs.getS("skinsOn", "").split(',').filter { it.isNotBlank() }
 
     fun toggle(ctx: Context, prefs: Prefs, id: String) {
-        prefs.putS("skinsOn", SkinStack.toggle(on(prefs), id).joinToString(","))
+        val acc = installed(ctx).associate { it.id to it.accessory }
+        prefs.putS("skinsOn", SkinStack.toggleExclusive(on(prefs), id, acc).joinToString(","))
         SpriteBank.clear()
     }
 
@@ -67,7 +68,7 @@ object Skins {
         val d = File(root(ctx), meta.id); d.deleteRecursively(); root(ctx).mkdirs()
         if (!tmp.renameTo(d)) { tmp.copyRecursively(d, true); tmp.deleteRecursively() }
         // installing one turns it on, on top
-        prefs.putS("skinsOn", SkinStack.toggle(on(prefs).filter { it != meta.id }, meta.id).joinToString(","))
+        prefs.putS("skinsOn", SkinStack.toggleExclusive(on(prefs).filter { it != meta.id }, meta.id, installed(ctx).associate { it.id to it.accessory }).joinToString(","))
         SpriteBank.clear()
         return meta.name
     }
@@ -77,7 +78,7 @@ object Skins {
         val onList = on(prefs)
         if (onList.isEmpty() || !bmp.isMutable) return
         val metas = installed(ctx).associateBy { it.id }
-        for (id in SkinStack.usable(onList, metas.keys)) {
+        for (id in SkinStack.effective(SkinStack.usable(onList, metas.keys), metas.mapValues { it.value.accessory })) {
             val f = File(root(ctx), "$id/$name.png")
             if (!f.exists() || f.length() > MAX_STRIP) continue
             val s = try { BitmapFactory.decodeFile(f.path) } catch (e: Throwable) { null } ?: continue

@@ -1,0 +1,9 @@
+package com.google.ai.edge.litertlm
+sealed class Backend { class CPU : Backend(); class GPU : Backend() }
+class Contents { companion object { @JvmStatic fun of(s: String): Contents = Contents() } }
+class Message { companion object { @JvmStatic fun user(s: String): Message = Message(); @JvmStatic fun model(s: String): Message = Message() } }
+class SamplerConfig(val topK: Int = 40, val topP: Double = 0.95, val temperature: Double = 0.9)
+class ConversationConfig(val systemInstruction: Contents? = null, val initialMessages: List<Message> = emptyList(), val samplerConfig: SamplerConfig? = null)
+class Conversation : AutoCloseable { fun sendMessage(m: String, extraContext: Map<String, Any> = emptyMap()): Message = Message(); override fun close() {} }
+class EngineConfig(val modelPath: String, val backend: Backend, val cacheDir: String? = null)
+class Engine(c: EngineConfig) : AutoCloseable { fun initialize() {}; fun createConversation(c: ConversationConfig): Conversation = Conversation(); override fun close() {} }

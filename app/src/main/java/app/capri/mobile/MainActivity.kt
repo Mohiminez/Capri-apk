@@ -147,7 +147,7 @@ class MainActivity : Activity() {
         ver.textSize = 11f
         ver.setTextColor(Night.cyan)
         ver.setPadding(dp(9), dp(2), dp(9), dp(2))
-        ver.background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(Night.alpha(Night.cyan, 28)); setStroke(dp(1), Night.alpha(Night.cyan, 90)) }
+        ver.background = hud(resources.displayMetrics.density, Night.alpha(Night.rose, 200), 5f)
         head.addView(ver, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val magnifier = TextView(this)
@@ -155,7 +155,7 @@ class MainActivity : Activity() {
         magnifier.textSize = 20f
         magnifier.gravity = Gravity.CENTER
         magnifier.setTextColor(Night.cyan)
-        magnifier.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Night.alpha(Night.cyan, 26)); setStroke(dp(1), Night.alpha(Night.cyan, 80)) }
+        magnifier.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 9f)
         magnifier.setOnClickListener {
             if (searchBar.visibility == View.VISIBLE) { closeSearch() }
             else { searchIdx = null; searchBar.visibility = View.VISIBLE; searchBar.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(searchBar, 0) }
@@ -185,7 +185,7 @@ class MainActivity : Activity() {
 
         tabBar = LinearLayout(this)
         tabBar.orientation = LinearLayout.HORIZONTAL
-        tabBar.background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(Night.alpha(Night.band, 245)); setStroke(dp(1), Night.alpha(Night.cyan, 70)) }
+        tabBar.background = hud(resources.displayMetrics.density, Night.alpha(Night.rose, 190), 14f, true, Night.alpha(Night.band, 250), Night.alpha(Night.ground, 250))
         tabBar.setPadding(dp(4), dp(2), dp(4), dp(2))
         tabBar.elevation = dp(10).toFloat()
 
@@ -216,9 +216,9 @@ class MainActivity : Activity() {
             g.text = glyphs[n]
             g.textSize = 18f
             g.gravity = Gravity.CENTER
-            g.setTextColor(if (n == i) Night.cyan else muted)
+            g.setTextColor(if (n == i) Night.white else muted)
             g.setPadding(dp(16), dp(3), dp(16), dp(3))
-            if (n == i) g.background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Night.alpha(Night.cyan, 46)); setStroke(dp(1), Night.alpha(Night.cyan, 120)) }
+            if (n == i) g.background = hud(resources.displayMetrics.density, Night.alpha(Night.rose, 230), 7f, false, Night.alpha(Night.rose, 70), Night.alpha(Night.ground, 240))
             col.addView(g, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(2) })
             val v = TextView(this)
             v.text = name
@@ -387,7 +387,7 @@ class MainActivity : Activity() {
     private fun section(title: String?, open: Boolean = true): LinearLayout {
         val outer = LinearLayout(this)
         outer.orientation = LinearLayout.HORIZONTAL
-        outer.background = glass(resources.displayMetrics.density, 26f)
+        outer.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 80), 14f)
         val bar = View(this)
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
@@ -433,7 +433,7 @@ class MainActivity : Activity() {
             tile.gravity = Gravity.CENTER
             tile.setPadding(dp(8), dp(16), dp(8), dp(14))
             tile.minimumHeight = dp(92)
-            tile.background = glass(resources.displayMetrics.density, 20f, 20, 44)
+            tile.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 130), 10f, true)
             tile.foreground = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Night.alpha(Night.cyan, 60)), null, null)
             val g = TextView(this)
             g.text = it.first; g.textSize = 28f; g.gravity = Gravity.CENTER; g.setTextColor(Night.cyan)
@@ -452,7 +452,7 @@ class MainActivity : Activity() {
         v.typeface = tfBold
         v.textSize = 15f
         if (!L.ar) v.letterSpacing = 0.12f
-        v.setTextColor(Night.cyan)
+        v.setTextColor(Night.rose)
         v.setPadding(0, 0, 0, dp(8))
         p.addView(v)
         return v
@@ -487,13 +487,11 @@ class MainActivity : Activity() {
         v.typeface = tfMono
         v.textSize = 13f
         v.gravity = Gravity.CENTER
-        v.setTextColor(if (primary) Night.cyan else Night.white)
+        v.setTextColor(Night.white)
         v.setPadding(dp(16), dp(12), dp(16), dp(12))
-        v.background = GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setColor(if (primary) Night.alpha(Night.cyan, 40) else Night.field)
-            setStroke(dp(if (primary) 2 else 1), if (primary) Night.cyan else Night.deepEdge)
-        }
+        if (!L.ar) v.letterSpacing = 0.08f
+        v.background = if (primary) hud(resources.displayMetrics.density, Night.rose, 10f, true, Night.alpha(Night.rose, 85), Night.alpha(Night.ground, 235))
+            else hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 150), 10f, false, Night.alpha(Night.field, 245), Night.alpha(Night.ground, 235))
         v.minHeight = dp(48)
         v.foreground = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Night.alpha(Night.white, 60)), null, null)
         v.setOnClickListener { click() }
@@ -616,7 +614,7 @@ class MainActivity : Activity() {
         }
         val box = LinearLayout(this)
         box.setPadding(dp(8), dp(2), dp(8), dp(2))
-        box.background = glass(resources.displayMetrics.density, 16f, 18, 40)
+        box.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 110), 8f)
         box.addView(sp, LinearLayout.LayoutParams(-1, -2))
         p.addView(box, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, dp(4)) })
         return sp
@@ -630,7 +628,7 @@ class MainActivity : Activity() {
         val names = ArrayList<TextView>()
         val rowsV = ArrayList<LinearLayout>()
         fun paint(sel: Int) {
-            for (i in rowsV.indices) rowsV[i].background = if (i == sel) glass(resources.displayMetrics.density, 16f, 22, 90).apply { setStroke(dp(1), Night.alpha(Night.cyan, 150)) } else null
+            for (i in rowsV.indices) rowsV[i].background = if (i == sel) hud(resources.displayMetrics.density, Night.alpha(Night.rose, 210), 8f, false, Night.alpha(Night.rose, 46), Night.alpha(Night.field, 235)) else null
             for (i in dotsV.indices) {
                 dotsV[i].text = if (i == sel) "\u25C9" else "\u25CB"
                 dotsV[i].setTextColor(if (i == sel) cyan else muted)
@@ -705,6 +703,12 @@ class MainActivity : Activity() {
     // ---- HOME ----
 
     // The home screen, built from scratch as a grid of glass cards: hero with her and the greeting, the next prayer, two live numbers, eight shortcuts.
+    // A small mono caption in the style of a HUD readout, e.g. "// HOST BOND". Always Latin: it is a tag, not a sentence.
+    private fun tagLine(text: String, color: Int = Night.alpha(Night.cyan, 210)): TextView {
+        val v = TextView(this); v.text = text; v.typeface = Typeface.MONOSPACE; v.textSize = 10.5f; v.letterSpacing = 0.14f; v.setTextColor(color)
+        return v
+    }
+
     private fun dashboard() {
         val today = java.time.LocalDate.now()
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -713,7 +717,7 @@ class MainActivity : Activity() {
 
         // ---- hero ----
         val hero = section(null)
-        (hero.parent as? View)?.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2)).apply { cornerRadius = dp(28).toFloat(); setStroke(dp(1), Night.alpha(Night.white, 40)) }
+        (hero.parent as? View)?.background = hud(d, Night.alpha(Night.rose, 230), 18f, true, c1, c2)
         hero.setPadding(dp(16), dp(16), dp(16), dp(14))
         val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
         val sp = SpriteView(this)
@@ -737,21 +741,23 @@ class MainActivity : Activity() {
         sp.postDelayed(blinker, 2500L)
         heroSprite = sp
         val frame = FrameLayout(this)
-        frame.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Night.alpha(Night.rose, 70), Night.alpha(Night.cyan, 40))).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), Night.alpha(Night.white, 40)) }
+        frame.background = hud(d, Night.alpha(Night.cyan, 220), 12f, true, Night.alpha(Night.rose, 80), Night.alpha(Night.ground, 235))
         frame.addView(sp, FrameLayout.LayoutParams(dp(92), dp(147), Gravity.CENTER))
         row.addView(frame, LinearLayout.LayoutParams(dp(104), dp(162)))
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(14), 0, dp(2), 0)
-        val hi = TextView(this); hi.text = Dash.greeting(hour, L.ar); hi.typeface = tfBold; hi.textSize = 26f; hi.setTextColor(Night.white)
+        col.addView(tagLine("ARASAKA // CONSTRUCT: CAPRI", Night.alpha(Night.rose, 235)))
+        val hi = TextView(this); hi.text = Dash.greeting(hour, L.ar); hi.typeface = tfBold; hi.textSize = 26f; hi.setTextColor(Night.white); hi.setPadding(0, dp(4), 0, 0)
         col.addView(hi)
         val dl = TextView(this); dl.text = Dash.dateLine(today, L.ar); dl.typeface = tfBody; dl.textSize = 14f; dl.setTextColor(Night.white)
         col.addView(dl)
         val hj = TextView(this); hj.text = Dash.hijriLine(today, L.ar); hj.typeface = tfBody; hj.textSize = 12.5f; hj.setTextColor(Night.alpha(Night.white, 190))
         col.addView(hj)
         val status = TextView(this); status.typeface = tfBold; status.textSize = 12.5f; status.setPadding(dp(10), dp(4), dp(10), dp(4))
-        status.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.argb(90, 0, 0, 0)); setStroke(dp(1), Night.alpha(Night.white, 60)) }
+        status.background = hud(d, Night.alpha(Night.cyan, 170), 6f, false, Color.argb(120, 0, 0, 0), Color.argb(120, 0, 0, 0))
         col.addView(status, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
-        val charmLabel = TextView(this); charmLabel.typeface = tfBody; charmLabel.textSize = 12.5f; charmLabel.setTextColor(Night.white); charmLabel.setPadding(0, dp(8), 0, dp(2))
+        col.addView(tagLine("// HOST BOND").apply { setPadding(0, dp(8), 0, 0) })
+        val charmLabel = TextView(this); charmLabel.typeface = tfBody; charmLabel.textSize = 12.5f; charmLabel.setTextColor(Night.white); charmLabel.setPadding(0, dp(2), 0, dp(2))
         col.addView(charmLabel)
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         pb.max = 100; pb.progressTintList = ColorStateList.valueOf(Night.white)
@@ -771,17 +777,17 @@ class MainActivity : Activity() {
 
         // ---- next prayer ----
         val pr = section(null)
-        (pr.parent as? View)?.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Night.alpha(Night.cyan, 55), Night.alpha(Night.white, 12))).apply { cornerRadius = dp(26).toFloat(); setStroke(dp(1), Night.alpha(Night.cyan, 90)) }
+        (pr.parent as? View)?.background = hud(d, Night.alpha(Night.cyan, 220), 16f, true, Night.alpha(Night.cyan, 60), Night.alpha(Night.ground, 235))
         val prow = LinearLayout(this); prow.orientation = LinearLayout.HORIZONTAL; prow.gravity = Gravity.CENTER_VERTICAL
         val moon = TextView(this); moon.text = "\u262A"; moon.textSize = 30f; moon.setTextColor(Night.cyan); moon.setPadding(0, 0, dp(14), 0)
         prow.addView(moon)
         val pcol = LinearLayout(this); pcol.orientation = LinearLayout.VERTICAL
+        pcol.addView(tagLine("// PRAYER SYNC"))
         val pk = TextView(this); pk.typeface = tfBody; pk.textSize = 12.5f; pk.setTextColor(muted)
         val pt = TextView(this); pt.typeface = tfBold; pt.textSize = 30f; pt.setTextColor(Night.cyan)
-        pcol.addView(pk); pcol.addView(pt)
-        prow.addView(pcol, LinearLayout.LayoutParams(0, -2, 1f))
         val pl = TextView(this); pl.typeface = tfBold; pl.textSize = 13f; pl.setTextColor(Night.white)
-        prow.addView(pl)
+        pcol.addView(pk); pcol.addView(pt); pcol.addView(pl)
+        prow.addView(pcol, LinearLayout.LayoutParams(0, -2, 1f))
         pr.addView(prow)
         fun prayerNow() = try {
             val (n, tm, left) = Prayer.nextParts(prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), java.time.ZonedDateTime.now(), L.ar)
@@ -800,11 +806,12 @@ class MainActivity : Activity() {
         val duo = LinearLayout(this); duo.orientation = LinearLayout.HORIZONTAL
         fun smallCard(): LinearLayout {
             val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.setPadding(dp(14), dp(14), dp(14), dp(14))
-            c.background = glass(d)
+            c.background = hud(d, Night.alpha(Night.cyan, 120), 12f, true)
             return c
         }
         fun capText(c: LinearLayout, s: String) { val k = TextView(this); k.text = s; k.typeface = tfBody; k.textSize = 12f; k.setTextColor(muted); c.addView(k) }
         val tokens = smallCard()
+        tokens.addView(tagLine("// TOKENS"))
         capText(tokens, t("Tokens today", "التوكن اليوم"))
         val trow = LinearLayout(this); trow.orientation = LinearLayout.HORIZONTAL; trow.gravity = Gravity.CENTER_VERTICAL
         val ring = BudgetRing(this); ring.textTf = tfBold
@@ -820,6 +827,7 @@ class MainActivity : Activity() {
         tokens.setOnClickListener { showTab(1) }
         duo.addView(tokens, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(2), dp(7), dp(5), dp(7)) })
         val rem = smallCard()
+        rem.addView(tagLine("// QUEUE", Night.alpha(Night.amber, 230)))
         capText(rem, t("Reminders", "التذكيرات"))
         val rn = try { Reminders.count(this) } catch (e: Throwable) { 0 }
         val rv = TextView(this); rv.text = rn.toString(); rv.typeface = tfBold; rv.textSize = 30f; rv.setTextColor(Night.amber)
@@ -832,7 +840,8 @@ class MainActivity : Activity() {
 
         // ---- shortcuts ----
         val sc = section(null)
-        sc.setPadding(dp(8), dp(14), dp(8), dp(10))
+        sc.setPadding(dp(8), dp(12), dp(8), dp(10))
+        sc.addView(tagLine("// QUICK ACCESS").apply { setPadding(dp(8), 0, 0, dp(2)) })
         val acts = listOf(
             Triple("\u265E", t("Chess", "شطرنج")) { startActivity(Intent(this, ChessActivity::class.java)) },
             Triple("\u25A6", t("Games", "ألعاب")) { startActivity(Intent(this, GamesActivity::class.java).putExtra("game", "c4")) },
@@ -848,7 +857,7 @@ class MainActivity : Activity() {
                 val (glyph, label, go) = acts[r * 4 + k]
                 val cell = LinearLayout(this); cell.orientation = LinearLayout.VERTICAL; cell.gravity = Gravity.CENTER
                 val ic = TextView(this); ic.text = glyph; ic.textSize = 22f; ic.gravity = Gravity.CENTER; ic.setTextColor(Night.white)
-                ic.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Night.alpha(Night.cyan, 50), Night.alpha(Night.rose, 44))).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), Night.alpha(Night.white, 40)) }
+                ic.background = hud(d, Night.alpha(Night.cyan, 170), 10f, false, Night.alpha(Night.cyan, 40), Night.alpha(Night.rose, 40))
                 cell.addView(ic, LinearLayout.LayoutParams(dp(54), dp(54)))
                 val lb = TextView(this); lb.text = label; lb.typeface = tfBody; lb.textSize = 11.5f; lb.gravity = Gravity.CENTER; lb.setTextColor(Night.white); lb.setPadding(0, dp(5), 0, 0)
                 cell.addView(lb)

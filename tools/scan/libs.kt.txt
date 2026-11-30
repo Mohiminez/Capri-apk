@@ -1,0 +1,27 @@
+package ai.onnxruntime
+import java.nio.*
+enum class OnnxJavaType { FLOAT, INT32, INT64, STRING, BOOL }
+abstract class TensorInfoBase
+class TensorInfo { val type: OnnxJavaType = OnnxJavaType.FLOAT }
+class NodeInfo { val info: Any? = null }
+interface OnnxValue : AutoCloseable { val value: Any?; override fun close() }
+class OnnxTensor : OnnxValue {
+    override val value: Any? = null
+    override fun close() {}
+    companion object {
+        @JvmStatic fun createTensor(e: OrtEnvironment, b: FloatBuffer, s: LongArray): OnnxTensor = OnnxTensor()
+        @JvmStatic fun createTensor(e: OrtEnvironment, b: IntBuffer, s: LongArray): OnnxTensor = OnnxTensor()
+        @JvmStatic fun createTensor(e: OrtEnvironment, b: LongBuffer, s: LongArray): OnnxTensor = OnnxTensor()
+    }
+}
+class OrtEnvironment { companion object { @JvmStatic fun getEnvironment(): OrtEnvironment = OrtEnvironment() }
+    fun createSession(path: String, o: OrtSession.SessionOptions): OrtSession = OrtSession() }
+class OrtSession : AutoCloseable {
+    class SessionOptions { fun setIntraOpNumThreads(n: Int) {}; fun setInterOpNumThreads(n: Int) {}; fun addNnapi() {}; fun addXnnpack(m: Map<String, String>) {} }
+    class Result : AutoCloseable, Iterable<Map.Entry<String, OnnxValue>> { operator fun get(i: Int): OnnxValue = OnnxTensor(); override fun close() {}
+        override fun iterator(): Iterator<Map.Entry<String, OnnxValue>> = emptyMap<String, OnnxValue>().entries.iterator() }
+    val inputNames: Set<String> = emptySet()
+    val inputInfo: Map<String, NodeInfo> = emptyMap()
+    fun run(inputs: Map<String, OnnxTensor>): Result = Result()
+    override fun close() {}
+}
