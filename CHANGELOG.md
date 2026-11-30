@@ -2,8 +2,8 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
-## New look
-- Dash.kt (pure, tested: greeting by hour, date lines, Hijri line, sky colours by hour, three chips). MainActivity.dashboard(): "Today" card at the top of HOME (sky gradient by hour, next prayer refreshed every 30 s, token/reminder/streak chips, 2x4 round shortcuts). Chrome: floating rounded tab bar, round search button, version chip, section cards 22dp with gradient, rounder tiles/buttons. section()'s structure (outer > col > heading) is unchanged, so settings search and jump-to-section still work. Release 6.
+## New look (glass)
+- Ui.kt: Aurora (app background: ground + rose glow top-left + teal glow bottom-right, mono looks use a white wash), glass() cards, BudgetRing. Dash.kt: greeting/date/Hijri/sky colours. Prayer.nextParts (name, time, time left) feeds the home prayer card. MainActivity.dashboard() is the whole new top of HOME (hero with her sprite + status + bond + wake button, prayer card refreshed every 30 s, token ring + reminders, 2x4 shortcuts); the old hero/PLAY WITH HER sections are gone (chess "play for me" moved into TOOLS). section(), tiles, toggle (label + switch row), spin (glass box) and radios (selected row highlighted) restyled. section()'s structure (outer > col > heading) unchanged, so search/jump still work. Release 6.
 
 ## Prayer asks + budget alert
 - Prayer.nextHijri/eventAnswer: days until Ramadan, Eid al-Fitr, Eid al-Adha, Ashura, Hijri new year (Umm al-Qura); iftar/suhoor/imsak words; Prayer.parseConfig + [[prayercfg:city|N / remind|on|off]] (voice settings). Brain.recordUse warns once a day at 90% and 100% of tokenBudget via CapriService.notifier. Release 6.

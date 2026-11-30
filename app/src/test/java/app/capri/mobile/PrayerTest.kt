@@ -108,4 +108,13 @@ class PrayerTest {
         assertEquals("remind|off", Prayer.parseConfig("stop prayer reminders")); assertEquals("remind|off", Prayer.parseConfig("وقف تذكير الصلاة"))
         assertEquals(null, Prayer.parseConfig("remind me to call mom"))
     }
+
+    @Test fun nextParts() {
+        val now = java.time.ZonedDateTime.of(2026, 11, 29, 12, 30, 0, 0, java.time.ZoneOffset.ofHours(3))
+        val (n, t, left) = Prayer.nextParts(0, -1, false, now, false)
+        assertEquals("Asr", n); assertTrue(t.contains("PM") || t.contains(":")); assertTrue(left.isNotEmpty())
+        assertTrue(Prayer.answer(Prayer.Ask.NEXT, 0, -1, false, now, false).startsWith("Next is Asr at"))
+        val late = java.time.ZonedDateTime.of(2026, 11, 29, 23, 0, 0, 0, java.time.ZoneOffset.ofHours(3))
+        assertTrue(Prayer.nextParts(0, -1, false, late, true).second.contains("بكرة"))
+    }
 }

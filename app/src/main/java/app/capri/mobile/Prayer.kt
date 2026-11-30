@@ -208,11 +208,8 @@ object Prayer {
             Ask.HIJRI -> (if (ar) "اليوم " else "Today is ") + hijri(today, ar) + (if (ar) " (حسب أم القرى)." else " (Umm al-Qura).")
             Ask.TIMES -> t.list().joinToString("\n", prefix = (if (ar) "مواقيت $city اليوم:\n" else "Prayer times for $city today:\n")) { (k, h) -> nm(k) + ": " + clock(h, ar) }
             Ask.NEXT -> {
-                val nowH = now.hour + now.minute / 60.0
-                val tom = compute(today.plusDays(1), c.lat, c.lon, tz, m, hanafi)
-                val (k, h, tomorrow) = next(t, nowH, tom.fajr)
-                val mins = Math.round(((if (tomorrow) h + 24 else h) - nowH) * 60).toInt()
-                if (ar) "الصلاة الجاية ${nm(k)} الساعة ${clock(h, true)}${if (tomorrow) " بكرة" else ""}، ${until(mins, true)}." else "Next is ${nm(k)} at ${clock(h, false)}${if (tomorrow) " tomorrow" else ""}, ${until(mins, false)}."
+                val (name, time, left) = nextParts(cityIdx, methodIdx, hanafi, now, ar)
+                if (ar) "الصلاة الجاية $name الساعة $time، $left." else "Next is $name at $time, $left."
             }
             else -> {
                 val k = when (ask) { Ask.ONE_FAJR -> "fajr"; Ask.ONE_SUNRISE -> "sunrise"; Ask.ONE_DHUHR -> "dhuhr"; Ask.ONE_ASR -> "asr"; Ask.ONE_MAGHRIB -> "maghrib"; else -> "isha" }
@@ -309,5 +306,20 @@ object Prayer {
             if (i >= 0) return "city|$i"
         }
         return null
+    }
+
+    /** The next prayer as three pieces for a card: (name, clock time, "in 45 min"). "Tomorrow" is added to the time when it is the next day's Fajr. */
+    fun nextParts(cityIdx: Int, methodIdx: Int, hanafi: Boolean, now: java.time.ZonedDateTime, ar: Boolean): Triple<String, String, String> {
+        val c = cities[cityIdx.coerceIn(0, cities.size - 1)]
+        val m = methods[(if (methodIdx < 0) c.method else methodIdx).coerceIn(0, methods.size - 1)]
+        val tz = now.offset.totalSeconds / 3600.0
+        val today = now.toLocalDate()
+        val t = compute(today, c.lat, c.lon, tz, m, hanafi)
+        val nowH = now.hour + now.minute / 60.0
+        val tom = compute(today.plusDays(1), c.lat, c.lon, tz, m, hanafi)
+        val (k, h, tomorrow) = next(t, nowH, tom.fajr)
+        val mins = Math.round(((if (tomorrow) h + 24 else h) - nowH) * 60).toInt()
+        val nm = if (ar) names.getValue(k).second else names.getValue(k).first
+        return Triple(nm, clock(h, ar) + (if (tomorrow) (if (ar) " بكرة" else " tomorrow") else ""), until(mins, ar))
     }
 }

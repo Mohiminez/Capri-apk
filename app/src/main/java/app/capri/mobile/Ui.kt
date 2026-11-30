@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 
@@ -265,4 +266,53 @@ fun darkDialog(d: android.app.AlertDialog) {
     val dens = d.context.resources.displayMetrics.density
     d.window?.setBackgroundDrawable(CardDrawable(dens, Night.cyan))
     d.window?.decorView?.setPadding((10 * dens).toInt(), (10 * dens).toInt(), (10 * dens).toInt(), (10 * dens).toInt())
+}
+
+
+// The new app background: the dark ground with a rose glow in one corner and a teal one in the other, so cards of glass have something to sit on.
+class Aurora : Drawable() {
+    private val base = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val a = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val b = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var w = 0f; private var h = 0f
+    override fun onBoundsChange(r: Rect) {
+        w = r.width().toFloat(); h = r.height().toFloat()
+        base.color = Night.ground
+        a.shader = RadialGradient(0f, 0f, maxOf(w, h) * 0.75f, Night.alpha(if (Night.mono) Night.white else Night.glow, if (Night.mono) 40 else 235), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        b.shader = RadialGradient(w, h * 0.72f, maxOf(w, h) * 0.7f, Night.alpha(Night.rule, if (Night.mono) 40 else 120), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+    }
+    override fun draw(c: Canvas) { c.drawRect(bounds, base); c.drawRect(bounds, a); c.drawRect(bounds, b) }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
+}
+
+// A card of "glass": a faint white wash with a thin bright edge.
+fun glass(density: Float, radiusDp: Float = 24f, wash: Int = 16, edge: Int = 34): android.graphics.drawable.GradientDrawable =
+    android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius = radiusDp * density
+        setColor(Night.alpha(Night.white, wash))
+        setStroke(maxOf(1, density.toInt()), Night.alpha(Night.white, edge))
+    }
+
+// A ring that fills to [percent], with a short text in the middle (the token budget on the home screen).
+class BudgetRing(ctx: android.content.Context) : android.view.View(ctx) {
+    var percent = 0; var label = ""; var color = Night.rose; var textTf: android.graphics.Typeface? = null
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val tx = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val oval = RectF()
+    override fun onDraw(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val sw = 7f * d
+        track.strokeWidth = sw; arc.strokeWidth = sw
+        track.color = Night.alpha(Night.white, 36); arc.color = color
+        val pad = sw / 2 + 1f
+        oval.set(pad, pad, width - pad, height - pad)
+        c.drawOval(oval, track)
+        c.drawArc(oval, -90f, 360f * percent.coerceIn(0, 100) / 100f, false, arc)
+        tx.color = Night.white; tx.textSize = 13f * d; tx.typeface = textTf
+        c.drawText(label, width / 2f, height / 2f + tx.textSize / 3f, tx)
+    }
 }

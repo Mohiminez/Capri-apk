@@ -26,6 +26,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -114,12 +115,12 @@ class MainActivity : Activity() {
             tfBold = font("BarlowSemiCondensed-SemiBold.ttf", Typeface.DEFAULT_BOLD)
         }
         tab = prefs.getI("lastTab", 0).coerceIn(0, 6)
-        window.statusBarColor = Night.glow
+        window.statusBarColor = Night.ground
         window.navigationBarColor = Night.ground
 
         val rootCol = LinearLayout(this)
         rootCol.orientation = LinearLayout.VERTICAL
-        rootCol.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Night.glow, Night.ground, Night.ground))
+        rootCol.background = Aurora()
         rootCol.layoutDirection = if (L.ar) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
 
         val head = LinearLayout(this)
@@ -386,7 +387,7 @@ class MainActivity : Activity() {
     private fun section(title: String?, open: Boolean = true): LinearLayout {
         val outer = LinearLayout(this)
         outer.orientation = LinearLayout.HORIZONTAL
-        outer.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Night.alpha(Night.field, 200), Night.alpha(Night.glow, 150))).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), Night.alpha(Night.cyan, 55)) }
+        outer.background = glass(resources.displayMetrics.density, 26f)
         val bar = View(this)
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
@@ -432,7 +433,7 @@ class MainActivity : Activity() {
             tile.gravity = Gravity.CENTER
             tile.setPadding(dp(8), dp(16), dp(8), dp(14))
             tile.minimumHeight = dp(92)
-            tile.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Night.alpha(Night.hover, 240), Night.alpha(Night.deep, 200))).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), Night.alpha(Night.cyan, 60)) }
+            tile.background = glass(resources.displayMetrics.density, 20f, 20, 44)
             tile.foreground = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Night.alpha(Night.cyan, 60)), null, null)
             val g = TextView(this)
             g.text = it.first; g.textSize = 28f; g.gravity = Gravity.CENTER; g.setTextColor(Night.cyan)
@@ -534,18 +535,25 @@ class MainActivity : Activity() {
     }
 
     private fun toggle(p: LinearLayout, s: String, k: String, default: Boolean, extra: ((Boolean) -> Unit)? = null) {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.minimumHeight = dp(52)
+        row.setPadding(0, dp(4), 0, dp(4))
+        val label = TextView(this)
+        label.text = s
+        label.typeface = tfBody
+        label.textSize = 15f
+        label.setTextColor(text)
+        row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw = Switch(this)
-        sw.text = s
-        sw.typeface = tfBody
-        sw.textSize = 15f
-        sw.setTextColor(text)
         sw.isChecked = prefs.getB(k, default)
-        sw.thumbTintList = ColorStateList.valueOf(cyan)
-        sw.trackTintList = ColorStateList.valueOf(Night.alpha(Night.cyan, 120))
-        sw.minHeight = dp(48)
+        sw.thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Night.cyan, Night.alpha(Night.white, 200)))
+        sw.trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Night.alpha(Night.cyan, 110), Night.alpha(Night.white, 50)))
         sw.setOnCheckedChangeListener { v, on -> v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); prefs.putB(k, on); extra?.invoke(on) }
-        sw.setPadding(0, dp(8), 0, dp(8))
-        p.addView(sw)
+        row.addView(sw)
+        row.setOnClickListener { sw.toggle() }
+        p.addView(row)
     }
 
     // One tap for "accessibility is currently unavailable": revive it, or explain the one-time step that lets her do it herself from then on.
@@ -606,7 +614,11 @@ class MainActivity : Activity() {
             }
             override fun onNothingSelected(a: AdapterView<*>?) {}
         }
-        p.addView(sp)
+        val box = LinearLayout(this)
+        box.setPadding(dp(8), dp(2), dp(8), dp(2))
+        box.background = glass(resources.displayMetrics.density, 16f, 18, 40)
+        box.addView(sp, LinearLayout.LayoutParams(-1, -2))
+        p.addView(box, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, dp(4)) })
         return sp
     }
 
@@ -616,7 +628,9 @@ class MainActivity : Activity() {
     private fun radios(p: LinearLayout, items: List<Opt>, selected: Int, onPick: (Int) -> Unit) {
         val dotsV = ArrayList<TextView>()
         val names = ArrayList<TextView>()
+        val rowsV = ArrayList<LinearLayout>()
         fun paint(sel: Int) {
+            for (i in rowsV.indices) rowsV[i].background = if (i == sel) glass(resources.displayMetrics.density, 16f, 22, 90).apply { setStroke(dp(1), Night.alpha(Night.cyan, 150)) } else null
             for (i in dotsV.indices) {
                 dotsV[i].text = if (i == sel) "\u25C9" else "\u25CB"
                 dotsV[i].setTextColor(if (i == sel) cyan else muted)
@@ -626,7 +640,8 @@ class MainActivity : Activity() {
         for ((i, o) in items.withIndex()) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            row.setPadding(0, dp(7), 0, dp(7))
+            row.setPadding(dp(10), dp(8), dp(10), dp(8))
+            rowsV.add(row)
             val d = TextView(this)
             d.textSize = 20f
             d.setPadding(0, 0, dp(12), 0)
@@ -689,81 +704,21 @@ class MainActivity : Activity() {
 
     // ---- HOME ----
 
-    // The new "Today" card: greeting, both dates, the next prayer, three live numbers and eight big shortcuts.
+    // The home screen, built from scratch as a grid of glass cards: hero with her and the greeting, the next prayer, two live numbers, eight shortcuts.
     private fun dashboard() {
-        val card = section(null)
         val today = java.time.LocalDate.now()
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val d = resources.displayMetrics.density
         val (c1, c2) = Dash.sky(hour)
-        (card.parent as? View)?.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2)).apply { cornerRadius = dp(26).toFloat(); setStroke(dp(1), Night.alpha(Night.cyan, 110)) }
-        card.setPadding(dp(18), dp(18), dp(18), dp(16))
-        val hi = TextView(this); hi.text = Dash.greeting(hour, L.ar); hi.typeface = tfBold; hi.textSize = 28f; hi.setTextColor(Night.white)
-        card.addView(hi)
-        val dl = TextView(this); dl.text = Dash.dateLine(today, L.ar); dl.typeface = tfBody; dl.textSize = 15f; dl.setTextColor(Night.white)
-        card.addView(dl)
-        val hj = TextView(this); hj.text = Dash.hijriLine(today, L.ar); hj.typeface = tfBody; hj.textSize = 13f; hj.setTextColor(Night.alpha(Night.white, 190))
-        card.addView(hj)
-        // next prayer
-        val pr = TextView(this); pr.typeface = tfBold; pr.textSize = 14f; pr.setTextColor(Night.white); pr.setPadding(dp(14), dp(10), dp(14), dp(10))
-        pr.background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Color.argb(90, 0, 0, 0)); setStroke(dp(1), Night.alpha(Night.white, 70)) }
-        fun prayerNow() = try { "\u262A  " + Prayer.answer(Prayer.Ask.NEXT, prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), java.time.ZonedDateTime.now(), L.ar) } catch (e: Throwable) { "" }
-        pr.text = prayerNow()
-        pr.setOnClickListener { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) }
-        card.addView(pr, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        val tick = object : Runnable { override fun run() { if (!pr.isAttachedToWindow) return; pr.text = prayerNow(); pr.postDelayed(this, 30_000L) } }
-        pr.postDelayed(tick, 30_000L)
-        // three live numbers
-        val nowMs = System.currentTimeMillis()
-        val day = ((nowMs + java.util.TimeZone.getDefault().getOffset(nowMs)) / 86_400_000L).toInt()
-        val chips = LinearLayout(this); chips.orientation = LinearLayout.HORIZONTAL
-        fun chip3(text: String, onTap: () -> Unit) {
-            val c = TextView(this); c.text = text; c.typeface = tfMono; c.textSize = 11f; c.gravity = Gravity.CENTER; c.setTextColor(Night.white); c.maxLines = 2
-            c.setPadding(dp(6), dp(8), dp(6), dp(8))
-            c.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.argb(70, 0, 0, 0)); setStroke(dp(1), Night.alpha(Night.white, 50)) }
-            c.setOnClickListener { onTap() }
-            chips.addView(c, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
-        }
-        chip3(Dash.tokenChip(Spend.today(prefs.getS("spend", ""), day).tokens, prefs.getL("tokenBudget", 0L), L.ar)) { showTab(1) }
-        chip3(Dash.reminderChip(try { Reminders.count(this) } catch (e: Throwable) { 0 }, L.ar)) { toast(t("Say \"remind me in 10 minutes to...\"", "قل \"ذكرني بعد ١٠ دقايق ...\"")) }
-        chip3(Dash.streakChip(Streak.touch(prefs), L.ar)) { toast(t("Open the app each day to keep it going.", "افتح التطبيق كل يوم عشان تستمر.")) }
-        card.addView(chips, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        // shortcuts, four to a row
-        val acts = listOf(
-            Triple("\u265E", t("Chess", "شطرنج")) { startActivity(Intent(this, ChessActivity::class.java)) },
-            Triple("\u25A6", t("Games", "ألعاب")) { startActivity(Intent(this, GamesActivity::class.java).putExtra("game", "c4")) },
-            Triple("\u2726", t("Mods", "مودات")) { showTab(3) },
-            Triple("\u262A", t("Prayer", "الصلاة")) { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) },
-            Triple("\u25CE", t("Browser", "متصفح")) { startActivity(Intent(this, BrowserActivity::class.java)) },
-            Triple("\u2302", t("Room", "غرفتها")) { startActivity(Intent(this, RoomActivity::class.java)) },
-            Triple("\u2753", t("Guide", "الدليل")) { startActivity(Intent(this, GuideActivity::class.java)) },
-            Triple("\u26E8", t("Security", "الأمان")) { startActivity(Intent(this, SecurityActivity::class.java)) })
-        for (r in 0 until 2) {
-            val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
-            for (k in 0 until 4) {
-                val (glyph, label, go) = acts[r * 4 + k]
-                val cell = LinearLayout(this); cell.orientation = LinearLayout.VERTICAL; cell.gravity = Gravity.CENTER
-                val ic = TextView(this); ic.text = glyph; ic.textSize = 22f; ic.gravity = Gravity.CENTER; ic.setTextColor(Night.white)
-                ic.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(95, 0, 0, 0)); setStroke(dp(1), Night.alpha(Night.white, 80)) }
-                cell.addView(ic, LinearLayout.LayoutParams(dp(54), dp(54)))
-                val lb = TextView(this); lb.text = label; lb.typeface = tfBody; lb.textSize = 11.5f; lb.gravity = Gravity.CENTER; lb.setTextColor(Night.white); lb.setPadding(0, dp(4), 0, 0)
-                cell.addView(lb)
-                cell.setOnClickListener { cell.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); go() }
-                row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(4), 0, dp(4)) })
-            }
-            card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (r == 0) dp(14) else dp(2) })
-        }
-    }
 
-    private fun buildHome() {
-        dashboard()
+        // ---- hero ----
         val hero = section(null)
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER_VERTICAL
+        (hero.parent as? View)?.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2)).apply { cornerRadius = dp(28).toFloat(); setStroke(dp(1), Night.alpha(Night.white, 40)) }
+        hero.setPadding(dp(16), dp(16), dp(16), dp(14))
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
         val sp = SpriteView(this)
         sp.glowColor = accent
         sp.play("idle")
-        // like the desktop she answers every poke differently: a squash and hop with hearts, a grin, a glitch, a bounce with notes
         var pokes = 0
         sp.setOnClickListener {
             pokes++
@@ -774,7 +729,6 @@ class MainActivity : Activity() {
                 else -> { sp.hop(); sp.emote("note") }
             }
         }
-        // and she blinks now and then, so she is never a still picture
         val blinker = object : Runnable { override fun run() {
             if (!sp.isAttachedToWindow) return
             if (sp.current == "idle") sp.play("idle_blink", false) { sp.play("idle") }
@@ -782,30 +736,132 @@ class MainActivity : Activity() {
         } }
         sp.postDelayed(blinker, 2500L)
         heroSprite = sp
-        row.addView(sp, LinearLayout.LayoutParams(dp(92), dp(147)))
-        val col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(12), 0, 0, 0)
-        val status = body(col, "", 16f, Night.white, true)
-        val charmLabel = body(col, "", 14f, muted)
-        val spendLabel = body(col, "", 12f, muted)
+        val frame = FrameLayout(this)
+        frame.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Night.alpha(Night.rose, 70), Night.alpha(Night.cyan, 40))).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), Night.alpha(Night.white, 40)) }
+        frame.addView(sp, FrameLayout.LayoutParams(dp(92), dp(147), Gravity.CENTER))
+        row.addView(frame, LinearLayout.LayoutParams(dp(104), dp(162)))
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(14), 0, dp(2), 0)
+        val hi = TextView(this); hi.text = Dash.greeting(hour, L.ar); hi.typeface = tfBold; hi.textSize = 26f; hi.setTextColor(Night.white)
+        col.addView(hi)
+        val dl = TextView(this); dl.text = Dash.dateLine(today, L.ar); dl.typeface = tfBody; dl.textSize = 14f; dl.setTextColor(Night.white)
+        col.addView(dl)
+        val hj = TextView(this); hj.text = Dash.hijriLine(today, L.ar); hj.typeface = tfBody; hj.textSize = 12.5f; hj.setTextColor(Night.alpha(Night.white, 190))
+        col.addView(hj)
+        val status = TextView(this); status.typeface = tfBold; status.textSize = 12.5f; status.setPadding(dp(10), dp(4), dp(10), dp(4))
+        status.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.argb(90, 0, 0, 0)); setStroke(dp(1), Night.alpha(Night.white, 60)) }
+        col.addView(status, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
+        val charmLabel = TextView(this); charmLabel.typeface = tfBody; charmLabel.textSize = 12.5f; charmLabel.setTextColor(Night.white); charmLabel.setPadding(0, dp(8), 0, dp(2))
+        col.addView(charmLabel)
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        pb.max = 100
-        pb.progressTintList = ColorStateList.valueOf(accent)
-        col.addView(pb)
-        val startBtn = btn(col, "", true) { toggleService() }
-        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        pb.max = 100; pb.progressTintList = ColorStateList.valueOf(Night.white)
+        col.addView(pb, LinearLayout.LayoutParams(-1, dp(8)))
+        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         hero.addView(row)
+        val startBtn = btn(hero, "", true) { toggleService() }
         refreshers.add {
             val on = CapriService.running
             status.text = if (on) t("\u25CF On your screen", "\u25CF على شاشتك") else t("\u25CB Asleep", "\u25CB نايمة")
+            status.setTextColor(if (on) Night.cyan else Night.white)
             startBtn.text = if (on) t("STOP CAPRI", "إيقاف كابري") else t("WAKE HER UP", "صحّيها")
             val c = prefs.getI("charm", 0)
             charmLabel.text = t("Bond: ", "العلاقة: ") + Charm.label(c)
             pb.progress = Charm.progress(c)
-            val dayNow = ((System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())) / 86_400_000L).toInt()
-            spendLabel.text = "≈ " + Spend.line(prefs.getS("spend", ""), dayNow, L.ar)
         }
+
+        // ---- next prayer ----
+        val pr = section(null)
+        (pr.parent as? View)?.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Night.alpha(Night.cyan, 55), Night.alpha(Night.white, 12))).apply { cornerRadius = dp(26).toFloat(); setStroke(dp(1), Night.alpha(Night.cyan, 90)) }
+        val prow = LinearLayout(this); prow.orientation = LinearLayout.HORIZONTAL; prow.gravity = Gravity.CENTER_VERTICAL
+        val moon = TextView(this); moon.text = "\u262A"; moon.textSize = 30f; moon.setTextColor(Night.cyan); moon.setPadding(0, 0, dp(14), 0)
+        prow.addView(moon)
+        val pcol = LinearLayout(this); pcol.orientation = LinearLayout.VERTICAL
+        val pk = TextView(this); pk.typeface = tfBody; pk.textSize = 12.5f; pk.setTextColor(muted)
+        val pt = TextView(this); pt.typeface = tfBold; pt.textSize = 30f; pt.setTextColor(Night.cyan)
+        pcol.addView(pk); pcol.addView(pt)
+        prow.addView(pcol, LinearLayout.LayoutParams(0, -2, 1f))
+        val pl = TextView(this); pl.typeface = tfBold; pl.textSize = 13f; pl.setTextColor(Night.white)
+        prow.addView(pl)
+        pr.addView(prow)
+        fun prayerNow() = try {
+            val (n, tm, left) = Prayer.nextParts(prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), java.time.ZonedDateTime.now(), L.ar)
+            pk.text = t("Next prayer  \u00B7  ", "الصلاة الجاية  \u00B7  ") + n; pt.text = tm; pl.text = left
+        } catch (e: Throwable) { }
+        prayerNow()
+        (pr.parent as? View)?.setOnClickListener { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) }
+        val tick = object : Runnable { override fun run() { if (!pt.isAttachedToWindow) return; prayerNow(); pt.postDelayed(this, 30_000L) } }
+        pt.postDelayed(tick, 30_000L)
+
+        // ---- two live numbers, side by side ----
+        val nowMs = System.currentTimeMillis()
+        val day = ((nowMs + java.util.TimeZone.getDefault().getOffset(nowMs)) / 86_400_000L).toInt()
+        val used = Spend.today(prefs.getS("spend", ""), day).tokens
+        val budget = prefs.getL("tokenBudget", 0L)
+        val duo = LinearLayout(this); duo.orientation = LinearLayout.HORIZONTAL
+        fun smallCard(): LinearLayout {
+            val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.setPadding(dp(14), dp(14), dp(14), dp(14))
+            c.background = glass(d)
+            return c
+        }
+        fun capText(c: LinearLayout, s: String) { val k = TextView(this); k.text = s; k.typeface = tfBody; k.textSize = 12f; k.setTextColor(muted); c.addView(k) }
+        val tokens = smallCard()
+        capText(tokens, t("Tokens today", "التوكن اليوم"))
+        val trow = LinearLayout(this); trow.orientation = LinearLayout.HORIZONTAL; trow.gravity = Gravity.CENTER_VERTICAL
+        val ring = BudgetRing(this); ring.textTf = tfBold
+        ring.percent = Spend.percentUsed(budget, used); ring.label = if (budget > 0) ring.percent.toString() + (if (L.ar) "٪" else "%") else "\u221E"
+        ring.color = if (budget > 0 && ring.percent >= 90) Night.hot else Night.rose
+        trow.addView(ring, LinearLayout.LayoutParams(dp(60), dp(60)))
+        val tcol = LinearLayout(this); tcol.orientation = LinearLayout.VERTICAL; tcol.setPadding(dp(10), 0, 0, 0)
+        val tv = TextView(this); tv.text = Spend.tokens(used); tv.typeface = tfBold; tv.textSize = 22f; tv.setTextColor(Night.white)
+        val ts = TextView(this); ts.text = if (budget > 0) t("of ", "من ") + Spend.tokens(budget) else t("no budget set", "بدون ميزانية"); ts.typeface = tfBody; ts.textSize = 11.5f; ts.setTextColor(muted)
+        tcol.addView(tv); tcol.addView(ts)
+        trow.addView(tcol)
+        tokens.addView(trow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        tokens.setOnClickListener { showTab(1) }
+        duo.addView(tokens, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(2), dp(7), dp(5), dp(7)) })
+        val rem = smallCard()
+        capText(rem, t("Reminders", "التذكيرات"))
+        val rn = try { Reminders.count(this) } catch (e: Throwable) { 0 }
+        val rv = TextView(this); rv.text = rn.toString(); rv.typeface = tfBold; rv.textSize = 30f; rv.setTextColor(Night.amber)
+        rem.addView(rv, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
+        val rh = TextView(this); rh.text = t("Say: remind me in 10 min", "قل: ذكرني بعد ١٠ دقايق"); rh.typeface = tfBody; rh.textSize = 11.5f; rh.setTextColor(muted)
+        rem.addView(rh)
+        rem.setOnClickListener { toast(t("Say \"remind me in 10 minutes to...\"", "قل \"ذكرني بعد ١٠ دقايق ...\"")) }
+        duo.addView(rem, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(5), dp(7), dp(2), dp(7)) })
+        page.addView(duo, LinearLayout.LayoutParams(-1, -2))
+
+        // ---- shortcuts ----
+        val sc = section(null)
+        sc.setPadding(dp(8), dp(14), dp(8), dp(10))
+        val acts = listOf(
+            Triple("\u265E", t("Chess", "شطرنج")) { startActivity(Intent(this, ChessActivity::class.java)) },
+            Triple("\u25A6", t("Games", "ألعاب")) { startActivity(Intent(this, GamesActivity::class.java).putExtra("game", "c4")) },
+            Triple("\u2726", t("Mods", "مودات")) { showTab(3) },
+            Triple("\u262A", t("Prayer", "الصلاة")) { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) },
+            Triple("\u25CE", t("Browser", "متصفح")) { startActivity(Intent(this, BrowserActivity::class.java)) },
+            Triple("\u2302", t("Room", "غرفتها")) { startActivity(Intent(this, RoomActivity::class.java)) },
+            Triple("\u2753", t("Guide", "الدليل")) { startActivity(Intent(this, GuideActivity::class.java)) },
+            Triple("\u26E8", t("Security", "الأمان")) { startActivity(Intent(this, SecurityActivity::class.java)) })
+        for (r in 0 until 2) {
+            val grow = LinearLayout(this); grow.orientation = LinearLayout.HORIZONTAL
+            for (k in 0 until 4) {
+                val (glyph, label, go) = acts[r * 4 + k]
+                val cell = LinearLayout(this); cell.orientation = LinearLayout.VERTICAL; cell.gravity = Gravity.CENTER
+                val ic = TextView(this); ic.text = glyph; ic.textSize = 22f; ic.gravity = Gravity.CENTER; ic.setTextColor(Night.white)
+                ic.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Night.alpha(Night.cyan, 50), Night.alpha(Night.rose, 44))).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), Night.alpha(Night.white, 40)) }
+                cell.addView(ic, LinearLayout.LayoutParams(dp(54), dp(54)))
+                val lb = TextView(this); lb.text = label; lb.typeface = tfBody; lb.textSize = 11.5f; lb.gravity = Gravity.CENTER; lb.setTextColor(Night.white); lb.setPadding(0, dp(5), 0, 0)
+                cell.addView(lb)
+                cell.foreground = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Night.alpha(Night.white, 50)), null, null)
+                cell.setOnClickListener { cell.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); go() }
+                grow.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(5), 0, dp(5)) })
+            }
+            sc.addView(grow, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    private fun buildHome() {
+        dashboard()
 
         // MAINFRAME: three bands, the way the desktop version lays out her control panel
         val frame = section(null)
@@ -871,20 +927,13 @@ class MainActivity : Activity() {
         }
         live.addView(chipScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
-        val play = section(t("PLAY WITH HER", "العب معها"))
-        tiles(play, listOf(
-            Triple("\u265E", t("CHESS", "شطرنج")) { startActivity(Intent(this, ChessActivity::class.java)) },
-            Triple("\u25A6", t("GAMES", "ألعاب")) { startActivity(Intent(this, GamesActivity::class.java).putExtra("game", "c4")) },
+        val tools = section(t("TOOLS AND FIXES", "أدوات وإصلاحات"))
+        tiles(tools, listOf(
             Triple("\u265F", t("CHESS: PLAY FOR ME", "شطرنج: العبي مكاني")) {
                 if (!Settings.canDrawOverlays(this)) toast(t("Allow floating over apps first.", "اسمح بالظهور فوق التطبيقات أول."))
                 else if (CapriAccess.instance == null) { toast(t("Turn on accessibility first.", "شغّل صلاحية الوصول أول.")); showTab(5) }
                 else { startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_CHESS).putExtra("mode", "auto")); toast(t("Now open your chess game. Watch the top of the screen.", "الحين افتح لعبة الشطرنج. شوف أعلى الشاشة.")) }
             },
-            Triple("\u25CE", t("HER BROWSER", "متصفحها")) { startActivity(Intent(this, BrowserActivity::class.java)) },
-            Triple("\u2302", t("HER ROOM", "غرفتها")) { startActivity(Intent(this, RoomActivity::class.java)) }
-        ))
-        val tools = section(t("TOOLS AND FIXES", "أدوات وإصلاحات"))
-        tiles(tools, listOf(
             Triple("\u266B", t("TEST VOICE", "جرّب الصوت")) { testVoice() },
             Triple("\u270B", t("TEST HANDS", "جرّب اليدين")) {
                 if (CapriAccess.instance == null) { toast(t("Turn on accessibility first.", "شغّل صلاحية الوصول أول.")); showTab(5) }
