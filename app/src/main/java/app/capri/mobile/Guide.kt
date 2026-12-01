@@ -156,6 +156,11 @@ object Guide {
             listOf("prayer times", "next prayer", "when is maghrib", "qibla", "hijri date"),
             listOf("مواقيت الصلاة", "الصلاة الجاية", "متى المغرب", "القبلة", "التاريخ الهجري")),
 
+        GuideTopic("reminders", "⏰", "Reminders", "التذكيرات",
+            "Say \"remind me tomorrow at 8am to call Mum\", \"remind me on 5 December at 9 to renew the pass\", \"remind me to take my pills at 8\" or \"remind me in 2 days to pay rent\". The task can come before or after the time. A date with no time rings at 9:00; a time with no am/pm is the next one that comes. Ask \"what reminders do I have\" to hear them, and say \"cancel the pills reminder\" or \"cancel all my reminders\" to remove them (prayer reminders are never touched).",
+            "قل \"ذكرني بكرة الساعة ٨ الصبح اشتري خبز\" أو \"ذكرني بعد يومين ادفع الايجار\" أو \"remind me on 5 December at 9 to renew the pass\". المهمة قبل الوقت أو بعده. تاريخ بدون ساعة يرن 9:00، وساعة بدون ص/م تكون أقرب وحدة جاية. اسأل \"شنو تذكيراتي\" عشان تسمعها، وقل \"الغي تذكير خبز\" أو \"الغي كل التذكيرات\" عشان تشيلها (تذكيرات الصلاة ما تنلمس).",
+            listOf("remind me tomorrow at 8am to call Mum", "what reminders do I have", "cancel the Mum reminder"), listOf("ذكرني بكرة الساعة ٨ اشتري خبز", "شنو تذكيراتي", "الغي تذكير خبز")),
+
         GuideTopic("ink", "\u270E", "Her pink ink", "حبرها الوردي",
             "Say \"draw me a cat\", \"write hi on my screen\" or \"draw a diagram of how rain forms\". She sketches it over your screen in glowing pink (lines, circles, arrows, curves, words) without touching your apps, for 25 seconds, or until you say \"clear your drawing\". It uses your brain, so a stronger brain draws better. It needs the show-over-other-apps permission.",
             "قل \"ارسمي لي قطة\" أو \"write hi on my screen\" أو \"draw a diagram of how rain forms\". ترسمها فوق شاشتك بوردي متوهج (خطوط ودوائر وأسهم ومنحنيات وكلمات) بدون ما تلمس تطبيقاتك، ٢٥ ثانية أو لين تقول \"امسحي الرسمة\". تستخدم عقلك، فكل ما كان أقوى رسم أحسن. وتحتاج إذن الظهور فوق التطبيقات.",

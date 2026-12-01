@@ -49,4 +49,15 @@ object SkinStack {
         val rest = if (accessory[id] == true) on else on.filter { accessory[it] == true }
         return rest + id
     }
+
+    /** How many frames a strip really holds for her frame size, even when the strip was drawn at another height (scaled to her height first). 0 = unusable. */
+    fun framesLoose(sheetW: Int, sheetH: Int, w: Int, h: Int): Int {
+        if (w <= 0 || h <= 0 || sheetW <= 0 || sheetH <= 0) return 0
+        val exact = frames(sheetW, sheetH, w, h); if (exact > 0) return exact
+        val n = Math.round(sheetW.toDouble() * h / sheetH / w).toInt()
+        return if (n in 1..240) n else 0
+    }
+
+    /** Which skin frame to show in her frame [i] of [total] when the skin has [have] frames (the same moment of the loop). */
+    fun pick(i: Int, total: Int, have: Int): Int = if (total <= 0 || have <= 0) 0 else (i.toLong() * have / total).toInt().coerceIn(0, have - 1)
 }

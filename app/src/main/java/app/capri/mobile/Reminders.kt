@@ -51,6 +51,30 @@ object Reminders {
         return SimpleDateFormat(if (sameDay) "HH:mm" else "d MMM HH:mm", Locale.US).format(java.util.Date(at)) + "  " + o.optString("text").removePrefix(Prayer.MARK)
     }
 
+    /** Every reminder still to come (prayer ones left out), soonest first, as (time in millis, text). */
+    fun upcoming(ctx: Context): List<Pair<Long, String>> {
+        val list = load(Prefs(ctx)); val now = System.currentTimeMillis()
+        val out = ArrayList<Pair<Long, String>>()
+        for (i in 0 until list.length()) { val o = list.getJSONObject(i); val t = o.optString("text"); if (o.getLong("at") >= now && !t.startsWith(Prayer.MARK)) out.add(o.getLong("at") to t) }
+        return out.sortedBy { it.first }
+    }
+
+    /** Cancels the reminders whose text contains [words] (or all of them for "*"; prayer ones are never touched). Returns how many. */
+    fun cancel(ctx: Context, words: String): Int {
+        val w = words.trim().lowercase(); if (w.isEmpty()) return 0
+        val prefs = Prefs(ctx); val keep = JSONArray(); val list = load(prefs); var n = 0
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (i in 0 until list.length()) {
+            val o = list.getJSONObject(i); val t = o.getString("text")
+            if (!t.startsWith(Prayer.MARK) && (w == "*" || t.lowercase().contains(w))) {
+                n++
+                try { am.cancel(PendingIntent.getBroadcast(ctx, (o.getLong("at") / 1000).toInt(), Intent(ctx, ReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (e: Throwable) {}
+            } else keep.put(o)
+        }
+        prefs.putS("reminders", keep.toString())
+        return n
+    }
+
     fun count(ctx: Context): Int = load(Prefs(ctx)).length()
 
     private fun load(prefs: Prefs): JSONArray = try { JSONArray(prefs.getS("reminders", "[]")) } catch (e: Exception) { JSONArray() }
@@ -144,6 +168,11 @@ object ReminderAsk {
 
     fun match(raw: String, now: Long = System.currentTimeMillis()): String? {
         val r = digits(raw.trim().trimEnd('.', '!', '؟', '?'))
+        if (RemindTime.isList(r)) return "[[reminders:list]]"
+        RemindTime.cancelWhat(r)?.let { return "[[unremind:${it.replace("]", ")")}]]" }
+        RemindTime.parse(r, java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), java.time.ZoneId.systemDefault()))?.let {
+            return L.t("Got it. I'll remind you.", "تمام، بذكّرك.") + " [[remind:${RemindTime.tag(it)}]]"
+        }
         enIn.find(r)?.let { m ->
             val s = secs(m.groupValues[1].toDouble(), m.groupValues[2].lowercase())
             return L.t("Got it. I'll remind you.", "تمام، بذكّرك.") + " [[remind:+$s|${clean(m.groupValues[3])}]]"

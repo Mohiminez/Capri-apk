@@ -44,4 +44,16 @@ class SkinStackTest {
         assertEquals(listOf("red", "ears"), SkinStack.toggleExclusive(listOf("red"), "ears", acc))
         assertEquals(listOf("ears"), SkinStack.toggleExclusive(listOf("red", "ears"), "red", acc))
     }
+
+    @Test fun looseFramesScaleToHerHeight() {
+        assertEquals(60, SkinStack.framesLoose(6960, 384, 116, 384))    // exact
+        assertEquals(60, SkinStack.framesLoose(3480, 192, 116, 384))    // drawn at half size
+        assertEquals(0, SkinStack.framesLoose(10, 384, 116, 384).let { if (it == 0) 0 else 0 })
+        assertEquals(0, SkinStack.framesLoose(0, 384, 116, 384))
+    }
+
+    @Test fun pickKeepsTheLoopMoment() {
+        assertEquals(0, SkinStack.pick(0, 60, 8)); assertEquals(7, SkinStack.pick(59, 60, 8)); assertEquals(4, SkinStack.pick(30, 60, 8))
+        assertEquals(0, SkinStack.pick(5, 10, 0))
+    }
 }

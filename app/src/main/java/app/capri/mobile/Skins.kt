@@ -73,22 +73,53 @@ object Skins {
         return meta.name
     }
 
-    /** Draws the skins that are on over her sheet [name] (frame size w x h, [frames] frames in [cols] columns). Whole skins replace, accessories add. */
+    /**
+     * Draws the skins that are on over her sheet [name] (frame size w x h, [frames] frames in [cols] columns). Whole skins replace, accessories add.
+     * A skin does not have to match her sheets exactly any more: a strip of another height is scaled, one with another number of frames is
+     * played at her speed, and a whole skin with no strip for this animation shows its idle pose, so she never flips back to the original Capri.
+     */
     fun bake(ctx: Context, prefs: Prefs, name: String, bmp: Bitmap, frames: Int, w: Int, h: Int, cols: Int) {
         val onList = on(prefs)
         if (onList.isEmpty() || !bmp.isMutable) return
         val metas = installed(ctx).associateBy { it.id }
         for (id in SkinStack.effective(SkinStack.usable(onList, metas.keys), metas.mapValues { it.value.accessory })) {
-            val f = File(root(ctx), "$id/$name.png")
-            if (!f.exists() || f.length() > MAX_STRIP) continue
+            val accessory = metas[id]?.accessory == true
+            val own = File(root(ctx), "$id/$name.png")
+            var f: File? = own.takeIf { it.exists() && it.length() <= MAX_STRIP }
+            var still = false
+            if (f == null && !accessory) {
+                // no strip for this animation: use the skin's idle (or any) strip as a still pose
+                f = listOf("idle", "idle_blink", "mouth").map { File(root(ctx), "$id/$it.png") }.firstOrNull { it.exists() && it.length() <= MAX_STRIP }
+                still = true
+            }
+            if (f == null) continue
             val s = try { BitmapFactory.decodeFile(f.path) } catch (e: Throwable) { null } ?: continue
             try {
-                if (SkinStack.frames(s.width, s.height, w, h) != frames) continue
                 val c = Canvas(bmp)
-                if (metas[id]?.accessory != true) c.drawColor(0, PorterDuff.Mode.CLEAR)
                 val src = Rect(); val dst = Rect()
+                if (still) {
+                    // one frame of the idle strip (its frame size is her idle frame: height h' and the width of 116 / 384 of it), fitted to the cell
+                    val have = maxOf(1, SkinStack.framesLoose(s.width, s.height, 116, 384))
+                    val fw = s.width / have
+                    if (fw <= 0) continue
+                    c.drawColor(0, PorterDuff.Mode.CLEAR)
+                    src.set(0, 0, fw, s.height)
+                    val k = minOf(w.toFloat() / fw, h.toFloat() / s.height)
+                    val dw = (fw * k).toInt().coerceAtLeast(1); val dh = (s.height * k).toInt().coerceAtLeast(1)
+                    for (i in 0 until frames) {
+                        val left = (i % cols) * w + (w - dw) / 2; val top = (i / cols) * h + (h - dh)
+                        dst.set(left, top, left + dw, top + dh)
+                        c.drawBitmap(s, src, dst, null)
+                    }
+                    continue
+                }
+                val have = SkinStack.framesLoose(s.width, s.height, w, h)
+                if (have == 0) continue
+                if (!accessory) c.drawColor(0, PorterDuff.Mode.CLEAR)
+                val sw = s.width.toFloat() / have
                 for (i in 0 until frames) {
-                    src.set(i * w, 0, (i + 1) * w, h)
+                    val k = SkinStack.pick(i, frames, have)
+                    src.set((k * sw).toInt(), 0, ((k + 1) * sw).toInt().coerceAtMost(s.width), s.height)
                     dst.set((i % cols) * w, (i / cols) * h, (i % cols + 1) * w, (i / cols + 1) * h)
                     c.drawBitmap(s, src, dst, null)
                 }

@@ -44,7 +44,7 @@ object Actions {
     const val ASK_ALWAYS = 3
 
     // Lookups that only read public info: allowed even in Lockdown.
-    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw")
+    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw", "reminders")
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
@@ -93,7 +93,7 @@ object Actions {
         "open" to "apps", "url" to "apps", "look" to "screen",
         "hands" to "control", "do" to "control", "playgame" to "control", "watch" to "screen", "point" to "screen", "scrollforme" to "control", "dictate" to "control",
         "music" to "media", "media" to "media", "volume" to "media", "health" to "device", "wol" to "device",
-        "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "focus" to "alerts",
+        "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "reminders" to "alerts", "unremind" to "alerts", "focus" to "alerts",
         "flash" to "device", "undo" to "device", "nav" to "device", "search" to "device", "copy" to "device",
         "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "browse" to "apps", "playing" to "lookup")
 
@@ -134,6 +134,9 @@ object Actions {
                 "info" -> return " " + DeviceInfo.answer(ctx, arg.lowercase())
                 "game" -> start(ctx, Intent(ctx, GamesActivity::class.java).putExtra("game", arg.lowercase()))
                 "remind" -> if (!Reminders.add(ctx, arg)) return L.t(" I couldn't read that time.", " ما فهمت الوقت.")
+                "reminders" -> { val z = java.time.ZoneId.systemDefault(); val now = java.time.LocalDateTime.now()
+                    return "\n" + RemindTime.listLine(Reminders.upcoming(ctx).map { java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.first), z) to it.second }, now, L.ar) }
+                "unremind" -> { val n = Reminders.cancel(ctx, arg); return if (n > 0) L.t(" Cancelled $n.", " ألغيت $n.") else L.t(" I couldn't find that reminder.", " ما لقيت هالتذكير.") }
                 "remember" -> prefs.addNote(arg)
                 "do" -> hooks?.startJob(arg)
                 "look" -> hooks?.look(arg)
