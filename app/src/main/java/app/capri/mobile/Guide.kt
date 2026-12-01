@@ -156,6 +156,36 @@ object Guide {
             listOf("prayer times", "next prayer", "when is maghrib", "qibla", "hijri date"),
             listOf("مواقيت الصلاة", "الصلاة الجاية", "متى المغرب", "القبلة", "التاريخ الهجري")),
 
+        GuideTopic("ink", "\u270E", "Her pink ink", "حبرها الوردي",
+            "Say \"draw me a cat\", \"write hi on my screen\" or \"draw a diagram of how rain forms\". She sketches it over your screen in glowing pink (lines, circles, arrows, curves, words) without touching your apps, for 25 seconds, or until you say \"clear your drawing\". It uses your brain, so a stronger brain draws better. It needs the show-over-other-apps permission.",
+            "قل \"ارسمي لي قطة\" أو \"write hi on my screen\" أو \"draw a diagram of how rain forms\". ترسمها فوق شاشتك بوردي متوهج (خطوط ودوائر وأسهم ومنحنيات وكلمات) بدون ما تلمس تطبيقاتك، ٢٥ ثانية أو لين تقول \"امسحي الرسمة\". تستخدم عقلك، فكل ما كان أقوى رسم أحسن. وتحتاج إذن الظهور فوق التطبيقات.",
+            listOf("draw me a cat", "write hi on my screen", "clear your drawing"),
+            listOf("ارسمي لي قطة", "ارسمي لي بيت", "امسحي الرسمة")),
+
+        GuideTopic("gifs", "\u25A3", "Her GIFs", "جيفاتها",
+            "Save GIFs in the Mods tab under HER GIFS (ADD A GIF; up to 60, 8 MB each). Then say \"send me a gif\" for a random one or \"send the cat gif\" for a named one, and it plays in her speech bubble. She can pick one herself when it suits, and rests 45 seconds between GIFs. She will not send one while hidden.",
+            "احفظ جيفات بتبويب المودات قسم جيفاتها (أضف جيف؛ لين ٦٠ وكل واحد لين ٨ ميجا). بعدين قل \"ارسل جيف\" لواحد عشوائي أو \"send the cat gif\" لواحد باسمه، ويتحرك داخل فقاعة كلامها. وتقدر تختار هي واحد إذا يناسب، وترتاح ٤٥ ثانية بين الجيفات. وما ترسل وهي مخفية.",
+            listOf("send me a gif", "send the cat gif"),
+            listOf("ارسل جيف", "وريني جيف قطة")),
+
+        GuideTopic("along", "\u25B6", "Watch this with me", "شاهد معي",
+            "Say \"watch this with me\" while a video, stream or match is on and she follows the screen like a friend on the couch: a short reaction when something happens, nothing when it doesn't, and she remembers what she said so she does not repeat it. \"Stop watching with me\" ends it, and it ends alone after 90 minutes. It needs her accessibility permission. Turn Vision on (BRAIN tab) with a brain that can see and she watches the picture itself, not just its text.",
+            "قل \"شاهد معي\" وفيه فيديو أو بث أو مباراة، وتتابع الشاشة مثل صديق جنبك: ردة فعل قصيرة إذا صار شي، وسكوت إذا ما صار، وتتذكر اللي قالته عشان ما تكرر. \"وقف المشاهدة\" توقفها، وتوقف لحالها بعد ٩٠ دقيقة. تحتاج صلاحية الوصول. شغّل الرؤية (تبويب العقل) مع عقل يشوف وتشاهد الصورة نفسها مب بس نصها.",
+            listOf("watch this with me", "stop watching with me"),
+            listOf("شاهد معي", "وقف المشاهدة")),
+
+        GuideTopic("lists", "\u2630", "Lists: shopping and to-do", "القوائم: التسوق والمهام",
+            "She keeps shopping, to-do and plain lists on the phone, no internet needed. Say or type:\n" +
+                "• \"add milk to my shopping list\", \"add call mum to my to-do list\", \"add eggs to my list\".\n" +
+                "• \"what's on my shopping list\" reads it out. \"remove milk from my list\" takes one off, \"clear my to-do list\" empties it.\n" +
+                "On HOME the LISTS card shows them; tap an item to tick it off.",
+            "تحفظ قوائم التسوق والمهام والقوائم العادية على الجوال بدون نت. قل أو اكتب:\n" +
+                "• \"ضيف حليب لقائمة التسوق\"، \"add call mum to my to-do list\"، \"ضيف بيض لقائمتي\".\n" +
+                "• \"شنو في قائمة التسوق\" تقراها لك. \"شيل حليب من القائمة\" تشيل واحد، و\"امسح القائمة\" تفضيها.\n" +
+                "في الرئيسية بطاقة القوائم تعرضها؛ اضغط على العنصر لشطبه.",
+            listOf("add milk to my shopping list", "what's on my list", "remove milk from my list"),
+            listOf("ضيف حليب لقائمة التسوق", "شنو في قائمتي", "شيل حليب من القائمة")),
+
         GuideTopic("shard", "\u25C7", "Shard: move her to another device", "الشارد: انقلها لجهاز ثاني",
             "A shard is Capri in one .capri-shard file: her notes about you, personality, voice and look settings and your companions. MODS tab > SHARD:\n" +
                 "• EXPORT SHARD saves it to Downloads.\n" +

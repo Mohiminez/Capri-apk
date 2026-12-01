@@ -99,10 +99,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Reminders.syncPrayer(this)
-        Stockfish.prepare(this)
         prefs = Prefs(this)
         freshInstall = prefs.isEmpty()
+        val firstRun = Onboarding.needed(prefs.getB("firstRunDone", false), prefs.raw("provider") != null || prefs.raw("noAI") != null || prefs.getS("localModel", "").isNotEmpty() || Providers.all.indices.any { prefs.key(it).isNotEmpty() }, prefs.getI("newsSeen", 0))
+        Reminders.syncPrayer(this)
+        Stockfish.prepare(this)
         L.init(prefs)
         tfTitle = font("CapriMainframe-Bold.ttf", Typeface.DEFAULT_BOLD)
         if (L.ar) {
@@ -199,6 +200,7 @@ class MainActivity : Activity() {
         rootCol.addView(tabBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(10), dp(4), dp(10), dp(8)) })
         rootCol.setPadding(dp(4), 0, dp(4), dp(3))
         setContentView(neonWrap(this, rootCol))
+        if (firstRun) startActivityForResult(Intent(this, FirstRunActivity::class.java), 99)
         showTab(tab)
     }
 
@@ -751,8 +753,8 @@ class MainActivity : Activity() {
         col.addView(hi)
         val dl = TextView(this); dl.text = Dash.dateLine(today, L.ar); dl.typeface = tfBody; dl.textSize = 14f; dl.setTextColor(Night.white)
         col.addView(dl)
-        val hj = TextView(this); hj.text = Dash.hijriLine(today, L.ar); hj.typeface = tfBody; hj.textSize = 12.5f; hj.setTextColor(Night.alpha(Night.white, 190))
-        col.addView(hj)
+        val hj = TextView(this); hj.text = if (Faith.on(prefs)) Dash.hijriLine(today, L.ar) else ""; hj.typeface = tfBody; hj.textSize = 12.5f; hj.setTextColor(Night.alpha(Night.white, 190))
+        if (hj.text.isNotEmpty()) col.addView(hj)
         val status = TextView(this); status.typeface = tfBold; status.textSize = 12.5f; status.setPadding(dp(10), dp(4), dp(10), dp(4))
         status.background = hud(d, Night.alpha(Night.cyan, 170), 6f, false, Color.argb(120, 0, 0, 0), Color.argb(120, 0, 0, 0))
         col.addView(status, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
@@ -778,23 +780,29 @@ class MainActivity : Activity() {
         // ---- next prayer ----
         val pr = section(null)
         (pr.parent as? View)?.background = hud(d, Night.alpha(Night.cyan, 220), 16f, true, Night.alpha(Night.cyan, 60), Night.alpha(Night.ground, 235))
+        val faithOn = Faith.on(prefs)
         val prow = LinearLayout(this); prow.orientation = LinearLayout.HORIZONTAL; prow.gravity = Gravity.CENTER_VERTICAL
-        val moon = TextView(this); moon.text = "\u262A"; moon.textSize = 30f; moon.setTextColor(Night.cyan); moon.setPadding(0, 0, dp(14), 0)
+        val moon = TextView(this); moon.text = if (faithOn) "\u262A" else "\u25D4"; moon.textSize = 30f; moon.setTextColor(Night.cyan); moon.setPadding(0, 0, dp(14), 0)
         prow.addView(moon)
         val pcol = LinearLayout(this); pcol.orientation = LinearLayout.VERTICAL
-        pcol.addView(tagLine("// PRAYER SYNC"))
+        pcol.addView(tagLine(if (faithOn) "// PRAYER SYNC" else "// LOCAL TIME"))
         val pk = TextView(this); pk.typeface = tfBody; pk.textSize = 12.5f; pk.setTextColor(muted)
         val pt = TextView(this); pt.typeface = tfBold; pt.textSize = 30f; pt.setTextColor(Night.cyan)
         val pl = TextView(this); pl.typeface = tfBold; pl.textSize = 13f; pl.setTextColor(Night.white)
         pcol.addView(pk); pcol.addView(pt); pcol.addView(pl)
         prow.addView(pcol, LinearLayout.LayoutParams(0, -2, 1f))
         pr.addView(prow)
-        fun prayerNow() = try {
+        fun prayerNow() = if (!faithOn) {
+            val nowT = java.time.LocalTime.now()
+            pk.text = Dash.dateLine(java.time.LocalDate.now(), L.ar)
+            pt.text = String.format(java.util.Locale.US, "%02d:%02d", nowT.hour, nowT.minute)
+            pl.text = Reminders.next(this)?.let { t("Next: ", "الجاي: ") + it } ?: t("Nothing coming up. Say: remind me in 10 minutes", "ما في شي جاي. قل: ذكرني بعد ١٠ دقايق")
+        } else try {
             val (n, tm, left) = Prayer.nextParts(prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), java.time.ZonedDateTime.now(), L.ar)
             pk.text = t("Next prayer  \u00B7  ", "الصلاة الجاية  \u00B7  ") + n; pt.text = tm; pl.text = left
         } catch (e: Throwable) { }
         prayerNow()
-        (pr.parent as? View)?.setOnClickListener { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) }
+        (pr.parent as? View)?.setOnClickListener { if (faithOn) { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) } else toast(t("Say \"remind me in 10 minutes to...\"", "قل \"ذكرني بعد ١٠ دقايق ...\"")) }
         val tick = object : Runnable { override fun run() { if (!pt.isAttachedToWindow) return; prayerNow(); pt.postDelayed(this, 30_000L) } }
         pt.postDelayed(tick, 30_000L)
 
@@ -846,7 +854,8 @@ class MainActivity : Activity() {
             Triple("\u265E", t("Chess", "شطرنج")) { startActivity(Intent(this, ChessActivity::class.java)) },
             Triple("\u25A6", t("Games", "ألعاب")) { startActivity(Intent(this, GamesActivity::class.java).putExtra("game", "c4")) },
             Triple("\u2726", t("Mods", "مودات")) { showTab(3) },
-            Triple("\u262A", t("Prayer", "الصلاة")) { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) },
+            if (Faith.on(prefs)) Triple("\u262A", t("Prayer", "الصلاة")) { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) }
+            else Triple("\u263C", t("Look", "الشكل")) { showTab(3) },
             Triple("\u25CE", t("Browser", "متصفح")) { startActivity(Intent(this, BrowserActivity::class.java)) },
             Triple("\u2302", t("Room", "غرفتها")) { startActivity(Intent(this, RoomActivity::class.java)) },
             Triple("\u2753", t("Guide", "الدليل")) { startActivity(Intent(this, GuideActivity::class.java)) },
@@ -869,8 +878,34 @@ class MainActivity : Activity() {
         }
     }
 
+    // Shopping / to-do / plain lists she keeps by voice ("add milk to my shopping list"); tap an item to tick it off.
+    private fun listsCard() {
+        val store = prefs.getS("lists", "")
+        val all = Lists.decode(store)
+        val box = section(t("LISTS", "القوائم"), all.isNotEmpty())
+        (box.parent as? View)?.background = hud(resources.displayMetrics.density, Night.alpha(Night.amber, 150), 12f, false)
+        if (all.isEmpty()) {
+            note(box, t("Say or type: \"add milk to my shopping list\", \"add call mum to my to-do list\". She keeps them here.", "قل أو اكتب: \"ضيف حليب لقائمة التسوق\"، \"add call mum to my to-do list\". وتبقى هنا."))
+            return
+        }
+        for ((list, items) in all) {
+            box.addView(tagLine("// " + Lists.name(list, false).uppercase() + "  " + items.size, Night.alpha(Night.amber, 230)).apply { setPadding(0, dp(6), 0, dp(2)) })
+            for (it0 in items) {
+                val row = TextView(this)
+                row.text = "\u25A1  " + it0; row.typeface = tfBody; row.textSize = 15f; row.setTextColor(Night.white); row.setPadding(0, dp(6), 0, dp(6))
+                row.setOnClickListener {
+                    val (ns, _) = Lists.run(prefs.getS("lists", ""), Lists.Ask.Remove(list, it0), false)
+                    prefs.putS("lists", ns); showTab(tab)
+                }
+                box.addView(row)
+            }
+        }
+        note(box, t("Tap an item to tick it off.", "اضغط على العنصر لشطبه."))
+    }
+
     private fun buildHome() {
         dashboard()
+        listsCard()
 
         // MAINFRAME: three bands, the way the desktop version lays out her control panel
         val frame = section(null)
@@ -988,6 +1023,7 @@ class MainActivity : Activity() {
         val stepViews = steps.map { body(setup, "", 15f) }
         dots(setup)
         val next = btn(setup, "", true) { }
+        btn(setup, t("RUN THE FIRST-TIME SETUP AGAIN", "شغّل التجهيز الأول من جديد")) { prefs.putB("firstRunDone", false); startActivityForResult(Intent(this, FirstRunActivity::class.java), 99) }
         refreshers.add {
             val firstTodo = steps.indexOfFirst { !it.ok() && !it.optional }
             for ((i, s) in steps.withIndex()) {
@@ -1844,11 +1880,82 @@ class MainActivity : Activity() {
             }.show()
     }
 
+    // Everything installed in one place, so anything you do not want can be taken off and anything you want stays.
+    private fun myLibrary(parent: LinearLayout) {
+        val box = section(t("MY LIBRARY (installed)", "مكتبتي (المثبّت)"))
+        val mods = Mods.installed(this)
+        val skins = Skins.installed(this)
+        val packs = CompanionStore.installed(this)
+        val act = Mods.active(prefs)
+        val onSkins = Skins.on(prefs)
+        val worn = CompanionStore.worn(this, prefs)
+        if (mods.isEmpty() && skins.isEmpty() && packs.isEmpty()) {
+            note(box, t("Nothing installed yet. Mods, skins and companions you add show up here, with a button to remove each one.", "ما في شي مثبّت للحين. اللي تضيفه من مودات وسكنات ورفقاء يطلع هنا وجنبه زر حذف."))
+            return
+        }
+        note(box, t("Press REMOVE on what you do not want. What you leave stays installed. Turn things on or off in the cards below.", "اضغط حذف على اللي ما تبيه، واللي تتركه يبقى. التشغيل والإيقاف من البطاقات تحت."))
+        fun row(kind: String, name: String, status: String, remove: () -> Unit) {
+            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(4), 0, dp(4))
+            val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL
+            val n = TextView(this); n.text = name; n.typeface = tfBold; n.textSize = 14f; n.setTextColor(Night.white)
+            val k = tagLine(kind + (if (status.isNotEmpty()) "  \u00B7  " + status else ""), if (status.isNotEmpty()) Night.alpha(Night.rose, 235) else Night.alpha(Night.cyan, 200))
+            c.addView(n); c.addView(k)
+            r.addView(c, LinearLayout.LayoutParams(0, -2, 1f))
+            val b = btn(null, t("REMOVE", "حذف")) {
+                darkDialog(AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(t("Remove it?", "تحذفه؟")).setMessage(name)
+                    .setPositiveButton(t("REMOVE", "حذف")) { _, _ -> remove(); toast(t("Removed: ", "انحذف: ") + name); showTab(tab) }.setNegativeButton(t("KEEP", "خلّه"), null).create())
+            }
+            r.addView(b, LinearLayout.LayoutParams(-2, -2))
+            box.addView(r)
+        }
+        for (m in mods) row(t("SETTINGS MOD", "مود إعدادات"), m.title(L.ar), if (m.id == act) t("ON", "شغّال") else "") { if (m.id == act) Mods.disable(prefs); Mods.delete(this, m.id) }
+        for (s in skins) row(if (s.accessory) t("ACCESSORY", "إكسسوار") else t("SKIN", "سكن"), s.name, if (s.id in onSkins) t("ON", "شغّال") else "") { Skins.remove(this, prefs, s.id) }
+        for (p in packs) row(t("COMPANION", "رفيق"), p.name, if (worn?.id == p.id) t("WORN", "ملبوس") else "") {
+            if (worn?.id == p.id) { prefs.putS("companion", ""); CompanionStore.applyWake(this, prefs) }
+            CompanionStore.delete(this, p.id)
+        }
+        if (mods.size + skins.size + packs.size > 1) btn(box, t("REMOVE EVERYTHING THAT IS OFF", "احذف كل اللي مو شغّال")) {
+            darkDialog(AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(t("Remove all that are off?", "تحذف كل اللي مو شغّال؟"))
+                .setMessage(t("Mods, skins and companions that are not on or worn are deleted. The ones in use stay.", "المودات والسكنات والرفقاء اللي مو شغّالين تنحذف، واللي بالاستعمال يبقون."))
+                .setPositiveButton(t("REMOVE", "حذف")) { _, _ ->
+                    for (m in mods) if (m.id != act) Mods.delete(this, m.id)
+                    for (s in skins) if (s.id !in onSkins) Skins.remove(this, prefs, s.id)
+                    for (p in packs) if (worn?.id != p.id) CompanionStore.delete(this, p.id)
+                    showTab(tab)
+                }.setNegativeButton(t("CANCEL", "إلغاء"), null).create())
+        }
+    }
+
+    // Her GIFs (the desktop's Mainframe > HABITS > Her GIFs): saved ones play in her speech bubble when she sends one.
+    private fun gifsSection(parent: LinearLayout) {
+        val box = section(t("HER GIFS", "جيفاتها"))
+        val dir = java.io.File(filesDir, "gifs")
+        val have = Gifs.names(dir)
+        note(box, t("GIFs you save here play in her speech bubble. Say \"send me a gif\" or \"send the cat gif\", or she picks one herself now and then. Up to ${Gifs.MOST}, 8 MB each.", "الجيفات اللي تحفظها هنا تتحرك داخل فقاعة كلامها. قل \"ارسل جيف\" أو \"send the cat gif\"، أو هي تختار واحد من وقت لوقت. لين ${Gifs.MOST}، وكل واحد لين ٨ ميجا."))
+        for (n in have) {
+            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL
+            val tv = TextView(this); tv.text = n; tv.typeface = tfBold; tv.textSize = 14f; tv.setTextColor(Night.white)
+            r.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(btn(null, t("SEND", "ارسل")) { if (CapriService.running) startService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_SAY).putExtra("text", "send the $n gif")) else toast(t("Wake her first (the START button on HOME).", "صحّيها أول (زر البدء بالرئيسية).")) }, LinearLayout.LayoutParams(-2, -2))
+            r.addView(btn(null, t("REMOVE", "حذف")) { Gifs.remove(dir, n); showTab(tab) }, LinearLayout.LayoutParams(-2, -2))
+            box.addView(r)
+        }
+        btn(box, t("ADD A GIF", "أضف جيف")) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/gif"), 21)
+        }
+    }
+
     private fun modsGallery() {
         val box = section(t("MODS", "المودات"))
         note(box, t("A mod changes how she looks, sounds and talks, and turning it off puts your old settings back. Mods are data only: they can never carry code, keys or permissions. One mod is on at a time.",
             "المود يغيّر شكلها وصوتها وطريقة كلامها، وإذا طفّيته ترجع إعداداتك القديمة. المودات بيانات فقط: ما تحمل كود ولا مفاتيح ولا صلاحيات. مود واحد يشتغل بنفس الوقت."))
-        prayer(box)
+        toggle(box, t("Prayer times, qibla and Hijri date (optional)", "مواقيت الصلاة والقبلة والتاريخ الهجري (اختياري)"), "faith", Faith.on(prefs)) { on ->
+            if (!on) Reminders.syncPrayer(this)
+            showTab(tab)
+        }
+        if (Faith.on(prefs)) prayer(box)
+        myLibrary(box)
+        gifsSection(box)
         shardSection(box)
         companions(box)
         val act = Mods.active(prefs)
@@ -2240,6 +2347,7 @@ class MainActivity : Activity() {
         super.onResume()
         refresh()
         page.post { showNewsOnce() }
+        page.post { sendFirstJob() }
         // switched on in settings but never connected (after an update, or a stopped service): reconnect by itself
         if (!autoRebindTried && CapriAccess.instance == null && CapriAccess.enabledInSettings(this)) {
             autoRebindTried = true   // once per launch, and only after giving Android a few seconds to connect it on its own
@@ -2262,8 +2370,31 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
+    // The job picked at the end of the first-run screens: done once her brain is ready and she is on screen.
+    private fun sendFirstJob() {
+        val job = prefs.getS("firstJob", "")
+        if (job.isBlank() || !CapriService.running) return
+        if (!(try { Brain(this, prefs).anyReady() } catch (e: Throwable) { false })) return
+        prefs.putS("firstJob", "")
+        startService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_SAY).putExtra("text", job))
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 99) { recreate(); return }
+        if (requestCode == 21 && resultCode == RESULT_OK) {
+            val u = data?.data ?: return
+            try {
+                var shown = "gif.gif"
+                contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) shown = it.getString(0) ?: shown }
+                val bytes = contentResolver.openInputStream(u)?.use { it.readBytes().takeIf { b -> b.size <= Gifs.MOST_BYTES + 1 } }
+                if (bytes == null) { toast(shown + t(" is over 8 MB.", " أكبر من ٨ ميجا.")); return }
+                val r = Gifs.save(java.io.File(filesDir, "gifs"), shown, bytes)
+                toast(if (r.name != null) t("Saved: ", "انحفظ: ") + r.name else r.why ?: "")
+                showTab(tab)
+            } catch (e: Exception) { toast(t("I couldn't read that file.", "ما قدرت أقرأ الملف.")) }
+            return
+        }
         if (requestCode == 9 && resultCode == RESULT_OK) {
             val u = data?.data ?: return
             try { contentResolver.openOutputStream(u)?.use { it.write(prefs.dump(false).toByteArray()) }; toast(t("Backup saved.", "انحفظت النسخة.")) } catch (e: Exception) { toast(t("Couldn't save it.", "ما قدرت أحفظ.")) }

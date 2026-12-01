@@ -25,7 +25,7 @@ object Shard {
     val SETTINGS = setOf(
         "nick", "lang", "replyLang", "replyLen", "memoryLen", "bubbleTime", "tone", "charm", "theme", "mainframeLook", "modAccent",
         "popHi", "popLo", "popPreset", "chimeSet", "introStyle", "ttsPitch", "ttsSpeed", "voiceGlitch", "voiceLayers", "voiceRobot",
-        "arPitch", "arVoice", "kokoroVoice", "briefCity", "musicApp", "favCounts", "prayerCity", "prayerMethod", "prayerHanafi", "prayerRemind", "prayerEarly", "companion", "skills"
+        "arPitch", "arVoice", "kokoroVoice", "briefCity", "musicApp", "favCounts", "faith", "prayerCity", "prayerMethod", "prayerHanafi", "prayerRemind", "prayerEarly", "companion", "skills"
     )
 
     private val keyShaped = Regex(

@@ -23,6 +23,10 @@ object Actions {
         fun setting(key: String, value: String)
         fun watchAlong(on: Boolean)
         fun keepWatch(goal: String)
+        fun watchWith(on: Boolean) {}
+        fun gif(name: String) {}
+        fun ink(what: String, diagram: Boolean) {}
+        fun inkClear() {}
         fun point(label: String)
         fun clones(count: Int)
         fun chess()
@@ -40,11 +44,11 @@ object Actions {
     const val ASK_ALWAYS = 3
 
     // Lookups that only read public info: allowed even in Lockdown.
-    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer")
+    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw")
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
-    private val controls = setOf("hands", "do", "look", "url", "open", "dictate", "scrollforme", "chaos", "watch", "point", "playgame", "browse")
+    private val controls = setOf("hands", "do", "look", "url", "open", "dictate", "scrollforme", "chaos", "watch", "along", "point", "playgame", "browse")
 
     fun strip(s: String): String = Tags.strip(s)
 
@@ -56,7 +60,7 @@ object Actions {
             val name = m.name
             val arg = m.arg
             // she never starts flipping your videos because a reply said so: only your own words can
-            if (name == "scrollforme" && !arg.lowercase().startsWith("off") && !userInitiated) continue
+            if ((name == "scrollforme" || name == "along") && !arg.lowercase().startsWith("off") && !userInitiated) continue
             if (level == LOCKDOWN && name !in readOnly) {
                 extra = L.t(" (Lockdown is on, so I can't touch your phone.)", " (وضع الإغلاق الكامل شغّال، فما أقدر ألمس جوالك.)")
                 continue
@@ -74,6 +78,7 @@ object Actions {
     private fun describe(name: String, arg: String): String = when (name) {
         "do" -> L.t("I'll do this on your phone: $arg", "بسوّي هذا على جوالك: $arg")
         "hands" -> L.t("Let me use your phone: $arg", "خلني أستخدم جوالك: $arg")
+        "along" -> L.t("Want me to watch your screen with you and comment?", "تبيني أتفرج معك على الشاشة وأعلّق؟")
         "scrollforme" -> L.t("Want me to scroll your videos and react?", "تبيني أتصفّح لك الفيديوهات وأعلّق عليها؟")
         "open" -> L.t("Open $arg?", "أفتح $arg؟")
         "look" -> L.t("Can I look at your screen?", "أقدر أشوف شاشتك؟")
@@ -155,6 +160,12 @@ object Actions {
                         return "\n" + (if (on) L.t("Prayer reminders are on.", "تذكير الصلاة شغّال.") else L.t("Prayer reminders are off.", "تذكير الصلاة متوقف.")) }
                     return ""
                 }
+                "list" -> {
+                    val ask = Lists.fromTag(arg) ?: return ""
+                    val (store, say) = Lists.run(prefs.getS("lists", ""), ask, L.ar)
+                    prefs.putS("lists", store)
+                    return "\n" + say
+                }
                 "history" -> return "\n" + ActionLog.recentAnswer(ActionLog.text(prefs), L.ar)
                 "undo" -> {
                     val (e, rest) = Undo.take(prefs.getS("undoStack", ""), System.currentTimeMillis())
@@ -174,6 +185,9 @@ object Actions {
                 "set" -> hooks?.setting(arg.substringBefore('|'), arg.substringAfter('|', ""))
                 "scrollforme" -> hooks?.watchAlong(!arg.lowercase().startsWith("off"))
                 "watch" -> hooks?.keepWatch(arg)
+                "gif" -> hooks?.gif(arg)
+                "draw" -> if (arg.lowercase() == "clear") hooks?.inkClear() else hooks?.ink(arg.removePrefix("diagram|"), arg.startsWith("diagram|"))
+                "along" -> hooks?.watchWith(!arg.lowercase().startsWith("off"))
                 "point" -> hooks?.point(arg)
                 "guide", "security", "room" -> hooks?.screen(name, arg.trim())
                 "mode" -> hooks?.mode(arg.trim())
@@ -419,12 +433,16 @@ object QuickAsks {
         return null
     }
 
+    /** Set by the service from the "faith" setting: prayer, qibla and Hijri asks are only understood when the module is on. */
+    @Volatile var faithOn = true
+
     fun match(raw: String): String? {
         val r = raw.trim()
         ReminderAsk.match(r)?.let { return it }
         LocalAsks.match(r)?.let { return it }
         // sums, percentages, unit conversions, coin / dice / pick-one: exact and instant, no brain needed
         Calc.answer(r, L.ar)?.let { return it }
+        Lists.parse(r)?.let { return L.t("On it. ", "ابشر. ") + "[[list:${Lists.tag(it)}]]" }
         // "play X on Anghami / Spotify / Deezer / YouTube Music", "شغل X على انغامي"
         MusicApps.parse(r)?.let { return L.t("On it. ", "ابشر. ") + MusicApps.tag(it) }
         StopwatchTalk.request(r, false)?.let { return "[[stopwatch:$it]]" }
@@ -540,6 +558,14 @@ object QuickAsks {
             Regex("^(?:خلنا|يلا|تعالي|تعال|ابي|ابغى|أبغى|أبي|ممكن|هيا)?\\s*(?:نلعب|العب|لعب|العبي|نلعبو)\\s*(?:معي\\s*)?(?:لعبه |لعبة )?(?:شطرنج|الشطرنج)(?:\\s*معي)?$|^شطرنج$").matches(t))
             return L.t("Sure, let's play. [[chess:open]]", "يلا نلعب. [[chess:open]]")
         // keeps an eye out, points at things, clones (ported from the desktop version)
+        when (val ink = ScreenInk.parseAsk(t)) {
+            is ScreenInk.Ask.Clear -> return "[[draw:clear]]"
+            is ScreenInk.Ask.Draw -> return if (ink.what.isEmpty()) L.t("What should I draw, choom?", "شنو أرسم يا چوم؟")
+                else L.t("On it. ", "ابشر. ") + "[[draw:${if (ink.diagram) "diagram|" else ""}${ink.what}]]"
+            null -> {}
+        }
+        Gifs.parse(t)?.let { return "[[gif:${it.ifEmpty { "random" }}]]" }
+        Along.parse(t)?.let { on -> return if (on) L.t("Okay, I'll watch it with you. [[along:on]]", "تمام، أتفرج معك. [[along:on]]") else "[[along:off]]" }
         if (Regex("^(stop watching|stop watching my screen|cancel the watch|dont watch anymore|وقف المراقبة|وقفي المراقبة|بس مراقبة)$").matches(t)) return "[[watch:off]]"
         Regex("^(?:let me know|notify me|alert me|ping me|warn me) (?:when|once|as soon as|if) (.+)$").find(t)?.let {
             return L.t("Okay, I'll watch for it. [[watch:${it.groupValues[1]}]]", "تمام، براقب. [[watch:${it.groupValues[1]}]]")
@@ -566,8 +592,10 @@ object QuickAsks {
         if (Regex("^(make you smaller|be smaller|smaller|get smaller|صغري نفسك|اصغري|اصغر)$").matches(t)) return "[[set:size|smaller]]"
         if (Regex("^(stop wandering|dont wander|do not wander|stay put|اثبتي|لا تتمشين|وقفي التمشي)$").matches(t)) return "[[set:wander|off]]"
         if (Regex("^(wander around|wander|you can wander|تمشي|تمشين)$").matches(t)) return "[[set:wander|1]]"
-        Prayer.parse(t)?.let { return "[[prayer:${it.name}]]" }
-        Prayer.parseConfig(t)?.let { return L.t("Okay. ", "تمام. ") + "[[prayercfg:$it]]" }
+        if (faithOn) {
+            Prayer.parse(t)?.let { return "[[prayer:${it.name}]]" }
+            Prayer.parseConfig(t)?.let { return L.t("Okay. ", "تمام. ") + "[[prayercfg:$it]]" }
+        }
         if (Undo.ask(t)) return "[[undo:now]]"
         if (ActionLog.askRecent(t)) return "[[history:now]]"
         if (Regex("^(quiet mode|be quiet|go quiet|وضع الصمت|اسكتي)$").matches(t)) return "[[set:quiet|on]]"

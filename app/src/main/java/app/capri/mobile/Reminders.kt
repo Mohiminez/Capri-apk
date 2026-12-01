@@ -40,6 +40,17 @@ object Reminders {
         return out.sortedBy { it.first }.map { it.second }
     }
 
+    /** The soonest reminder still to come, as "HH:mm text" (or "d MMM HH:mm text" when it is not today), or null. */
+    fun next(ctx: Context): String? {
+        val list = load(Prefs(ctx)); val now = System.currentTimeMillis()
+        var best: JSONObject? = null
+        for (i in 0 until list.length()) { val o = list.getJSONObject(i); if (o.getLong("at") >= now && (best == null || o.getLong("at") < best.getLong("at"))) best = o }
+        val o = best ?: return null
+        val at = o.getLong("at")
+        val sameDay = SimpleDateFormat("yyyyMMdd", Locale.US).format(java.util.Date(at)) == SimpleDateFormat("yyyyMMdd", Locale.US).format(java.util.Date(now))
+        return SimpleDateFormat(if (sameDay) "HH:mm" else "d MMM HH:mm", Locale.US).format(java.util.Date(at)) + "  " + o.optString("text").removePrefix(Prayer.MARK)
+    }
+
     fun count(ctx: Context): Int = load(Prefs(ctx)).length()
 
     private fun load(prefs: Prefs): JSONArray = try { JSONArray(prefs.getS("reminders", "[]")) } catch (e: Exception) { JSONArray() }
@@ -91,7 +102,7 @@ object Reminders {
         try {
             val prefs = Prefs(ctx)
             removeStarting(ctx, Prayer.MARK)
-            if (!prefs.getB("prayerRemind", false)) return
+            if (!Faith.on(prefs) || !prefs.getB("prayerRemind", false)) return
             val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
             for ((at, text) in Prayer.plan(java.time.ZonedDateTime.now(), prefs.getI("prayerCity", 0), prefs.getI("prayerMethod", -1), prefs.getB("prayerHanafi", false), prefs.getI("prayerEarly", 0), L.ar))
                 add(ctx, fmt.format(java.util.Date(at)) + "|" + text)

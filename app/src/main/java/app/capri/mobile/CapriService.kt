@@ -43,6 +43,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -57,6 +58,7 @@ class CapriService : Service(), Actions.Hooks {
         const val ACT_HIDE = "app.capri.mobile.HIDE"
         const val ACT_STOP = "app.capri.mobile.STOP"
         const val ACT_ASK = "app.capri.mobile.ASK"
+        const val ACT_SAY = "app.capri.mobile.SAY"   // run this text as if it had been typed (the first-run job)
         const val ACT_PLUGIN = "app.capri.mobile.PLUGIN_CMD"
         @Volatile var lastBrain = ""
         const val ACT_QUIET = "app.capri.mobile.QUIET"
@@ -141,6 +143,8 @@ class CapriService : Service(), Actions.Hooks {
     private var walkTotal = 1f
     private var scripted = false
     private var bubbleText: TextView? = null
+    private var gifView: ImageView? = null
+    private var gifAt = -1_000_000L
     private val tfMono: android.graphics.Typeface by lazy { try { android.graphics.Typeface.createFromAsset(assets, if (L.ar) "fonts/Tajawal-Regular.ttf" else "fonts/ShareTechMono-Regular.ttf") } catch (e: Exception) { android.graphics.Typeface.MONOSPACE } }
     private val tfBody: android.graphics.Typeface by lazy { try { android.graphics.Typeface.createFromAsset(assets, if (L.ar) "fonts/Tajawal-Regular.ttf" else "fonts/BarlowSemiCondensed-Regular.ttf") } catch (e: Exception) { android.graphics.Typeface.DEFAULT } }
     private var walkTy = 0f
@@ -210,6 +214,10 @@ class CapriService : Service(), Actions.Hooks {
                 if (pc == "say") say(pt) else brain.ask("(Another app on this phone passed you this: \"${pt.replace("\"", "'")}\". Answer in one short line. Use no tags.)", true, null, false) { r, _ -> if (r != null) say(Actions.strip(r)) }
             }, 600)
         }
+        if (intent?.action == ACT_SAY) {
+            val said = intent.getStringExtra("text") ?: ""
+            if (said.isNotBlank()) h.postDelayed({ if (hidden) toggleHidden(); ask(said.take(500)) }, 1500)
+        }
         if (intent?.action == ACT_ASK) {
             val t = intent.getStringExtra("text") ?: ""
             val kind = intent.getStringExtra("kind") ?: "text"
@@ -231,6 +239,8 @@ class CapriService : Service(), Actions.Hooks {
     }
 
     override fun onDestroy() {
+        inkClear()
+        h.removeCallbacks(alongTask)
         running = false
         stopShake(); husk?.stop(); clipSaved = null; chairShowing?.stop()
         h.removeCallbacksAndMessages(null)
@@ -1289,6 +1299,10 @@ class CapriService : Service(), Actions.Hooks {
         body.maxWidth = (screenW * 0.8f).toInt()
         b.addView(body)
         bubbleText = body
+        val gv = ImageView(this); gv.visibility = View.GONE; gv.adjustViewBounds = true; gv.scaleType = ImageView.ScaleType.FIT_CENTER
+        gv.maxWidth = (screenW * 0.6f).toInt(); gv.maxHeight = dp(170); gv.setPadding(0, dp(8), 0, 0)
+        b.addView(gv); gifView = gv
+        body.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE   // screen readers hear what she says (capri-desktop does too)
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.visibility = View.GONE
@@ -1534,6 +1548,7 @@ class CapriService : Service(), Actions.Hooks {
         h.removeCallbacks(cursorTask)
         thinking = false
         buttonsRow?.visibility = View.GONE
+        clearGif()
         heard = ""
         if (bubbleShown) {
             try { wm.removeView(bubble) } catch (e: Exception) { }
@@ -1638,6 +1653,7 @@ class CapriService : Service(), Actions.Hooks {
                 }
                 null -> {}
             }
+            QuickAsks.faithOn = Faith.on(prefs)
             val quick = Skills.match(prefs.getS("skills", ""), text) ?: QuickAsks.match(text)
             if (quick != null) {
                 say(Actions.run(this, prefs, quick, this, true))
@@ -2038,6 +2054,150 @@ class CapriService : Service(), Actions.Hooks {
                 }
             }
             h.postDelayed(this, 25_000L)
+        }
+    }
+
+    // ---- her pink ink: she draws on your screen ("draw me a cat"; ported from the desktop's Ink) ----
+
+    private var inkView: View? = null
+    private var inkBusy = false
+    private val inkHide = Runnable { inkClear() }
+
+    override fun ink(what: String, diagram: Boolean) {
+        if (inkBusy) return
+        if (!Settings.canDrawOverlays(this)) return
+        inkBusy = true
+        say(L.t("Drawing...", "أرسم..."), false)
+        brain.ask(ScreenInk.prompt(what, diagram, L.ar), true, null, remember = false) { reply, err ->
+            inkBusy = false
+            val shapes = ScreenInk.parse(reply)
+            if (shapes.isEmpty()) { say(err ?: L.t("I couldn't work out how to draw that. Try again, or say it differently.", "ما عرفت أرسم هذا. جرّب مرة ثانية أو قلها بشكل ثاني."), false); return@ask }
+            showInk(shapes)
+        }
+    }
+
+    private fun showInk(shapes: List<ScreenInk.Shape>) {
+        inkClear()
+        val v = InkView(this, shapes)
+        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
+        try {
+            wm.addView(v, lp); inkView = v
+            h.postDelayed(inkHide, ScreenInk.SHOW_SECONDS * 1000L)
+            say(L.t("There. Say \"clear your drawing\" when you're done with it.", "تفضل. قل \"امسحي الرسمة\" لما تخلص منها."), false)
+        } catch (e: Exception) { CrashLog.record(this, e, "showing her ink") }
+    }
+
+    override fun inkClear() {
+        h.removeCallbacks(inkHide)
+        val v = inkView ?: return
+        inkView = null
+        try { wm.removeView(v) } catch (e: Exception) { }
+    }
+
+    // ---- her GIFs: one of the saved ones plays in her speech bubble (ported from the desktop's GifShelf) ----
+
+    private fun clearGif() {
+        val g = gifView ?: return
+        (g.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
+        g.setImageDrawable(null); g.visibility = View.GONE
+    }
+
+    override fun gif(name: String) {
+        val dir = java.io.File(filesDir, "gifs")
+        val names = Gifs.names(dir)
+        if (names.isEmpty()) { say(L.t("You haven't saved any GIFs for me yet. Add some in the Mods tab, under HER GIFS.", "ما حفظت لي جيفات للحين. ضيف من تبويب المودات، قسم جيفاتها."), false); return }
+        if (hidden) { say(L.t("I'm hidden right now, so there's nowhere for a GIF to show.", "أنا مخفية الحين، فما في مكان يظهر فيه الجيف."), false); return }
+        val now = System.currentTimeMillis()
+        if (Gifs.hold(now, gifAt)) { say(L.t("I just sent a GIF, so I'll hold off on another one for a bit.", "توني مرسلة جيف، فبصبر شوي قبل الثاني."), false); return }
+        val pick = Gifs.choose(names, if (name.equals("random", true)) "" else name) { java.util.Random().nextInt(it) }
+        val file = pick?.let { Gifs.pathOf(dir, it) }
+        if (file == null) { say(L.t("I don't have a GIF called \"$name\".", "ما عندي جيف اسمه \"$name\"."), false); return }
+        gifAt = now
+        h.postDelayed({
+            if (hidden) return@postDelayed
+            if (!bubbleShown) showBubble(L.t("Here.", "تفضل."), 12_000)
+            showGifFile(file)
+        }, 700)
+    }
+
+    private fun showGifFile(f: java.io.File) {
+        val g = gifView ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                val dr = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(f)) { dec, info, _ ->
+                    dec.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 480))
+                }
+                g.setImageDrawable(dr)
+                (dr as? android.graphics.drawable.AnimatedImageDrawable)?.apply { repeatCount = android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE; start() }
+            } else g.setImageBitmap(android.graphics.BitmapFactory.decodeFile(f.path))
+            g.visibility = View.VISIBLE
+            h.removeCallbacks(hideBubbleTask); h.postDelayed(hideBubbleTask, 12_000)
+            placeBubble()
+        } catch (e: Throwable) { CrashLog.record(this, e, "gif"); clearGif() }
+    }
+
+    // ---- watches along with you ("watch this with me"; ported from the desktop's WatchAlong) ----
+
+    private var alongWatching = false
+    private var alongStarted = 0L
+    private var alongSpoke = 0L
+    private var alongAsking = false
+    private val alongMemory = Along.Memory()
+
+    override fun watchWith(on: Boolean) {
+        if (!on) {
+            if (alongWatching) say(L.t("Okay, I'll stop watching with you.", "تمام، وقفت التفرج معك."), false)
+            stopAlong(); return
+        }
+        if (CapriAccess.instance == null) {
+            say(L.t("I can't see your screen. Turn my accessibility permission on in the Capri app first.", "ما أقدر أشوف شاشتك. فعّل صلاحية الوصول لي من تطبيق كابري أول."), false)
+            return
+        }
+        alongWatching = true; alongAsking = false
+        alongStarted = System.currentTimeMillis(); alongSpoke = alongStarted
+        alongMemory.clear()
+        h.removeCallbacks(alongTask)
+        h.postDelayed(alongTask, 8_000L)
+    }
+
+    private fun stopAlong() {
+        alongWatching = false; alongAsking = false
+        h.removeCallbacks(alongTask)
+        alongMemory.clear()
+    }
+
+    private val alongTask = object : Runnable {
+        override fun run() {
+            if (!alongWatching) return
+            val now = System.currentTimeMillis()
+            if (Along.expired(now, alongStarted)) {
+                stopAlong(); say(L.t("That was a long one, so I'll stop watching now. Ask me again any time.", "هذا طال، فبوقف التفرج الحين. اطلب مني مرة ثانية بأي وقت."), false)
+                return
+            }
+            val acc = CapriAccess.instance
+            if (acc != null && screenOn && !alongAsking && !busy && !asleep && !panelShown && !agent.running && !talking && Along.canSpeak(now, alongSpoke)) {
+                alongAsking = true
+                bg("along", this@CapriService) {
+                    val picture = prefs.getB("vision", false) && !brain.isLocal()
+                    val txt = if (picture) "" else acc.dump(if (brain.isLocal()) 1500 else 2500)
+                    val img = if (picture) acc.shotBlocking() else null
+                    h.post {
+                        if (!alongWatching) { alongAsking = false; return@post }
+                        brain.ask(Along.prompt(alongMemory.text(), txt, L.ar, img != null), true, img, remember = false) { reply, _ ->
+                            alongAsking = false
+                            val line = Along.comment(reply?.let { Actions.strip(it) })
+                            if (line != null && alongWatching && !busy) {
+                                alongMemory.add(line); alongSpoke = System.currentTimeMillis()
+                                say(line, !quiet)
+                            }
+                        }
+                    }
+                }
+            }
+            h.postDelayed(this, Along.LOOK_SECONDS * 1000L)
         }
     }
 

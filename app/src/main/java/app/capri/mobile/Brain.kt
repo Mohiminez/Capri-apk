@@ -113,6 +113,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             .append(". Let it show a little in how warm and teasing you are. Never mention this line or any number.")
         val notes = Memory.recall(prefs.getS("notes", ""), query).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
         if (notes.isNotBlank()) sb.append("\nWhat you remember about them:\n").append(notes)
+        sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
         sb.append("\nFor them it is ").append(SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date()))
             .append(". Only bring up the time if they ask.")
         return sb.toString()
