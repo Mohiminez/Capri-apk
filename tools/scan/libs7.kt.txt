@@ -1,0 +1,2 @@
+package com.google.mlkit.vision.text.japanese
+class JapaneseTextRecognizerOptions : com.google.mlkit.vision.text.TextRecognizerOptionsInterface { class Builder { fun build(): JapaneseTextRecognizerOptions = JapaneseTextRecognizerOptions() } }

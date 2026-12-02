@@ -1,0 +1,2 @@
+package com.google.mlkit.vision.text.korean
+class KoreanTextRecognizerOptions : com.google.mlkit.vision.text.TextRecognizerOptionsInterface { class Builder { fun build(): KoreanTextRecognizerOptions = KoreanTextRecognizerOptions() } }

@@ -1,0 +1,5 @@
+package com.google.mlkit.nl.translate
+import com.google.android.gms.tasks.Task
+class TranslatorOptions { class Builder { fun setSourceLanguage(s: String): Builder = this; fun setTargetLanguage(s: String): Builder = this; fun build(): TranslatorOptions = TranslatorOptions() } }
+interface Translator : AutoCloseable { fun downloadModelIfNeeded(c: com.google.mlkit.common.model.DownloadConditions): Task<Void>; fun translate(s: String): Task<String>; override fun close() }
+class Translation { companion object { @JvmStatic fun getClient(o: TranslatorOptions): Translator = throw UnsupportedOperationException() } }

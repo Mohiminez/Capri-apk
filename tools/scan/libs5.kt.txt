@@ -6,4 +6,5 @@ class Text { class Element { val text: String = ""; val boundingBox: android.gra
     class TextBlock { val text: String = ""; val boundingBox: android.graphics.Rect? = null; val lines: List<Line> = emptyList() }
     val text: String = ""; val textBlocks: List<TextBlock> = emptyList() }
 interface TextRecognizer : AutoCloseable { fun process(i: InputImage): Task<Text>; override fun close() }
-class TextRecognition { companion object { @JvmStatic fun getClient(o: com.google.mlkit.vision.text.latin.TextRecognizerOptions): TextRecognizer = throw UnsupportedOperationException() } }
+interface TextRecognizerOptionsInterface
+class TextRecognition { companion object { @JvmStatic fun getClient(o: TextRecognizerOptionsInterface): TextRecognizer = throw UnsupportedOperationException() } }

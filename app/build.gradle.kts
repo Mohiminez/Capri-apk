@@ -82,6 +82,12 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     // Reads the words on a game's screen on the phone (menus: PLAY, CONTINUE, READY...). The Latin model ships inside the app.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Reads Japanese, Korean and Chinese on the screen too (visual novels), and translates on the phone with no brain and no internet once a language pack is downloaded
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
     implementation("com.google.android.gms:play-services-tasks:18.2.0")
     // The runtime's bytecode needs a newer coroutines than its POM says
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

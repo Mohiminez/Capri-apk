@@ -1,0 +1,4 @@
+package com.google.mlkit.nl.languageid
+import com.google.android.gms.tasks.Task
+interface LanguageIdentifier : AutoCloseable { fun identifyLanguage(s: String): Task<String>; override fun close() }
+class LanguageIdentification { companion object { @JvmStatic fun getClient(): LanguageIdentifier = throw UnsupportedOperationException() } }

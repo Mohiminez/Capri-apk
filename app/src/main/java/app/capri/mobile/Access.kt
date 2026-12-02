@@ -156,6 +156,25 @@ class CapriAccess : AccessibilityService() {
         return sb.toString()
     }
 
+    /** The story text on screen, whole (not cut to 60 characters like dump): plain text boxes, and long buttons (the choices of a story game). Safe off the main thread. */
+    fun storyText(): List<String> {
+        val root = try { rootInActiveWindow } catch (e: Throwable) { null } ?: return emptyList()
+        if (root.packageName?.toString() == packageName) return emptyList()
+        val out = ArrayList<String>()
+        var seen = 0
+        fun go(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 40 || seen > 600) return
+            seen++
+            if (n.isVisibleToUser && !n.isPassword && !n.isEditable) {
+                val s = (n.text?.toString() ?: "").trim()
+                if (s.isNotEmpty() && (!n.isClickable || s.length >= 25)) out.add(s.take(500))
+            }
+            for (i in 0 until n.childCount) go(n.getChild(i), depth + 1)
+        }
+        go(root, 0)
+        return out
+    }
+
     /** Flat edges in the app on screen she can sit on: the top edge of wide, visible boxes (toolbars, cards, images, list rows). Main thread safe. */
     fun ledges(): List<android.graphics.Rect> {
         val root = try { rootInActiveWindow } catch (e: Throwable) { null } ?: return emptyList()

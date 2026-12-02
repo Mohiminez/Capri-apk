@@ -2181,6 +2181,86 @@ class MainActivity : Activity() {
         note(w, t("Game mode (Home tab) makes her comment only while a game is open. Online brains receive what is on your screen when she looks; password fields are never read. The offline model keeps everything on the phone.",
             "وضع اللعب (في الرئيسية) يخليها تعلّق فقط وقت ما تكون لعبة مفتوحة. المزوّدات الأونلاين تستلم اللي على شاشتك لما تشوف، وحقول كلمات المرور ما تنقرأ أبداً. الموديل المحلي يبقي كل شي على جوالك."))
 
+        val tr = section(t("TRANSLATE STORY GAMES", "ترجمة ألعاب القصص"))
+        note(tr, t("Say \"translate\" while you play. She reads the story on the screen and shows only the new lines, as \"Name: translation\".", "قل \"ترجم\" وأنت تلعب. تقرأ القصة من الشاشة وتعرض الجديد بس: \"الاسم: الترجمة\"."))
+        val langNames = listOf("", "Arabic", "English", "French", "Spanish", "German", "Turkish", "Russian", "Japanese", "Korean", "Chinese", "Persian", "Kurdish", "Hindi", "Italian", "Portuguese")
+        val langLabels = listOf(t("My language", "لغتي"), "العربية", "English", "Français", "Español", "Deutsch", "Türkçe", "Русский", "日本語", "한국어", "中文", "فارسی", "کوردی", "हिन्दी", "Italiano", "Português")
+        body(tr, t("Translate into", "الترجمة إلى"), 13f, muted)
+        spin(tr, langLabels, langNames.indexOf(prefs.getS("translateTo", "")).coerceAtLeast(0)) { prefs.putS("translateTo", langNames[it]) }
+        body(tr, t("Translate with", "الترجمة بواسطة"), 13f, muted)
+        spin(tr, listOf(t("Automatic (the phone reads the picture and translates; her brain for text it can read)", "تلقائي (الجوال يقرأ الصورة ويترجم؛ وعقلها للنص اللي يتقرا)"), t("Her brain only (best for dialogue, needs internet and uses your key)", "عقلها بس (الأفضل للحوار، يحتاج نت ويستهلك مفتاحك)"), t("The phone only (free, private, works with no internet after a one-time pack)", "الجوال بس (مجاني وخاص ويشتغل بدون نت بعد حزمة مرة وحدة)")), prefs.getI("translateEngine", 0)) { prefs.putI("translateEngine", it) }
+        body(tr, t("Arabic style (her brain's translation)", "أسلوب العربي (ترجمة عقلها)"), 13f, muted)
+        spin(tr, listOf(t("Clear standard Arabic", "فصحى واضحة وسهلة"), t("Gulf / Iraqi colloquial", "عامية خليجية / عراقية")), prefs.getI("translateDialect", 0)) { prefs.putI("translateDialect", it) }
+        body(tr, t("The game's text is in", "نص اللعبة بلغة"), 13f, muted)
+        val fromNames = listOf("", "English", "Japanese", "Korean", "Chinese", "French", "Spanish", "German", "Russian", "Turkish", "Italian", "Portuguese")
+        val fromLabels = listOf(t("Detect it myself", "اكتشفها بنفسك"), "English", "日本語", "한국어", "中文", "Français", "Español", "Deutsch", "Русский", "Türkçe", "Italiano", "Português")
+        spin(tr, fromLabels, fromNames.indexOf(prefs.getS("translateFrom", "")).coerceAtLeast(0)) { prefs.putS("translateFrom", fromNames[it]) }
+        btn(tr, t("DOWNLOAD LANGUAGE PACKS NOW (English, Japanese, Korean, Chinese)", "نزّل حزم اللغات الحين (إنجليزي، ياباني، كوري، صيني)")) {
+            val to = Lens.tag(prefs.getS("translateTo", "").ifBlank { Translate.defaultTarget(L.ar) })
+            if (to == null) toast(t("The on-phone translator doesn't have this language; her brain will do it.", "مترجم الجوال ما عنده هذي اللغة؛ عقلها بيترجم."))
+            else {
+                toast(t("Downloading... keep the app open. About 30 MB per language.", "جاري التنزيل... خلك في التطبيق. حوالي 30 ميجا لكل لغة."))
+                Thread {
+                    var ok = 0
+                    for (src in listOf("en", "ja", "ko", "zh")) if (src != to && OfflineTranslate.prepare(src, to, 300)) ok++
+                    runOnUiThread { toast(t("Language packs ready: $ok", "حزم اللغات الجاهزة: $ok")) }
+                }.start()
+            }
+        }
+        note(tr, t("Packs are downloaded once (needs internet), after that the phone translates by itself.", "الحزم تنزل مرة وحدة (تحتاج نت)، وبعدها الجوال يترجم لحاله."))
+        body(tr, t("Show it as", "طريقة العرض"), 13f, muted)
+        spin(tr, listOf(t("Subtitle bar (like a film)", "شريط ترجمة (مثل الأفلام)"), t("Her speech bubble", "فقاعة كلامها"), t("Right on the screen over the original words (like a camera translator)", "على الشاشة فوق الكلام الأصلي مباشرة (مثل مترجم الكاميرا)")), prefs.getI("translateStyle", 0)) { prefs.putI("translateStyle", it) }
+        body(tr, t("Text size", "حجم الخط"), 13f, muted)
+        spin(tr, listOf(t("Small", "صغير"), t("Medium", "وسط"), t("Large", "كبير")), prefs.getI("translateSize", 1)) { prefs.putI("translateSize", it) }
+        body(tr, t("Bar position", "مكان الشريط"), 13f, muted)
+        spin(tr, listOf(t("Bottom", "تحت"), t("Higher up (above game buttons)", "أعلى (فوق أزرار اللعبة)")), prefs.getI("translatePos", 0)) { prefs.putI("translatePos", it) }
+        slider(tr, t("Seconds the bar stays after the last line", "ثواني بقاء الشريط بعد آخر سطر"), "translateHold", 8, 120, 30)
+        toggle(tr, t("Show the original wording too, in [brackets]", "اعرض النص الأصلي كمان بين [أقواس]"), "translateBi", false)
+        toggle(tr, t("Read the translation out loud", "اقرأ الترجمة بصوت عالي"), "translateSpeak", false)
+        toggle(tr, t("Let her brain polish the phone's quick translation a moment later (better meaning and flow)", "خلّ عقلها يحسّن ترجمة الجوال السريعة بعد لحظة (معنى وسلاسة أحسن)"), "translatePolish", true)
+        body(tr, t("My words (one per line: term = translation), like names and skills", "مصطلحاتي (سطر لكل واحد: الكلمة = الترجمة) مثل الأسماء والمهارات"), 13f, muted)
+        tr.addView(EditText(this).apply {
+            setHint("Mira = ميرا\nShadow Blade = نصل الظل"); setText(prefs.getS("translateGlossary", "")); setTextColor(Night.white); setHintTextColor(Night.faint); textSize = 14f
+            setSingleLine(false); minLines = 3; gravity = Gravity.TOP
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(e: android.text.Editable?) { prefs.putS("translateGlossary", e?.toString() ?: "") }
+                override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            })
+        })
+        val logBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tr.addView(logBox)
+        fun fillLog() {
+            logBox.removeAllViews()
+            val last = TranslateLog.last(prefs.getS("translateLog", ""), 30)
+            body(logBox, t("What she translated lately (newest at the bottom)", "آخر شي ترجمته (الأحدث تحت)"), 13f, muted)
+            if (last.isEmpty()) note(logBox, t("Nothing yet.", "ما في شي لحد الحين."))
+            else body(logBox, last.joinToString("\n"), 13f, text)
+            btn(logBox, t("COPY THE LOG", "انسخ السجل")) {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("capri", prefs.getS("translateLog", "")))
+                toast(t("Copied", "اننسخ"))
+            }
+            btn(logBox, t("CLEAR THE LOG", "امسح السجل")) { prefs.putS("translateLog", ""); fillLog() }
+        }
+        fillLog()
+        refreshers.add { fillLog() }
+        val autoBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tr.addView(autoBox)
+        fun fillAuto() {
+            autoBox.removeAllViews()
+            val apps = Translate.autoApps(prefs.getS("translateApps", ""))
+            if (apps.isEmpty()) note(autoBox, t("No games on the auto list. Open a game and say \"always translate this game\", and she will translate it by herself every time you open it.", "ما في ألعاب بقائمة الترجمة التلقائية. افتح لعبة وقل \"ترجم هذي اللعبة دايما\" وتترجمها لحالها كل ما تفتحها."))
+            else {
+                body(autoBox, t("Translated automatically:", "تترجمها تلقائيا:"), 13f, muted)
+                for (pkg in apps) {
+                    val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+                    btn(autoBox, t("REMOVE ", "شيل ") + label) { prefs.putS("translateApps", Translate.removeApp(prefs.getS("translateApps", ""), pkg)); fillAuto() }
+                }
+            }
+        }
+        fillAuto()
+        refreshers.add { fillAuto() }
+
         val n = section(t("NOTIFICATIONS AND MUSIC", "الإشعارات والموسيقى"))
         val ns = body(n, "", 14f, cyan)
         refreshers.add {

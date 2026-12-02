@@ -24,6 +24,7 @@ object Actions {
         fun watchAlong(on: Boolean)
         fun keepWatch(goal: String)
         fun watchWith(on: Boolean) {}
+        fun translate(mode: String, lang: String) {}
         fun gif(name: String) {}
         fun ink(what: String, diagram: Boolean) {}
         fun inkClear() {}
@@ -48,7 +49,7 @@ object Actions {
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
-    private val controls = setOf("hands", "do", "look", "url", "open", "dictate", "scrollforme", "chaos", "watch", "along", "point", "playgame", "browse")
+    private val controls = setOf("hands", "do", "look", "url", "open", "dictate", "scrollforme", "chaos", "watch", "along", "translate", "point", "playgame", "browse")
 
     fun strip(s: String): String = Tags.strip(s)
 
@@ -60,7 +61,7 @@ object Actions {
             val name = m.name
             val arg = m.arg
             // she never starts flipping your videos because a reply said so: only your own words can
-            if ((name == "scrollforme" || name == "along") && !arg.lowercase().startsWith("off") && !userInitiated) continue
+            if ((name == "scrollforme" || name == "along" || name == "translate") && !arg.lowercase().startsWith("off") && !arg.lowercase().startsWith("auto-remove") && !userInitiated) continue
             if (level == LOCKDOWN && name !in readOnly) {
                 extra = L.t(" (Lockdown is on, so I can't touch your phone.)", " (وضع الإغلاق الكامل شغّال، فما أقدر ألمس جوالك.)")
                 continue
@@ -78,6 +79,7 @@ object Actions {
     private fun describe(name: String, arg: String): String = when (name) {
         "do" -> L.t("I'll do this on your phone: $arg", "بسوّي هذا على جوالك: $arg")
         "hands" -> L.t("Let me use your phone: $arg", "خلني أستخدم جوالك: $arg")
+        "translate" -> L.t("Want me to read your screen and translate the story as you play?", "تبيني أقرأ شاشتك وأترجم القصة وأنت تلعب؟")
         "along" -> L.t("Want me to watch your screen with you and comment?", "تبيني أتفرج معك على الشاشة وأعلّق؟")
         "scrollforme" -> L.t("Want me to scroll your videos and react?", "تبيني أتصفّح لك الفيديوهات وأعلّق عليها؟")
         "open" -> L.t("Open $arg?", "أفتح $arg؟")
@@ -91,7 +93,7 @@ object Actions {
     // Tools you can switch off one by one (Hands tab), like the desktop's explicit permissions.
     private val groups = mapOf(
         "open" to "apps", "url" to "apps", "look" to "screen",
-        "hands" to "control", "do" to "control", "playgame" to "control", "watch" to "screen", "point" to "screen", "scrollforme" to "control", "dictate" to "control",
+        "hands" to "control", "do" to "control", "playgame" to "control", "watch" to "screen", "translate" to "screen", "point" to "screen", "scrollforme" to "control", "dictate" to "control",
         "music" to "media", "media" to "media", "volume" to "media", "health" to "device", "wol" to "device",
         "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "reminders" to "alerts", "unremind" to "alerts", "focus" to "alerts",
         "flash" to "device", "undo" to "device", "nav" to "device", "search" to "device", "copy" to "device",
@@ -191,6 +193,7 @@ object Actions {
                 "gif" -> hooks?.gif(arg)
                 "draw" -> if (arg.lowercase() == "clear") hooks?.inkClear() else hooks?.ink(arg.removePrefix("diagram|"), arg.startsWith("diagram|"))
                 "along" -> hooks?.watchWith(!arg.lowercase().startsWith("off"))
+                "translate" -> { val p = arg.split("|", limit = 2); hooks?.translate(p[0].trim().lowercase(), p.getOrElse(1) { "" }.trim()) }
                 "point" -> hooks?.point(arg)
                 "guide", "security", "room" -> hooks?.screen(name, arg.trim())
                 "mode" -> hooks?.mode(arg.trim())
@@ -568,6 +571,16 @@ object QuickAsks {
             null -> {}
         }
         Gifs.parse(t)?.let { return "[[gif:${it.ifEmpty { "random" }}]]" }
+        Translate.parse(t)?.let { c ->
+            val lang = c.lang ?: ""
+            return when (c.mode) {
+                Translate.Mode.ON -> L.t("Okay, I'll translate the story as you go. [[translate:on|$lang]]", "تمام، أترجم لك القصة وأنت تلعب. [[translate:on|$lang]]")
+                Translate.Mode.ONCE -> L.t("One sec. [[translate:once|$lang]]", "لحظة. [[translate:once|$lang]]")
+                Translate.Mode.OFF -> "[[translate:off]]"
+                Translate.Mode.AUTO_ADD -> L.t("Okay. [[translate:auto-add]]", "تمام. [[translate:auto-add]]")
+                Translate.Mode.AUTO_REMOVE -> "[[translate:auto-remove]]"
+            }
+        }
         Along.parse(t)?.let { on -> return if (on) L.t("Okay, I'll watch it with you. [[along:on]]", "تمام، أتفرج معك. [[along:on]]") else "[[along:off]]" }
         if (Regex("^(stop watching|stop watching my screen|cancel the watch|dont watch anymore|وقف المراقبة|وقفي المراقبة|بس مراقبة)$").matches(t)) return "[[watch:off]]"
         Regex("^(?:let me know|notify me|alert me|ping me|warn me) (?:when|once|as soon as|if) (.+)$").find(t)?.let {

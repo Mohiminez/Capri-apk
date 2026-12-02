@@ -1,0 +1,2 @@
+package com.google.mlkit.vision.text.chinese
+class ChineseTextRecognizerOptions : com.google.mlkit.vision.text.TextRecognizerOptionsInterface { class Builder { fun build(): ChineseTextRecognizerOptions = ChineseTextRecognizerOptions() } }
