@@ -579,6 +579,7 @@ object QuickAsks {
                 Translate.Mode.OFF -> "[[translate:off]]"
                 Translate.Mode.AUTO_ADD -> L.t("Okay. [[translate:auto-add]]", "تمام. [[translate:auto-add]]")
                 Translate.Mode.AUTO_REMOVE -> "[[translate:auto-remove]]"
+                Translate.Mode.AREA -> "[[translate:area|$lang]]"
             }
         }
         Along.parse(t)?.let { on -> return if (on) L.t("Okay, I'll watch it with you. [[along:on]]", "تمام، أتفرج معك. [[along:on]]") else "[[along:off]]" }

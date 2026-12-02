@@ -30,3 +30,45 @@ class GlossaryTest {
     }
     @Test fun historyReplaceLast() { val h = Translate.History(3); h.add("a"); h.add("b"); assertEquals(listOf("a", "c"), h.replaceLast("c")) }
 }
+
+class TranslateToolsTest {
+    @Test fun fuzzyIgnoresOcrJitter() {
+        assertTrue(Fuzzy.dice("Where were you last night", "Where were you last nigth") > 0.88)
+        assertTrue(Fuzzy.dice("Where were you", "Open the door") < 0.4)
+        assertEquals("where were you", Fuzzy.find(listOf("hello there", "where were you"), "where were yau"))
+        assertNull(Fuzzy.find(listOf("hello there"), "completely different text"))
+    }
+    @Test fun settleWaitsForTypewriter() {
+        val s = Settle()
+        assertFalse(s.stable("Mira: Whe")); assertFalse(s.stable("Mira: Where we")); assertFalse(s.stable("Mira: Where were you?"))
+        assertTrue(s.stable("Mira: Where were you?")); assertEquals(1, s.unchanged); assertTrue(s.stable("Mira: Where were you?")); assertEquals(2, s.unchanged)
+        assertFalse(s.stable("")); assertFalse(s.stable("x y z"))
+    }
+    @Test fun ignorePhrases() {
+        val p = Ignore.parse("TAP TO CONTINUE\n\nx\nauto")
+        assertEquals(listOf("tap to continue", "auto"), p)
+        assertTrue(Ignore.skip("Tap to continue...", p)); assertFalse(Ignore.skip("Where were you", p)); assertFalse(Ignore.skip("anything", emptyList()))
+    }
+    @Test fun perAppMap() {
+        var m = ""; m = AppMap.put(m, "a.b", 2); m = AppMap.put(m, "c.d", 1); m = AppMap.put(m, "a.b", 4)
+        assertEquals(4, AppMap.get(m, "a.b", 0)); assertEquals(1, AppMap.get(m, "c.d", 0)); assertEquals(9, AppMap.get(m, "x.y", 9))
+    }
+    @Test fun mergeJoinsDialogueLines() {
+        val m = Lens.merge(listOf(Lens.Block("Where were you last night?", 100, 800, 700, 840), Lens.Block("I waited for hours.", 100, 850, 520, 890), Lens.Block("MENU", 900, 50, 1000, 90)))
+        assertEquals(2, m.size); assertEquals("MENU", m[0].text); assertEquals("Where were you last night? I waited for hours.", m[1].text); assertEquals(890, m[1].b)
+    }
+    @Test fun mergeKeepsFarBlocksApart() {
+        assertEquals(2, Lens.merge(listOf(Lens.Block("First box here", 100, 100, 500, 140), Lens.Block("Second box far below", 100, 600, 500, 640))).size)
+    }
+    @Test fun areasAndDelay() {
+        assertEquals(listOf(0, 500, 1000, 1000), Lens.area(1, 1000, 1000).toList()); assertEquals(listOf(0, 0, 1000, 1000), Lens.area(0, 1000, 1000).toList())
+        assertEquals(2000L, Lens.nextDelayMs(2, 0)); assertEquals(8000L, Lens.nextDelayMs(2, 9))
+    }
+
+    @Test fun areaCommands() {
+        assertEquals("1", Translate.parse("translate only the bottom")!!.lang); assertEquals("2", Translate.parse("translate the bottom third of the screen")!!.lang)
+        assertEquals("3", Translate.parse("translate the top half")!!.lang); assertEquals("0", Translate.parse("translate the whole screen")!!.lang)
+        assertEquals("1", Translate.parse("ترجم الجزء السفلي")!!.lang); assertEquals("3", Translate.parse("ترجم بس فوق من الشاشة")!!.lang); assertEquals("0", Translate.parse("ترجم كل الشاشة")!!.lang)
+        assertEquals(Translate.Mode.ON, Translate.parse("translate the screen")!!.mode)
+    }
+}

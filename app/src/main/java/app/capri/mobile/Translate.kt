@@ -12,7 +12,7 @@ object Translate {
     const val MAX_CHARS = 460
     const val MAX_ASK_CHARS = 1500
 
-    enum class Mode { ON, ONCE, OFF, AUTO_ADD, AUTO_REMOVE }
+    enum class Mode { ON, ONCE, OFF, AUTO_ADD, AUTO_REMOVE, AREA }
     class Cmd(val mode: Mode, val lang: String?)
 
     private fun norm(s: String): String = s.trim().lowercase()
@@ -56,10 +56,20 @@ object Translate {
     private val arAutoAdd = Regex("^(?:يا كابري )?(?:ترجم|ترجمي|ترجملي|ترجم لي)(?: لي)? (?:هذي|هذا|هاي|هالتطبيق|هالله?عبه|هذه) ?(?:اللعبه|اللعبة|التطبيق|القصه|لعبه|تطبيق)? ?(?:دايما|دائما|كل مره|تلقائي|تلقائيا|لحالك|من نفسك|اوتوماتيك)(?: (?:الى|ل|لل|بال|ب)?[ء-ي]+)?$|^(?:دايما|دائما|كل مره) (?:ترجم|ترجمي|ترجملي) (?:هذي|هذا|هاي|هالتطبيق|هاللعبه) ?(?:اللعبه|التطبيق|القصه)?$")
     private val arAutoRemove = Regex("^(?:لا|ما) (?:تترجم|تترجمي|ابي تترجم|ابغى تترجم) (?:هذي|هذا|هاي|هالتطبيق|هاللعبه) ?(?:اللعبه|التطبيق|القصه)? ?(?:دايما|دائما|تلقائي|تلقائيا|لحالك|من نفسك|بعد)$|^(?:وقف|وقفي|الغي|الغي لي) (?:الترجمه التلقائيه|ترجمه تلقائيه) (?:لهذي|لهذا|لهاي|ل?هالتطبيق|ل?هاللعبه|لهذي اللعبه|لهذا التطبيق)$|^(?:انسي|انسى) (?:الترجمه|ترجمه) (?:لهذي|لهذا|لهاي) ?(?:اللعبه|التطبيق)?$")
 
+    // "translate only the bottom": reads just that part of the screen (faster, ignores the HUD), remembered for this game
+    private val enArea = Regex("^(?:capri )?(?:please )?translate (?:only |just )?(?:the )?(bottom|lower|top|upper|middle|centre|center)(?: (half|third|part|band|area))?(?: of (?:the |my )?screen)?$")
+    private val enAreaAll = Regex("^(?:capri )?(?:please )?translate (?:the )?(?:whole|entire|full) screen$|^(?:capri )?(?:please )?translate (?:the )?screen (?:fully|completely)$")
+    private val arArea = Regex("^(?:ترجم|ترجمي|ترجملي|ترجم لي)(?: لي)? (?:بس |فقط )?(?:الجزء |النص |القسم )?(السفلي|التحتاني|الاسفل|تحت|العلوي|الفوقاني|الاعلى|فوق|الاوسط|الوسط|النص)(?: من الشاشه)?$")
+    private val arAreaAll = Regex("^(?:ترجم|ترجمي|ترجملي|ترجم لي)(?: لي)? (?:كل الشاشه|الشاشه كلها|الشاشه كامله|كامل الشاشه)$")
+
     /** What a spoken or typed request means, or null when it is not about screen translation (so "translate hello to French" goes to the brain as usual). */
     fun parse(raw: String): Cmd? {
         val t = norm(raw)
         if (t.isEmpty() || t.length > 90) return null
+        if (enAreaAll.matches(t) || arAreaAll.matches(t)) return Cmd(Mode.AREA, "0")
+        enArea.find(t)?.let { m -> val w = m.groupValues[1]; val part = m.groupValues[2]
+            return Cmd(Mode.AREA, when (w) { "bottom", "lower" -> if (part == "third") "2" else "1"; "top", "upper" -> "3"; else -> "4" }) }
+        arArea.find(t)?.let { m -> return Cmd(Mode.AREA, when (m.groupValues[1]) { "السفلي", "التحتاني", "الاسفل", "تحت" -> "1"; "العلوي", "الفوقاني", "الاعلى", "فوق" -> "3"; else -> "4" }) }
         if (enAutoAdd.matches(t) || arAutoAdd.matches(t)) return Cmd(Mode.AUTO_ADD, langIn(t))
         if (enAutoRemove.matches(t) || arAutoRemove.matches(t)) return Cmd(Mode.AUTO_REMOVE, null)
         if (enOff.matches(t) || arOff.matches(t)) return Cmd(Mode.OFF, null)
@@ -86,7 +96,8 @@ object Translate {
             val k = key(l)
             if (k.length < 4 || k.all { it.isDigit() || it == ' ' }) continue
             if (k.split(' ').size < 2 && l.length < 12) continue      // one short word: a button or a label
-            if (!seen.add(k)) continue
+            if (k in seen || Fuzzy.find(seen, k) != null) continue      // the same line read a little differently is not new
+            seen.add(k)
             out.add(l)
         }
         if (seen.size > 400) { val it = seen.iterator(); var drop = seen.size - 300; while (drop-- > 0 && it.hasNext()) { it.next(); it.remove() } }

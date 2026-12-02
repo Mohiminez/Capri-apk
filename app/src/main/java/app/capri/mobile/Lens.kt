@@ -104,6 +104,45 @@ object Lens {
     /** The same screen again (nothing new to say): both lists hold the same lines. */
     fun same(a: List<String>, b: List<String>): Boolean = a.size == b.size && a.indices.all { a[it] == b[it] }
 
+    /**
+     * Joins the blocks of one dialogue box that the reader cut apart: a block directly under another (gap under 1.3 lines), mostly lined up with it
+     * (left edges close, or the two overlap sideways), becomes one paragraph. One paragraph translates far better than three torn lines.
+     */
+    fun merge(blocks: List<Block>): List<Block> {
+        val ordered = order(blocks)
+        val out = ArrayList<Block>()
+        for (b in ordered) {
+            val prev = out.lastOrNull()
+            if (prev != null) {
+                val lineH = maxOf(1, minOf(prev.h, b.h))
+                val gap = b.t - prev.b
+                val overlap = minOf(prev.r, b.r) - maxOf(prev.l, b.l)
+                val near = Math.abs(prev.l - b.l) <= lineH * 2 || overlap > minOf(prev.w, b.w) / 2
+                val sameSize = b.h <= prev.h * 3 && prev.h <= b.h * 3
+                if (gap in -lineH / 2..(lineH * 13 / 10) && near && sameSize && !endsHard(prev.text)) {
+                    out[out.size - 1] = Block(prev.text + " " + b.text, minOf(prev.l, b.l), prev.t, maxOf(prev.r, b.r), maxOf(prev.b, b.b))
+                    continue
+                }
+            }
+            out.add(b)
+        }
+        return out
+    }
+
+    private fun endsHard(t: String) = t.trimEnd().let { it.endsWith(".") || it.endsWith("!") || it.endsWith("?") || it.endsWith("\u3002") || it.endsWith("\u061F") || it.endsWith("\uFF01") } && false
+
+    /** The part of the screen to read, as l,t,r,b in pixels: 0 whole screen, 1 bottom half, 2 bottom third, 3 top half, 4 middle band. A smaller area reads faster and ignores the HUD. */
+    fun area(idx: Int, w: Int, h: Int): IntArray = when (idx) {
+        1 -> intArrayOf(0, h / 2, w, h)
+        2 -> intArrayOf(0, h * 2 / 3, w, h)
+        3 -> intArrayOf(0, 0, w, h / 2)
+        4 -> intArrayOf(0, h / 4, w, h * 3 / 4)
+        else -> intArrayOf(0, 0, w, h)
+    }
+
+    /** How long to wait before the next look: [baseSec], longer while the screen has not changed (saves battery), never over 4x. */
+    fun nextDelayMs(baseSec: Int, unchanged: Int): Long = baseSec * 1000L * (1 + minOf(unchanged, 3))
+
     /** The languages the on-phone translator has (our list). */
     val supported: Set<String> = tags.values.toSet()
 

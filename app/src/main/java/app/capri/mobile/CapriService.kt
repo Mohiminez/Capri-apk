@@ -167,6 +167,7 @@ class CapriService : Service(), Actions.Hooks {
         nm.createNotificationChannel(NotificationChannel("capri", "Capri", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel("capri_alerts", "Capri alerts", NotificationManager.IMPORTANCE_HIGH))
         running = true
+        prefs.putB("translateOn", false)
         h.removeCallbacks(trAutoTask); h.postDelayed(trAutoTask, 6_000L)
     }
 
@@ -2301,6 +2302,16 @@ class CapriService : Service(), Actions.Hooks {
         if (lang.isNotBlank()) prefs.putS("translateTo", lang)
         trTarget = prefs.getS("translateTo", "").ifBlank { Translate.defaultTarget(L.ar) }
         trErrors = 0; trAsking = false
+        if (mode == "area") {
+            val pkg = CapriAccess.foreground
+            val idx = lang.toIntOrNull()?.coerceIn(0, 4) ?: 0
+            if (Translate.neverAuto(pkg, packageName)) prefs.putI("translateArea", idx)
+            else prefs.putS("translateAreas", AppMap.put(prefs.getS("translateAreas", ""), pkg, idx))
+            val names = listOf(L.t("the whole screen", "كل الشاشة"), L.t("the bottom half", "النص السفلي"), L.t("the bottom third", "الثلث السفلي"), L.t("the top half", "النص العلوي"), L.t("the middle", "الوسط"))
+            say(L.t("Okay, I'll read ${names[idx]} in this game.", "تمام، أقرأ ${names[idx]} في هذي اللعبة."), false)
+            trCache.clear(); trSettle.reset()
+            return
+        }
         if (mode == "auto-add" || mode == "auto-remove") {
             val pkg = CapriAccess.foreground
             if (Translate.neverAuto(pkg, packageName)) { say(L.t("Open the game first, then ask me.", "افتح اللعبة أول، وبعدها اطلب مني."), false); return }
@@ -2308,7 +2319,7 @@ class CapriService : Service(), Actions.Hooks {
             if (mode == "auto-add") {
                 prefs.putS("translateApps", Translate.addApp(prefs.getS("translateApps", ""), pkg))
                 say(L.t("Done. I'll translate $label by myself whenever you open it.", "تمام. بترجم $label لحالي كل ما تفتحه."), false)
-                if (!trOn) { trSnooze = ""; trAuto = true; trOn = true; trStarted = System.currentTimeMillis(); trSeen.clear(); trContext.clear(); trHistory.clear(); h.removeCallbacks(trTask); h.postDelayed(trTask, 1_500L) }
+                if (!trOn) { trSnooze = ""; trAuto = true; trOn = true; prefs.putB("translateOn", true); trStarted = System.currentTimeMillis(); trSeen.clear(); trContext.clear(); trHistory.clear(); h.removeCallbacks(trTask); h.postDelayed(trTask, 1_500L) }
             } else {
                 prefs.putS("translateApps", Translate.removeApp(prefs.getS("translateApps", ""), pkg))
                 say(L.t("Okay, I won't translate $label by myself anymore.", "تمام، ما بترجم $label لحالي بعد."), false)
@@ -2318,12 +2329,14 @@ class CapriService : Service(), Actions.Hooks {
         }
         if (mode == "once") { trSeen.clear(); synchronized(trCache) { trCache.clear() }; translateOnce(true); return }
         preparePack()
+        prefs.putB("translateOn", true)
         trOn = true; trStarted = System.currentTimeMillis(); trSeen.clear(); trLastPicture = ""; trContext.clear(); trHistory.clear(); synchronized(trCache) { trCache.clear() }
         h.removeCallbacks(trTask); h.postDelayed(trTask, 1_500L)
     }
 
     private fun stopTranslate() {
-        trOn = false; trAsking = false
+        trOn = false; trAsking = false; trSettle.reset(); trEmpty = 0; trNoticedBlank = false
+        prefs.putB("translateOn", false)
         h.removeCallbacks(trTask)
         trSeen.clear(); trContext.clear(); trHistory.clear(); trAuto = false
         synchronized(trCache) { trCache.clear() }
@@ -2333,19 +2346,25 @@ class CapriService : Service(), Actions.Hooks {
     /** One look at the screen. [force] = a single request (shows "nothing to translate" when there is none). */
     private fun translateOnce(force: Boolean) {
         val acc = CapriAccess.instance ?: return
+        if (trAsking && System.currentTimeMillis() - trAskedAt > 45_000L) trAsking = false     // a request that never came back must not freeze translating
         if (trAsking) return
-        trAsking = true
+        trAsking = true; trAskedAt = System.currentTimeMillis()
         val engine = prefs.getI("translateEngine", 0)       // 0 automatic, 1 her brain, 2 on the phone
         val style = prefs.getI("translateStyle", 0)         // 0 bar, 1 bubble, 2 on the screen in place (Lens)
         val tgt = Lens.tag(trTarget)                        // null: the on-phone translator does not know this language
         bg("translate", this@CapriService) {
+          try {
             val lines = acc.storyText()
             val haveText = lines.joinToString("").length >= 20
             if (tgt != null && android.os.Build.VERSION.SDK_INT >= 30 && (style == 2 || engine == 2 || (engine == 0 && !haveText))) {
                 lensPass(acc, tgt, force, style)
                 return@bg
             }
-            val fresh = Translate.fresh(trSeen, lines)
+            val ignore = Ignore.parse(prefs.getS("translateIgnore", ""))
+            val usable = lines.filter { !Ignore.skip(it, ignore) }
+            // wait until the text stops changing (typewriter effect, fades) before translating it
+            if (!force && usable.isNotEmpty() && !trSettle.stable(usable.joinToString("\n") { Translate.key(it) })) { h.post { trAsking = false }; return@bg }
+            val fresh = Translate.fresh(trSeen, usable)
             val now = System.currentTimeMillis()
             val canPic = prefs.getB("vision", false) && !brain.isLocal()
             // a game that draws its own text shows nothing to read: fall back to looking at a picture, at most every 6 seconds
@@ -2388,6 +2407,10 @@ class CapriService : Service(), Actions.Hooks {
                     } else if (force && out == null) say(L.t("Nothing to translate right now.", "ما في شي أترجمه الحين."), false)
                 }
             }
+          } catch (e: Throwable) {
+            CrashLog.record(this@CapriService, e, "translating")
+            h.post { trAsking = false; if (++trErrors >= 4 && trOn) { stopTranslate(); say(L.t("Translating keeps failing, so I stopped.", "الترجمة تفشل كل مرة، فوقفت."), false) } }
+          }
         }
     }
 
@@ -2425,6 +2448,10 @@ class CapriService : Service(), Actions.Hooks {
 
     private val trCache = LinkedHashMap<String, String>()   // screen text -> its translation ("" = already in your language)
     private var trReader = 0
+    private val trSettle = Settle()
+    private var trAskedAt = 0L
+    private var trEmpty = 0
+    private var trNoticedBlank = false
     private var lensView: LensView? = null
     private val lensHide = Runnable { hideLens() }
 
@@ -2432,20 +2459,41 @@ class CapriService : Service(), Actions.Hooks {
     private fun lensPass(acc: CapriAccess, tgt: String, force: Boolean, style: Int) {
         val covered = lensView != null || subView != null
         if (covered) { h.post { lensView?.alpha = 0f; subView?.alpha = 0f }; try { Thread.sleep(190) } catch (e: InterruptedException) { } }   // so she does not read her own translation
-        val shot = acc.shotPixels(1100)
+        val areaIdx = AppMap.get(prefs.getS("translateAreas", ""), CapriAccess.foreground, prefs.getI("translateArea", 0))
+        val shot = acc.shotPixels(if (areaIdx != 0) 1440 else 1100)      // a smaller area can afford a sharper picture: ML Kit wants letters at least 16 px tall
         if (covered) h.post { lensView?.alpha = 1f; subView?.alpha = 1f }
         if (shot == null) { h.post { trAsking = false; if (force) say(L.t("I couldn't take a picture of the screen.", "ما قدرت آخذ صورة للشاشة."), false) }; return }
-        val bmp = android.graphics.Bitmap.createBitmap(shot.px, shot.w, shot.h, android.graphics.Bitmap.Config.ARGB_8888)
+        val full = android.graphics.Bitmap.createBitmap(shot.px, shot.w, shot.h, android.graphics.Bitmap.Config.ARGB_8888)
+        val ar = Lens.area(areaIdx, shot.w, shot.h)
+        val bmp = if (areaIdx != 0) android.graphics.Bitmap.createBitmap(full, ar[0], ar[1], ar[2] - ar[0], ar[3] - ar[1]) else full
         val from = prefs.getS("translateFrom", "")
         var blocks: List<Lens.Block> = emptyList()
         for (k in Lens.readers(from, trReader)) { val b = OfflineTranslate.recognize(bmp, k); if (Lens.enough(b)) { blocks = b; trReader = k; break } }
-        bmp.recycle()
+        if (bmp !== full) bmp.recycle()
+        full.recycle()
+        val ignore = Ignore.parse(prefs.getS("translateIgnore", ""))
+        // one dialogue box that the reader cut into lines becomes one paragraph again; then drop what is not story
+        val usable = Lens.merge(blocks.map { Lens.Block(it.text, it.l + ar[0], it.t + ar[1], it.r + ar[0], it.b + ar[1]) })
+            .filter { Lens.worth(it.text) && !Ignore.skip(it.text, ignore) }.take(14)
+        if (usable.isEmpty()) {
+            trSettle.stable("")
+            h.post {
+                trAsking = false
+                if (++trEmpty >= 6 && !trNoticedBlank && trOn) { trNoticedBlank = true; say(L.t("I can't see any text here. The game may block screenshots, or try \"translate only the bottom\".", "ما أشوف نص هنا. يمكن اللعبة تمنع لقطات الشاشة، أو جرب \"ترجم الجزء السفلي بس\"."), false) }
+                else if (force) say(L.t("I can't find any text to translate on this screen.", "ما لقيت نص أترجمه على هالشاشة."), false)
+                if (style == 2) hideLens()
+            }
+            return
+        }
+        trEmpty = 0
+        // wait until the words stop changing (typewriter text, a fade) before translating
+        if (!force && !trSettle.stable(usable.joinToString("\n") { Translate.key(it.text) })) { h.post { trAsking = false; if (style == 2) hideLens() }; return }
         val fallback = Lens.tag(from) ?: "en"
         val shown = ArrayList<LensView.Item>(); val fresh = ArrayList<String>(); val freshOriginals = ArrayList<String>(); var failed = 0
-        for (b0 in Lens.order(blocks).filter { Lens.worth(it.text) }.take(14)) {
+        for (b0 in usable) {
             val b = b0.scaled(shot.k)
             val key = Translate.key(b.text)
-            var tr = synchronized(trCache) { trCache[key] }
+            var tr = synchronized(trCache) { trCache[key] ?: Fuzzy.find(trCache.keys, key)?.let { trCache[it] } }
             if (tr == null) {
                 val src = OfflineTranslate.sourceOf(b.text, fallback)
                 if (src == tgt || Lens.alreadyTarget(b.text, tgt)) tr = ""
@@ -2511,7 +2559,7 @@ class CapriService : Service(), Actions.Hooks {
                     if (trSnooze.isNotEmpty() && pkg != trSnooze && !Translate.neverAuto(pkg, packageName)) trSnooze = ""
                     if (!trOn && pkg in apps && pkg != trSnooze && screenOn && !asleep) {
                         trTarget = prefs.getS("translateTo", "").ifBlank { Translate.defaultTarget(L.ar) }
-                        trAuto = true; trOn = true; trErrors = 0; trAsking = false; trAway = 0
+                        trAuto = true; trOn = true; prefs.putB("translateOn", true); trErrors = 0; trAsking = false; trAway = 0
                         trStarted = System.currentTimeMillis(); trSeen.clear(); trContext.clear(); trHistory.clear(); trLastPicture = ""; synchronized(trCache) { trCache.clear() }
                         h.removeCallbacks(trTask); h.postDelayed(trTask, 1_500L)
                     } else if (trOn && trAuto && pkg !in apps && !Translate.neverAuto(pkg, packageName)) {
@@ -2531,7 +2579,8 @@ class CapriService : Service(), Actions.Hooks {
                 return
             }
             if (screenOn && !asleep && !panelShown && !agent.running && CapriAccess.foreground != packageName) translateOnce(false)
-            h.postDelayed(this, Translate.LOOK_SECONDS * 1000L)
+            val base = when (prefs.getI("translateSpeed", 1)) { 0 -> 2; 2 -> 5; else -> Translate.LOOK_SECONDS }
+            h.postDelayed(this, Lens.nextDelayMs(base, trSettle.unchanged))
         }
     }
 

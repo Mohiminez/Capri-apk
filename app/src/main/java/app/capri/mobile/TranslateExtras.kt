@@ -73,3 +73,61 @@ object TranslateLog {
 
     fun last(stored: String, n: Int): List<String> = if (stored.isEmpty()) emptyList() else stored.split("\n").takeLast(n)
 }
+
+/** Small text-similarity helpers: OCR reads the same words a little differently each time, and that must not count as new text. */
+object Fuzzy {
+    private fun grams(s: String): Map<String, Int> {
+        val t = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val m = HashMap<String, Int>()
+        if (t.length < 2) { if (t.isNotEmpty()) m[t] = 1; return m }
+        for (i in 0 until t.length - 1) m.merge(t.substring(i, i + 2), 1, Int::plus)
+        return m
+    }
+
+    /** Dice coefficient on letter pairs: 1.0 the same, 0.0 nothing in common. */
+    fun dice(a: String, b: String): Double {
+        val x = grams(a); val y = grams(b)
+        if (x.isEmpty() || y.isEmpty()) return 0.0
+        var common = 0
+        for ((k, v) in x) common += minOf(v, y[k] ?: 0)
+        return 2.0 * common / (x.values.sum() + y.values.sum())
+    }
+
+    /** The key in [keys] that [key] is (nearly) the same as, or null. Cheap checks first (same length band). */
+    fun find(keys: Collection<String>, key: String, threshold: Double = 0.8): String? {
+        if (key in keys) return key
+        for (k in keys) {
+            if (Math.abs(k.length - key.length) > maxOf(3, key.length / 4)) continue
+            if (dice(k, key) >= threshold) return k
+        }
+        return null
+    }
+}
+
+/** "Wait until the text stops changing": a typewriter effect, a fade or a scroll is not translated until it settles. */
+class Settle {
+    private var last = ""
+    var unchanged = 0; private set
+
+    /** Feed this pass's text signature. true = it is the same as the pass before (settled) and not empty. */
+    fun stable(sig: String): Boolean {
+        if (sig.isEmpty()) { last = ""; unchanged = 0; return false }
+        if (sig == last) { unchanged++; return true }
+        last = sig; unchanged = 0
+        return false
+    }
+    fun reset() { last = ""; unchanged = 0 }
+}
+
+/** Phrases to ignore (HUD words, a player name, "TAP TO CONTINUE"): one per line, matched anywhere in the text, any case. */
+object Ignore {
+    fun parse(raw: String): List<String> = raw.lines().map { it.trim().lowercase() }.filter { it.length >= 2 }.distinct().take(60)
+    fun skip(text: String, phrases: List<String>): Boolean { if (phrases.isEmpty()) return false; val t = text.lowercase(); return phrases.any { t.contains(it) } }
+}
+
+/** "pkg=value,pkg=value": a setting remembered for each game. */
+object AppMap {
+    fun get(raw: String, pkg: String, default: Int): Int = raw.split(",").map { it.trim() }.firstOrNull { it.startsWith("$pkg=") }?.substringAfter("=")?.toIntOrNull() ?: default
+    fun put(raw: String, pkg: String, value: Int): String =
+        (raw.split(",").map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("$pkg=") } + "$pkg=$value").takeLast(40).joinToString(",")
+}

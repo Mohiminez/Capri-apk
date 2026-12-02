@@ -846,6 +846,31 @@ class MainActivity : Activity() {
         duo.addView(rem, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(5), dp(7), dp(2), dp(7)) })
         page.addView(duo, LinearLayout.LayoutParams(-1, -2))
 
+        // ---- translate: one of her main features, one tap ----
+        run {
+            val on = prefs.getB("translateOn", false)
+            val tc = section(null)
+            (tc.parent as? View)?.background = hud(d, Night.alpha(Night.pink, if (on) 230 else 150), 12f, false, Night.alpha(Night.pink, if (on) 46 else 22), Night.alpha(Night.rose, 26))
+            tc.setPadding(dp(14), dp(12), dp(14), dp(12))
+            tc.addView(tagLine("// TRANSLATE", Night.alpha(Night.pink, 235)))
+            val to = prefs.getS("translateTo", "").ifBlank { Translate.defaultTarget(L.ar) }
+            val styleName = listOf(t("subtitle bar", "شريط"), t("bubble", "فقاعة"), t("on the screen", "على الشاشة"))[prefs.getI("translateStyle", 0).coerceIn(0, 2)]
+            body(tc, if (on) t("Translating into $to now", "أترجم إلى $to الحين") else t("Translate any game or story into $to", "ترجم أي لعبة أو قصة إلى $to"), 17f, Night.white, true)
+            note(tc, if (CapriAccess.instance == null) t("Turn on accessibility first (HANDS tab).", "شغّل صلاحية الوصول أول (تبويب HANDS).") else t("Shown as: $styleName. Say \"translate\" anywhere, or tap.", "العرض: $styleName. قل \"ترجم\" بأي مكان، أو اضغط."))
+            val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
+            fun act(label: String, primary: Boolean, go: () -> Unit) { val b = btn(null, label, primary) { go() }; row.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(6), 0) }) }
+            act(if (on) t("STOP", "وقف") else t("START", "ابدأ"), true) {
+                if (CapriAccess.instance == null) { toast(t("Turn on accessibility first.", "شغّل صلاحية الوصول أول.")); showTab(5) }
+                else if (!Settings.canDrawOverlays(this)) toast(t("Allow floating over apps first.", "اسمح بالظهور فوق التطبيقات أول."))
+                else {
+                    startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_ASK).putExtra("text", if (on) "stop translating" else "translate"))
+                    android.os.Handler(mainLooper).postDelayed({ showTab(tab) }, 900L)
+                }
+            }
+            act(t("SETTINGS", "الإعدادات"), false) { pendingJump = t("TRANSLATE STORY GAMES", "ترجمة ألعاب القصص"); showTab(5) }
+            tc.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+
         // ---- shortcuts ----
         val sc = section(null)
         sc.setPadding(dp(8), dp(12), dp(8), dp(10))
@@ -2183,18 +2208,37 @@ class MainActivity : Activity() {
 
         val tr = section(t("TRANSLATE STORY GAMES", "ترجمة ألعاب القصص"))
         note(tr, t("Say \"translate\" while you play. She reads the story on the screen and shows only the new lines, as \"Name: translation\".", "قل \"ترجم\" وأنت تلعب. تقرأ القصة من الشاشة وتعرض الجديد بس: \"الاسم: الترجمة\"."))
+        tr.addView(tagLine("// BASICS", Night.alpha(Night.pink, 220)).apply { setPadding(0, dp(14), 0, dp(2)) })
         val langNames = listOf("", "Arabic", "English", "French", "Spanish", "German", "Turkish", "Russian", "Japanese", "Korean", "Chinese", "Persian", "Kurdish", "Hindi", "Italian", "Portuguese")
         val langLabels = listOf(t("My language", "لغتي"), "العربية", "English", "Français", "Español", "Deutsch", "Türkçe", "Русский", "日本語", "한국어", "中文", "فارسی", "کوردی", "हिन्दी", "Italiano", "Português")
         body(tr, t("Translate into", "الترجمة إلى"), 13f, muted)
         spin(tr, langLabels, langNames.indexOf(prefs.getS("translateTo", "")).coerceAtLeast(0)) { prefs.putS("translateTo", langNames[it]) }
         body(tr, t("Translate with", "الترجمة بواسطة"), 13f, muted)
         spin(tr, listOf(t("Automatic (the phone reads the picture and translates; her brain for text it can read)", "تلقائي (الجوال يقرأ الصورة ويترجم؛ وعقلها للنص اللي يتقرا)"), t("Her brain only (best for dialogue, needs internet and uses your key)", "عقلها بس (الأفضل للحوار، يحتاج نت ويستهلك مفتاحك)"), t("The phone only (free, private, works with no internet after a one-time pack)", "الجوال بس (مجاني وخاص ويشتغل بدون نت بعد حزمة مرة وحدة)")), prefs.getI("translateEngine", 0)) { prefs.putI("translateEngine", it) }
+        body(tr, t("Show it as", "طريقة العرض"), 13f, muted)
+        spin(tr, listOf(t("Subtitle bar (like a film)", "شريط ترجمة (مثل الأفلام)"), t("Her speech bubble", "فقاعة كلامها"), t("Right on the screen over the original words (like a camera translator)", "على الشاشة فوق الكلام الأصلي مباشرة (مثل مترجم الكاميرا)")), prefs.getI("translateStyle", 0)) { prefs.putI("translateStyle", it) }
         body(tr, t("Arabic style (her brain's translation)", "أسلوب العربي (ترجمة عقلها)"), 13f, muted)
         spin(tr, listOf(t("Clear standard Arabic", "فصحى واضحة وسهلة"), t("Gulf / Iraqi colloquial", "عامية خليجية / عراقية")), prefs.getI("translateDialect", 0)) { prefs.putI("translateDialect", it) }
+        tr.addView(tagLine("// READING", Night.alpha(Night.pink, 220)).apply { setPadding(0, dp(14), 0, dp(2)) })
         body(tr, t("The game's text is in", "نص اللعبة بلغة"), 13f, muted)
         val fromNames = listOf("", "English", "Japanese", "Korean", "Chinese", "French", "Spanish", "German", "Russian", "Turkish", "Italian", "Portuguese")
         val fromLabels = listOf(t("Detect it myself", "اكتشفها بنفسك"), "English", "日本語", "한국어", "中文", "Français", "Español", "Deutsch", "Русский", "Türkçe", "Italiano", "Português")
         spin(tr, fromLabels, fromNames.indexOf(prefs.getS("translateFrom", "")).coerceAtLeast(0)) { prefs.putS("translateFrom", fromNames[it]) }
+        body(tr, t("Which part of the screen to read", "أي جزء من الشاشة تقرأ"), 13f, muted)
+        spin(tr, listOf(t("The whole screen", "كل الشاشة"), t("Bottom half (dialogue boxes)", "النص السفلي (صناديق الحوار)"), t("Bottom third", "الثلث السفلي"), t("Top half", "النص العلوي"), t("Middle band", "الشريط الأوسط")), prefs.getI("translateArea", 0)) { prefs.putI("translateArea", it) }
+        note(tr, t("A smaller area reads faster, ignores the HUD and is sharper. Per game: say \"translate only the bottom\" inside the game.", "منطقة أصغر أسرع وأوضح وتتجاهل الواجهة. لكل لعبة: قل \"ترجم الجزء السفلي بس\" داخل اللعبة."))
+        body(tr, t("How often she looks", "كل كم تشوف"), 13f, muted)
+        spin(tr, listOf(t("Fast (2 s, uses more battery)", "سريع (ثانيتين، يصرف بطارية أكثر)"), t("Normal (3 s)", "عادي (3 ثواني)"), t("Slow (5 s, saves battery)", "بطيء (5 ثواني، يوفر بطارية)")), prefs.getI("translateSpeed", 1)) { prefs.putI("translateSpeed", it) }
+        body(tr, t("Texts to ignore (one per line), like TAP TO CONTINUE or your player name", "نصوص تتجاهلها (سطر لكل واحد) مثل TAP TO CONTINUE أو اسمك باللعبة"), 13f, muted)
+        tr.addView(EditText(this).apply {
+            setHint("TAP TO CONTINUE\nAUTO\nSKIP"); setText(prefs.getS("translateIgnore", "")); setTextColor(Night.white); setHintTextColor(Night.faint); textSize = 14f
+            setSingleLine(false); minLines = 2; gravity = Gravity.TOP
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(e: android.text.Editable?) { prefs.putS("translateIgnore", e?.toString() ?: "") }
+                override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            })
+        })
         btn(tr, t("DOWNLOAD LANGUAGE PACKS NOW (English, Japanese, Korean, Chinese)", "نزّل حزم اللغات الحين (إنجليزي، ياباني، كوري، صيني)")) {
             val to = Lens.tag(prefs.getS("translateTo", "").ifBlank { Translate.defaultTarget(L.ar) })
             if (to == null) toast(t("The on-phone translator doesn't have this language; her brain will do it.", "مترجم الجوال ما عنده هذي اللغة؛ عقلها بيترجم."))
@@ -2208,8 +2252,7 @@ class MainActivity : Activity() {
             }
         }
         note(tr, t("Packs are downloaded once (needs internet), after that the phone translates by itself.", "الحزم تنزل مرة وحدة (تحتاج نت)، وبعدها الجوال يترجم لحاله."))
-        body(tr, t("Show it as", "طريقة العرض"), 13f, muted)
-        spin(tr, listOf(t("Subtitle bar (like a film)", "شريط ترجمة (مثل الأفلام)"), t("Her speech bubble", "فقاعة كلامها"), t("Right on the screen over the original words (like a camera translator)", "على الشاشة فوق الكلام الأصلي مباشرة (مثل مترجم الكاميرا)")), prefs.getI("translateStyle", 0)) { prefs.putI("translateStyle", it) }
+        tr.addView(tagLine("// LOOK", Night.alpha(Night.pink, 220)).apply { setPadding(0, dp(14), 0, dp(2)) })
         body(tr, t("Text size", "حجم الخط"), 13f, muted)
         spin(tr, listOf(t("Small", "صغير"), t("Medium", "وسط"), t("Large", "كبير")), prefs.getI("translateSize", 1)) { prefs.putI("translateSize", it) }
         body(tr, t("Bar position", "مكان الشريط"), 13f, muted)
@@ -2217,6 +2260,7 @@ class MainActivity : Activity() {
         slider(tr, t("Seconds the bar stays after the last line", "ثواني بقاء الشريط بعد آخر سطر"), "translateHold", 8, 120, 30)
         toggle(tr, t("Show the original wording too, in [brackets]", "اعرض النص الأصلي كمان بين [أقواس]"), "translateBi", false)
         toggle(tr, t("Read the translation out loud", "اقرأ الترجمة بصوت عالي"), "translateSpeak", false)
+        tr.addView(tagLine("// QUALITY", Night.alpha(Night.pink, 220)).apply { setPadding(0, dp(14), 0, dp(2)) })
         toggle(tr, t("Let her brain polish the phone's quick translation a moment later (better meaning and flow)", "خلّ عقلها يحسّن ترجمة الجوال السريعة بعد لحظة (معنى وسلاسة أحسن)"), "translatePolish", true)
         body(tr, t("My words (one per line: term = translation), like names and skills", "مصطلحاتي (سطر لكل واحد: الكلمة = الترجمة) مثل الأسماء والمهارات"), 13f, muted)
         tr.addView(EditText(this).apply {
@@ -2228,22 +2272,7 @@ class MainActivity : Activity() {
                 override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
             })
         })
-        val logBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        tr.addView(logBox)
-        fun fillLog() {
-            logBox.removeAllViews()
-            val last = TranslateLog.last(prefs.getS("translateLog", ""), 30)
-            body(logBox, t("What she translated lately (newest at the bottom)", "آخر شي ترجمته (الأحدث تحت)"), 13f, muted)
-            if (last.isEmpty()) note(logBox, t("Nothing yet.", "ما في شي لحد الحين."))
-            else body(logBox, last.joinToString("\n"), 13f, text)
-            btn(logBox, t("COPY THE LOG", "انسخ السجل")) {
-                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("capri", prefs.getS("translateLog", "")))
-                toast(t("Copied", "اننسخ"))
-            }
-            btn(logBox, t("CLEAR THE LOG", "امسح السجل")) { prefs.putS("translateLog", ""); fillLog() }
-        }
-        fillLog()
-        refreshers.add { fillLog() }
+        tr.addView(tagLine("// AUTO GAMES", Night.alpha(Night.pink, 220)).apply { setPadding(0, dp(14), 0, dp(2)) })
         val autoBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         tr.addView(autoBox)
         fun fillAuto() {
@@ -2260,6 +2289,23 @@ class MainActivity : Activity() {
         }
         fillAuto()
         refreshers.add { fillAuto() }
+        tr.addView(tagLine("// LOG", Night.alpha(Night.pink, 220)).apply { setPadding(0, dp(14), 0, dp(2)) })
+        val logBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tr.addView(logBox)
+        fun fillLog() {
+            logBox.removeAllViews()
+            val last = TranslateLog.last(prefs.getS("translateLog", ""), 30)
+            body(logBox, t("What she translated lately (newest at the bottom)", "آخر شي ترجمته (الأحدث تحت)"), 13f, muted)
+            if (last.isEmpty()) note(logBox, t("Nothing yet.", "ما في شي لحد الحين."))
+            else body(logBox, last.joinToString("\n"), 13f, text)
+            btn(logBox, t("COPY THE LOG", "انسخ السجل")) {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("capri", prefs.getS("translateLog", "")))
+                toast(t("Copied", "اننسخ"))
+            }
+            btn(logBox, t("CLEAR THE LOG", "امسح السجل")) { prefs.putS("translateLog", ""); fillLog() }
+        }
+        fillLog()
+        refreshers.add { fillLog() }
 
         val n = section(t("NOTIFICATIONS AND MUSIC", "الإشعارات والموسيقى"))
         val ns = body(n, "", 14f, cyan)
