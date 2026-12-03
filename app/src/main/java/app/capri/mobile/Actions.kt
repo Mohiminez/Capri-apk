@@ -448,6 +448,8 @@ object QuickAsks {
         LocalAsks.match(r)?.let { return it }
         // sums, percentages, unit conversions, coin / dice / pick-one: exact and instant, no brain needed
         Calc.answer(r, L.ar)?.let { return it }
+        // days until a date, weekday of a date, time in another city, password, splitting a bill: also instant and offline
+        Daily.answer(r, L.ar)?.let { return it }
         Lists.parse(r)?.let { return L.t("On it. ", "ابشر. ") + "[[list:${Lists.tag(it)}]]" }
         // "play X on Anghami / Spotify / Deezer / YouTube Music", "شغل X على انغامي"
         MusicApps.parse(r)?.let { return L.t("On it. ", "ابشر. ") + MusicApps.tag(it) }

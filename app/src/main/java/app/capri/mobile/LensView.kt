@@ -16,21 +16,26 @@ class LensView(ctx: Context, private val accent: Int) : View(ctx) {
     class Item(val text: String, val l: Int, val t: Int, val r: Int, val b: Int)
 
     private var items: List<Item> = emptyList()
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(236, 10, 10, 16) }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent)); strokeWidth = 2f }
-    private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val rect = RectF()
 
     fun set(list: List<Item>) { items = list; invalidate() }
 
-    override fun onDraw(c: Canvas) {
-        val pad = 6f * resources.displayMetrics.density
-        val radius = 8f * resources.displayMetrics.density
+    override fun onDraw(c: Canvas) { LensDraw.draw(c, items, accent, resources.displayMetrics.density, resources.displayMetrics.scaledDensity) }
+}
+
+/** The drawing of translated boxes, shared by the live overlay and by translated pictures. [dp] = pixels per dp, [sp] = pixels per sp. */
+object LensDraw {
+    fun draw(c: Canvas, items: List<LensView.Item>, accent: Int, dp: Float, sp: Float) {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(236, 10, 10, 16) }
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent)); strokeWidth = maxOf(1f, 1f * dp) }
+        val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val rect = RectF()
+        val pad = 6f * dp
+        val radius = 8f * dp
         for (it in items) {
             val w = (it.r - it.l + 2 * pad).toInt().coerceAtLeast(40)
             val h = (it.b - it.t + 2 * pad).toInt().coerceAtLeast(24)
             val inner = (w - 2 * pad).toInt().coerceAtLeast(20)
-            val minPx = 10f * resources.displayMetrics.scaledDensity
+            val minPx = 10f * sp
             val size = Lens.fitPx(it.text, inner, (h - 2 * pad).toInt(), minPx.toInt(), (h * 0.7f).toInt().coerceAtLeast(minPx.toInt()))
             ink.textSize = size.toFloat()
             val layout = StaticLayout.Builder.obtain(it.text, 0, it.text.length, ink, inner)

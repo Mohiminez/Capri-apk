@@ -212,6 +212,13 @@ class KeyActivity : android.app.Activity() {
                 "stop" -> CapriService.ACT_STOP
                 else -> ""
             }
+            if (key == "clip") startActivity(Intent(this, WriteActivity::class.java).putExtra("clip", true))
+            else if (key == "translate" || key == "translateonce") {
+                val on = Prefs(this).getB("translateOn", false)
+                if (!Settings.canDrawOverlays(this) || CapriAccess.instance == null) startActivity(Intent(this, MainActivity::class.java))
+                else startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_ASK)
+                    .putExtra("text", if (key == "translateonce") "translate the screen once" else if (on) "stop translating" else "translate"))
+            } else
             if (key == "room") startActivity(Intent(this, RoomActivity::class.java))
             else if (act.isNotEmpty()) {
                 if (!Settings.canDrawOverlays(this)) startActivity(Intent(this, MainActivity::class.java))
@@ -234,6 +241,22 @@ abstract class KeyTile(private val key: String, private val label: String) : Til
 class TalkTile : KeyTile("talk", "Capri: talk")
 class QuietTile : KeyTile("quiet", "Capri: quiet")
 class ChessTile : KeyTile("chess", "Capri: chess")
+class TranslateOnceTile : KeyTile("translateonce", "Capri: translate screen")
+class ClipTile : KeyTile("clip", "Capri: tools for copied text")
+
+// Quick Settings tile: starts and stops live translation of the game or story on your screen; lit while it is on.
+class TranslateTile : TileService() {
+    private fun refresh() {
+        try { val on = Prefs(this).getB("translateOn", false); qsTile?.let { it.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; it.label = "Capri: translate"; it.updateTile() } } catch (e: Throwable) { }
+    }
+    override fun onStartListening() = refresh()
+    override fun onClick() {
+        try {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(Intent(this, KeyActivity::class.java).putExtra("key", "translate").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { }
+    }
+}
 
 // Quick Settings tile that shows the current mode and moves to the next one on every tap (Normal, Quiet, Game... Meeting).
 class ModeTile : TileService() {

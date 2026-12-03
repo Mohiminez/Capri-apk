@@ -57,6 +57,7 @@ class Prefs(ctx: Context) {
     fun isEmpty(): Boolean = p.all.isEmpty()
     fun raw(k: String): Any? = p.all[k]
     fun remove(k: String) { p.edit().remove(k).apply() }
+    fun keysStartingWith(prefix: String): List<String> = p.all.keys.filter { it.startsWith(prefix) }
 
     // Every provider keeps its own key, model and address, so several can be filled in at once.
     val cur: Int get() = getI("provider", 0).coerceIn(0, Providers.all.size - 1)

@@ -15,9 +15,9 @@
             <extra android:name="key" android:value="quiet" />
         </intent>
     </shortcut>
-    <shortcut android:shortcutId="type" android:enabled="true" android:icon="@drawable/ic_stat" android:shortcutShortLabel="@string/key_type">
+    <shortcut android:shortcutId="translate" android:enabled="true" android:icon="@drawable/ic_stat" android:shortcutShortLabel="@string/key_translate">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="app.capri.mobile" android:targetClass="app.capri.mobile.KeyActivity">
-            <extra android:name="key" android:value="type" />
+            <extra android:name="key" android:value="translate" />
         </intent>
     </shortcut>
 </shortcuts>

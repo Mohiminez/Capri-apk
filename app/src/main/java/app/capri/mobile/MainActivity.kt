@@ -135,6 +135,8 @@ class MainActivity : Activity() {
         title.letterSpacing = 0.14f
         title.setTextColor(Night.white)
         head.addView(title)
+        title.post { Fx.glitch(title, resources.displayMetrics.density, 150L, 420L) }
+        title.setOnClickListener { Fx.glitch(title, resources.displayMetrics.density, 0L, 420L); title.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM.takeIf { Build.VERSION.SDK_INT >= 30 } ?: android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
         val pill = TextView(this)
         pill.text = t("Settings", "الإعدادات")
         pill.typeface = tfMono
@@ -175,7 +177,7 @@ class MainActivity : Activity() {
         searchBar.setHintTextColor(muted)
         searchBar.setSingleLine(true)
         searchBar.setPadding(dp(14), dp(8), dp(14), dp(8))
-        searchBar.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Night.well); setStroke(dp(1), Night.cyan) }
+        UiKit.focusRing(searchBar, dp(1), Night.alpha(Night.cyan, 150), Night.cyan, Night.well, 14)
         searchBar.visibility = View.GONE
         searchBar.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -204,6 +206,16 @@ class MainActivity : Activity() {
         showTab(tab)
     }
 
+    override fun attachBaseContext(base: android.content.Context) {
+        val f = try { UiKit.fontFactor(Prefs(base).getI("uiScale", 0)) } catch (e: Throwable) { 1f }
+        if (f == 1f) { super.attachBaseContext(base); return }
+        val c = android.content.res.Configuration(base.resources.configuration)
+        c.fontScale = c.fontScale * f
+        super.attachBaseContext(base.createConfigurationContext(c))
+    }
+
+    private val tabTitles = ArrayList<String>()
+
     private fun showTab(i: Int) {
         tab = i
         prefs.putI("lastTab", i)
@@ -231,10 +243,13 @@ class MainActivity : Activity() {
             v.setTextColor(if (n == i) Night.white else muted)
             col.addView(v)
             col.foreground = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Night.alpha(Night.white, 50)), null, null)
-            col.setOnClickListener { if (n != tab) showTab(n) }
+            col.contentDescription = name
+            col.isSelected = n == i
+            col.setOnClickListener { if (n != tab) showTab(n) else scroller.smoothScrollTo(0, 0) }
             tabBar.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         page.removeAllViews()
+        tabTitles.clear()
         refreshers.clear()
         urlE = null; keyE = null; modelE = null; heroSprite = null
         when (i) {
@@ -246,10 +261,15 @@ class MainActivity : Activity() {
             5 -> buildHands()
             else -> buildMore()
         }
+        if (i != 0 && tabTitles.size > 3) foldRow()
         refresh()
-        page.alpha = 0f
-        page.translationY = dp(10).toFloat()
-        page.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        val side = UiKit.sideInset(resources.displayMetrics.widthPixels, resources.displayMetrics.density)
+        page.setPadding(dp(14) + side, dp(8), dp(12) + side, dp(48))
+        if (UiKit.motionOk(this)) {
+            page.alpha = 0f
+            page.translationY = dp(10).toFloat()
+            page.animate().alpha(1f).translationY(0f).setDuration(180).withEndAction { Fx.glitch(page, resources.displayMetrics.density, 0L, 220L) }.start()
+        } else { page.alpha = 1f; page.translationY = 0f }
         val jump = pendingJump
         if (jump != null) {
             pendingJump = null
@@ -398,12 +418,15 @@ class MainActivity : Activity() {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.setMargins(dp(2), dp(7), dp(2), dp(7))
         page.addView(outer, lp)
-        outer.alpha = 0f; outer.translationY = dp(14).toFloat()
+        val motion = UiKit.motionOk(this)
+        if (motion) { outer.alpha = 0f; outer.translationY = dp(14).toFloat() }
         if (title != null && title in advancedSections && prefs.getB("simpleUi", false)) outer.visibility = View.GONE
-        outer.animate().alpha(1f).translationY(0f).setStartDelay((page.childCount * 45L).coerceAtMost(400L)).setDuration(320).start()
+        if (motion) outer.animate().alpha(1f).translationY(0f).setStartDelay((page.childCount * 45L).coerceAtMost(400L)).setDuration(320).start()
         if (title != null) {
             val h = heading(col, title)
             h.tag = title
+            tabTitles.add(title)
+            Fx.glitch(h, resources.displayMetrics.density, 120L + (page.childCount * 45L).coerceAtMost(400L), 300L)
             val base = h.text.toString()
             val key = "fold_" + title
             fun paint(folded: Boolean) {
@@ -422,6 +445,23 @@ class MainActivity : Activity() {
     }
 
     // A grid of big tap targets, two per row.
+    // At the end of every long settings tab: fold every section to a heading, or open them all.
+    private fun foldRow() {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER
+        for ((label, fold) in listOf(t("FOLD ALL", "طوي الكل") to true, t("OPEN ALL", "افتح الكل") to false)) {
+            val v = TextView(this)
+            v.text = label; v.typeface = tfMono; v.textSize = 12f; v.setTextColor(accent); v.gravity = Gravity.CENTER
+            v.setPadding(dp(18), dp(12), dp(18), dp(12)); v.minHeight = dp(48)
+            v.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 120), 8f)
+            UiKit.press(v)
+            v.setOnClickListener { for (ti in tabTitles) prefs.putB("fold_" + ti, fold); showTab(tab) }
+            row.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(6), dp(10), dp(6), dp(4)) })
+        }
+        page.addView(row, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun tiles(p: LinearLayout, items: List<Triple<String, String, () -> Unit>>) {
         var row: LinearLayout? = null
         for ((i, it) in items.withIndex()) {
@@ -497,6 +537,8 @@ class MainActivity : Activity() {
         v.minHeight = dp(48)
         v.foreground = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Night.alpha(Night.white, 60)), null, null)
         v.setOnClickListener { click() }
+        UiKit.press(v)
+        v.isClickable = true
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, dp(5), 0, dp(5))
         p?.addView(v, lp)
@@ -512,11 +554,8 @@ class MainActivity : Activity() {
         e.setHintTextColor(muted)
         e.textSize = 14f
         e.setPadding(dp(12), dp(10), dp(12), dp(10))
-        e.background = GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat()
-            setColor(Night.well)
-            setStroke(dp(1), Night.deepEdge)
-        }
+        UiKit.focusRing(e, dp(1), Night.deepEdge, Night.cyan, Night.well)
+        if (!multiline) e.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         e.inputType = when {
             password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -682,7 +721,11 @@ class MainActivity : Activity() {
         darkDialog(AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(titleText).setItems(items.toTypedArray()) { _, i -> onPick(i) }.create())
     }
 
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    private fun toast(s: String) {
+        val d = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+        if (!UiKit.snack(this, s, d, hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 10f, false, Night.alpha(Night.field, 250), Night.alpha(Night.ground, 250)), Night.white))
+            Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    }
 
     private fun bgWork(work: () -> Unit, fail: (String) -> Unit) {
         Thread {
@@ -709,6 +752,25 @@ class MainActivity : Activity() {
     private fun tagLine(text: String, color: Int = Night.alpha(Night.cyan, 210)): TextView {
         val v = TextView(this); v.text = text; v.typeface = Typeface.MONOSPACE; v.textSize = 10.5f; v.letterSpacing = 0.14f; v.setTextColor(color)
         return v
+    }
+
+    // The top status strip of the home screen, like a heads-up display: time, battery, network, whether she is awake. Updates by itself while the tab is shown.
+    private fun readoutLine() {
+        val v = TextView(this)
+        v.typeface = tfMono; v.textSize = 11f; v.setTextColor(Night.alpha(Night.cyan, 220)); v.maxLines = 1; v.letterSpacing = 0.04f
+        v.setPadding(dp(6), dp(2), dp(6), dp(4))
+        page.addView(v, LinearLayout.LayoutParams(-1, -2))
+        val tick = object : Runnable { override fun run() {
+            if (!v.isAttachedToWindow) return
+            try {
+                val c = java.util.Calendar.getInstance()
+                val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                val online = cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+                v.text = FxMath.readout(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).let { if (it in 0..100) it else -1 }, online, CapriService.running)
+            } catch (e: Throwable) { v.text = "// NIGHT CITY" }
+            v.postDelayed(this, 20000L) } }
+        v.post(tick)
     }
 
     private fun dashboard() {
@@ -929,6 +991,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildHome() {
+        readoutLine()
         dashboard()
         listsCard()
 
@@ -961,7 +1024,7 @@ class MainActivity : Activity() {
             else listOf("I can play chess for you, you know. And win.", "Warning: I may try to take over your human CPU.", "Say \"study mode\" and I'll cut the distractions.", "My room is a mess. It's my mess.", "Watching. Quietly. Mostly.", "Ask me anything. Accuracy not guaranteed, entertainment is.")
         var ti = 0
         val rot = object : Runnable { override fun run() {
-            thought.animate().alpha(0f).setDuration(250).withEndAction { thought.text = "\u201C" + thoughts[ti % thoughts.size] + "\u201D"; ti++; thought.animate().alpha(1f).setDuration(350).start() }.start()
+            Fx.type(thought, "\u201C" + thoughts[ti % thoughts.size] + "\u201D"); ti++
             thought.postDelayed(this, 7000L) } }
         thought.post(rot)
         val chat = EditText(this)
@@ -969,7 +1032,7 @@ class MainActivity : Activity() {
         chat.setTextColor(Night.white); chat.setHintTextColor(Night.faint); chat.textSize = 15f; chat.setSingleLine(true)
         chat.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
         chat.setPadding(dp(14), dp(10), dp(14), dp(10))
-        chat.background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(Night.field); setStroke(dp(1), Night.deepEdge) }
+        UiKit.focusRing(chat, dp(1), Night.deepEdge, accent, Night.field, 2)
         fun sendToHer(msg: String) {
             if (msg.isBlank()) return
             if (!Settings.canDrawOverlays(this)) { toast(t("Allow floating over apps first.", "اسمح بالظهور فوق التطبيقات أول.")); return }
@@ -986,12 +1049,15 @@ class MainActivity : Activity() {
             t("[ MODE ] study", "[ وضع ] دراسة") to t("study mode", "وضع الدراسة"),
             t("[ EYES ] read my screen", "[ عيون ] اقري شاشتي") to t("what is on my screen?", "وش على شاشتي؟"),
             t("[ SCAM ] is this a scam?", "[ نصب ] هل هذي رسالة نصب؟") to t("is this a scam?", "هل هذي رسالة نصب؟"),
+            t("[ TRANSLATE ] my game", "[ ترجمة ] لعبتي") to t("translate", "ترجم"),
+            t("[ DAYS ] until Christmas", "[ تواريخ ] كم باقي على الكريسمس") to t("how many days until Christmas", "كم باقي على الكريسمس"),
             t("[ MUSIC ] play a song", "[ موسيقى ] شغلي أغنية") to t("play something on Anghami", "شغلي لي اغنية على انغامي"),
             t("[ INFO ] what can you do", "[ معلومات ] وش تقدرين تسوين") to t("what can you do?", "وش تقدرين تسوين؟"))) {
             val c = TextView(this); c.text = label; c.textSize = 13f; c.setTextColor(accent); c.typeface = tfMono
             c.setPadding(dp(14), dp(8), dp(14), dp(8))
             c.background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(Night.deep); setStroke(dp(1), Night.deepEdge) }
-            c.setOnClickListener { c.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); sendToHer(msg) }
+            UiKit.press(c)
+            c.setOnClickListener { sendToHer(msg) }
             chipRow.addView(c, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(8), 0) })
         }
         live.addView(chipScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -1023,6 +1089,10 @@ class MainActivity : Activity() {
                         else if (n > 0) poll(n - 1) }, 2000L) }
                     poll(8)
                 }
+            },
+            Triple("\u21C4", t("TRANSLATE A PICTURE", "ترجم صورة")) {
+                try { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 77) }
+                catch (e: Exception) { toast(t("No picture picker on this phone.", "ما في اختيار صور بهالجوال.")) }
             },
             Triple("\u2753", t("GUIDE", "الدليل")) { startActivity(Intent(this, GuideActivity::class.java)) },
             Triple("\u26E8", t("SECURITY", "الأمان")) { startActivity(Intent(this, SecurityActivity::class.java)) }
@@ -1077,6 +1147,13 @@ class MainActivity : Activity() {
         toggle(modes, t("Native tool calls (experimental): the provider returns her actions as structured data instead of text tags. Turns itself off for a provider that refuses it. Needs a provider that supports tools; the answer then appears at once instead of streaming.", "نداء الأدوات الرسمي (تجريبي): المزود يرجّع أوامرها كبيانات منظمة بدل علامات نصية. يوقف نفسه مع المزود اللي يرفضه. يحتاج مزود يدعم الأدوات، والرد يطلع مرة وحدة بدل البث."), "nativeTools", false)
         toggle(modes, t("Simple settings: hide the advanced sections (voice engines, mods, library, tools, data...)", "إعدادات مبسّطة: تخفي الأقسام المتقدمة (محركات الصوت، المودات، المكتبة، الأدوات، البيانات...)"), "simpleUi", false) { recreate() }
         toggle(modes, t("Switch modes by herself: Driving when Maps opens, Meeting in Zoom/Meet/Teams, Battery saver when low, Night late at night, and back to yours after", "تبدّل الوضع لحالها: سواقة لمن تفتح الخرائط، اجتماع بزوم/ميت/تيمز، توفير بطارية لمن توطي، وليل بالليل، وترجع وضعك بعدها"), "autoModes", false)
+
+        val look = section(t("LOOK AND FEEL", "الشكل والإحساس"), false)
+        val sizeNames = mapOf(0 to t("as the phone says", "مثل الجوال"), 1 to t("large", "كبير"), 2 to t("extra large", "كبير جدا"), -1 to t("small", "صغير"))
+        btn(look, t("TEXT SIZE IN THIS APP: ", "حجم الخط بالتطبيق: ") + sizeNames[prefs.getI("uiScale", 0)]) { prefs.putI("uiScale", UiKit.nextScale(prefs.getI("uiScale", 0))); recreate() }
+        toggle(look, t("Soft clicks: a light vibration when you press a button", "نقرات ناعمة: اهتزاز خفيف لما تضغط زر"), "touchTicks", true)
+        toggle(look, t("Calm mode: no sliding or fading animations in this app", "الوضع الهادئ: بدون حركات انزلاق وتلاشي بالتطبيق"), "calmUi", false) { recreate() }
+        note(look, t("Tip: tap the tab you are on to jump back to the top. FOLD ALL / OPEN ALL are at the bottom of each settings tab.", "نصيحة: اضغط على التبويب اللي أنت فيه ترجع لفوق. وزر طوي الكل / افتح الكل بآخر كل تبويب إعدادات."))
 
         val sec = section(t("SECURITY", "الأمان"))
         // levels: 0 lockdown, 3 ask every time, 1 guarded, 2 trusted
@@ -2303,6 +2380,8 @@ class MainActivity : Activity() {
                 toast(t("Copied", "اننسخ"))
             }
             btn(logBox, t("CLEAR THE LOG", "امسح السجل")) { prefs.putS("translateLog", ""); fillLog() }
+            body(logBox, t("Phone translation memory: ${TransMemory.count(this)} sentences kept, so repeated lines are instant and work offline.", "ذاكرة الترجمة على الجوال: ${TransMemory.count(this)} جملة محفوظة، فالجمل المكررة تطلع فورا وبدون نت."), 13f, muted)
+            btn(logBox, t("CLEAR THE TRANSLATION MEMORY", "امسح ذاكرة الترجمة")) { TransMemory.clear(this); fillLog() }
         }
         fillLog()
         refreshers.add { fillLog() }
@@ -2450,6 +2529,7 @@ class MainActivity : Activity() {
         val on = CapriService.running
         statusDot.text = if (on) "\u25CF " + t("AWAKE", "صاحية") else "\u25CB " + t("ASLEEP", "نايمة")
         statusDot.setTextColor(if (on) Night.cyan else muted)
+        if ((statusDot.getTag(0x7f0a0002) != null) != on) Fx.heartbeat(statusDot, on)
     }
 
     private var autoRebindTried = false
@@ -2508,6 +2588,11 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 99) { recreate(); return }
+        if (requestCode == 77) {
+            val u = if (resultCode == RESULT_OK) data?.data else null
+            if (u != null) startActivity(Intent(this, ImageTranslateActivity::class.java).setAction(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            return
+        }
         if (requestCode == 21 && resultCode == RESULT_OK) {
             val u = data?.data ?: return
             try {

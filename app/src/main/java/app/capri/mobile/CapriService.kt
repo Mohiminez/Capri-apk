@@ -2237,8 +2237,11 @@ class CapriService : Service(), Actions.Hooks {
     /** One line on the phone, keeping your glossary terms (they are cut out, the rest is translated, your words go between). Worker thread. */
     private fun offlineOne(text: String, src: String, tgt: String): String? {
         val g = glossary()
-        if (g.isEmpty()) return OfflineTranslate.translate(text, src, tgt)
-        return Glossary.join(Glossary.split(text, g)) { OfflineTranslate.translate(it, src, tgt) }
+        val salt = prefs.getS("translateGlossary", "").hashCode()
+        return TransMemory.translate(this, text, src, tgt, salt) {
+            if (g.isEmpty()) OfflineTranslate.translate(text, src, tgt)
+            else Glossary.join(Glossary.split(text, g)) { OfflineTranslate.translate(it, src, tgt) }
+        }
     }
 
     private var trPolishing = false
