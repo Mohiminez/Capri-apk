@@ -236,7 +236,7 @@ class FirstRunActivity : Activity() {
         val mi = android.app.ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
         val mb = (mi.totalMem / 1_000_000).toInt()
-        tile(t("ON THIS PHONE", "على الجوال"), t("Free and private, works offline. Downloads a small model (about 0.6 to 1.6 GB). Needs a fairly recent phone.", "مجاني وخاص ويشتغل بدون نت. ينزّل موديل صغير (حوالي ٠.٦ إلى ١.٦ جيجا). يحتاج جوال حديث."),
+        tile(t("ON THIS PHONE", "على الجوال"), t("Free and private, works offline. Downloads a model that suits your phone (about 0.6 to 2.6 GB). Needs a fairly recent phone.", "مجاني وخاص ويشتغل بدون نت. ينزّل موديل يناسب جوالك (حوالي ٠.٦ إلى ٢.٦ جيجا). يحتاج جوال حديث."),
             if (mb >= 4000) t("Start with this!", "ابدأ بهذا!") else t("tight on memory", "الذاكرة ضيقة"), choice == Onboarding.LOCAL) { choice = Onboarding.LOCAL; show() }
         tile(t("FREE KEY", "مفتاح مجاني"), t("A free key from Google AI Studio, Groq, NVIDIA or OpenRouter. Nothing to download. Needs internet.", "مفتاح مجاني من Google AI Studio أو Groq أو NVIDIA أو OpenRouter. ما في شي ينزل. يحتاج نت."),
             t("about 1 min", "حوالي دقيقة"), choice == Onboarding.FREE) { choice = Onboarding.FREE; show() }
@@ -347,7 +347,7 @@ class FirstRunActivity : Activity() {
     }
 
     private fun localDownload() {
-        val m = LocalLlm.catalog.first()
+        val m = LocalLlm.recommended(this)
         val s = caption("", 14f, Night.amber); status = s
         fun paint() {
             s.text = when {

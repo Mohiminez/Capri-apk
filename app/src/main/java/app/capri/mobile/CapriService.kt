@@ -168,6 +168,8 @@ class CapriService : Service(), Actions.Hooks {
         nm.createNotificationChannel(NotificationChannel("capri_alerts", "Capri alerts", NotificationManager.IMPORTANCE_HIGH))
         running = true
         prefs.putB("translateOn", false)
+        // the on-phone model takes several seconds to load: do it now, while she wakes up, so the first answer is quick
+        if (prefs.cur == Providers.LOCAL && prefs.getB("localWarm", true)) { val app = applicationContext; bg("local-warm", app) { LocalLlm.warm(app) } }
         h.removeCallbacks(trAutoTask); h.postDelayed(trAutoTask, 6_000L)
     }
 

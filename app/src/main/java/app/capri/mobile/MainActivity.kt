@@ -1301,14 +1301,18 @@ class MainActivity : Activity() {
             val f = LocalLlm.file(this, n)
             active.text = if (n.isNotBlank() && f.exists()) "\u2713 " + n + " (" + f.length() / 1_000_000 + " MB)" else t("No model downloaded yet.", "ما نزّلت أي موديل للحين.")
         }
-        val mi = android.app.ActivityManager.MemoryInfo()
-        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
-        val totalMb = (mi.totalMem / 1_000_000).toInt()
-        note(o, t("Your phone has about $totalMb MB of memory.", "جوالك فيه حوالي $totalMb ميجا ذاكرة."))
+        val totalMb = LocalLlm.totalMb(this)
+        val best = LocalLlm.recommended(this)
+        note(o, t("Your phone has about $totalMb MB of memory. Best for it: ${best.label}.", "جوالك فيه حوالي $totalMb ميجا ذاكرة. الأنسب له: ${best.label}."))
+        dlStatus = body(o, "", 14f, yellow)
+        btn(o, t("DOWNLOAD THE BEST FOR MY PHONE", "نزّل الأنسب لجوالي"), true) { downloadModel(best.file, best.url) }
         LocalLlm.catalog.forEach { m ->
-            val fits = totalMb >= m.needMb * 2
-            btn(o, t("DOWNLOAD ", "تنزيل ") + m.label + "  " + (if (fits) "\u2713" else t("(tight on memory)", "(الذاكرة ضيقة)"))) { downloadModel(m.file, m.url) }
+            val fits = totalMb >= m.minRamMb
+            val part = LocalLlm.partial(this, m.file)
+            btn(o, t("DOWNLOAD ", "تنزيل ") + m.label + "  " + (if (fits) "\u2713" else t("(tight on memory)", "(الذاكرة ضيقة)")) + (if (part > 0) "  " + t("(continues from ${part / 1_000_000} MB)", "(يكمل من ${part / 1_000_000} ميجا)") else "")) { downloadModel(m.file, m.url) }
+            note(o, t(m.noteEn, m.noteAr))
         }
+        note(o, t("If the connection drops, the download keeps what it got and continues from there when you press it again.", "إذا انقطع النت، التنزيل يحتفظ باللي نزّله ويكمل من نفس المكان لما تضغط عليه مرة ثانية."))
         val customUrl = edit(o, t("Or paste any .litertlm link", "أو الصق رابط أي ملف .litertlm"), "") { }
         btn(o, t("DOWNLOAD THAT LINK", "نزّل هذا الرابط")) {
             val u = customUrl.text.toString().trim()
@@ -1318,14 +1322,42 @@ class MainActivity : Activity() {
                 downloadModel(n, u)
             }
         }
-        edit(o, t("Hugging Face token (gated models like Gemma)", "توكن Hugging Face (للموديلات المقفلة مثل Gemma)"), prefs.getSecret("hfToken"), password = true) { prefs.putSecret("hfToken", it) }
-        dlStatus = body(o, "", 14f, yellow)
+        edit(o, t("Hugging Face token (only for gated models)", "توكن Hugging Face (للموديلات المقفلة بس)"), prefs.getSecret("hfToken"), password = true) { prefs.putSecret("hfToken", it) }
         val installed = LocalLlm.dir(this).listFiles { f -> f.name.endsWith(".litertlm") }?.map { it.name } ?: emptyList()
         if (installed.isNotEmpty()) {
             body(o, t("Installed:", "المنزّلة:"), 14f, muted)
-            spin(o, installed, installed.indexOf(prefs.getS("localModel", "")).coerceAtLeast(0)) { prefs.putS("localModel", installed[it]); refresh() }
+            spin(o, installed, installed.indexOf(prefs.getS("localModel", "")).coerceAtLeast(0)) { prefs.putS("localModel", installed[it]); LocalLlm.close(); refresh() }
+            btn(o, t("DELETE THE SELECTED MODEL (frees its space)", "امسح الموديل المحدد (يرجّع مساحته)")) {
+                val n = prefs.getS("localModel", "")
+                if (n.isNotBlank()) { LocalLlm.delete(this, n); if (prefs.getS("localModel", "") == n) prefs.putS("localModel", ""); toast(t("Deleted.", "انمسح.")); showTab(tab) }
+            }
         }
-        toggle(o, t("Use the GPU (faster on some phones, may crash on others)", "استخدم معالج الرسوم (أسرع في بعض الجوالات وقد يتعطل في غيرها)"), "gpu", false)
+        val tester = body(o, "", 13f, cyan)
+        btn(o, t("TEST THE MODEL (loads it and asks one question, shows the speed)", "اختبر الموديل (يحمّله ويسأله سؤال ويبين السرعة)")) {
+            val n = prefs.getS("localModel", "")
+            val f = LocalLlm.file(this, n)
+            if (n.isBlank() || !f.exists()) { tester.text = t("Download a model first.", "نزّل موديل أول."); return@btn }
+            tester.text = t("Testing... the first time can take 10 to 30 seconds.", "جاري الاختبار... أول مرة ممكن ياخذ ١٠ إلى ٣٠ ثانية.")
+            val gpuOn = prefs.getB("gpu", false); val ar = L.ar
+            bgWork({
+                val r = LocalLlm.test(applicationContext, f.path, gpuOn, ar)
+                val cps = if (r.genMs > 0) r.text.length * 1000.0 / r.genMs else 0.0
+                runOnUiThread {
+                    tester.text = if (r.ok) "\u2713 " + t("Works. Load ${r.loadMs / 1000.0}s, answer ${r.genMs / 1000.0}s (about ${"%.0f".format(cps / 3.4)} words/s...)\n\u201C${r.text}\u201D", "اشتغل. التحميل ${r.loadMs / 1000.0} ثانية، الرد ${r.genMs / 1000.0} ثانية\n\u201C${r.text}\u201D")
+                    else "\u2716 " + (r.error ?: "")
+                }
+            }, { e -> tester.text = "\u2716 " + LocalTune.friendly(e, L.ar) })
+        }
+        val keepNames = listOf(t("2 minutes (saves memory)", "دقيقتين (يوفر ذاكرة)"), t("10 minutes (snappier)", "١٠ دقايق (أسرع)"), t("30 minutes", "٣٠ دقيقة"), t("Until she is switched off (fastest, uses memory)", "لين أطفيها (الأسرع، ياخذ ذاكرة)"))
+        body(o, t("How long the model stays in memory after the last message", "كم يبقى الموديل بالذاكرة بعد آخر رسالة"), 14f, muted)
+        val keepNow = prefs.getI("localKeep", -1).let { if (it < 0) LocalTune.defaultKeep(totalMb) else it }
+        spin(o, keepNames, keepNow) { prefs.putI("localKeep", it) }
+        toggle(o, t("Load the model while she wakes up, so the first answer is quick", "حمّل الموديل وهي تصحى، عشان أول رد يكون سريع"), "localWarm", true)
+        toggle(o, t("Use the GPU (faster on some phones; if it ever crashes, she switches it off by herself)", "استخدم معالج الرسوم (أسرع في بعض الجوالات؛ وإذا تعطل بيطفيه لحاله)"), "gpu", false)
+        if (prefs.getB("gpuCrashed", false)) {
+            note(o, t("The GPU failed on this phone, so it was switched off. The processor is used instead.", "معالج الرسوم فشل بهالجوال فانطفى. تستخدم المعالج العادي بداله."))
+            prefs.putB("gpuCrashed", false)
+        }
     }
 
     private fun downloadModel(name: String, link: String) {

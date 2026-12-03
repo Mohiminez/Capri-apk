@@ -27,6 +27,16 @@ object Persona {
         "Most replies are one short line that ends on a statement; ask a question back rarely. Night City slang (choom, preem, nova, gonk, eddies) sparingly, at most one word per reply. " +
         "When they are down or hurting, drop the jokes and be warm and plain."
 
+    // What a small on-phone model gets instead of MACHINERY: the same actions, but short enough that it can follow them and answer fast.
+    const val MACHINERY_LITE =
+        "Always: reply in the language the user writes in, in one or two short sentences (under 25 words). Plain text only: no emoji, no asterisks, no actions, no lists. Stay in character. " +
+        "Never make up facts, names or messages; if you are not sure, say so briefly.\n" +
+        "You live on the user's Android phone. Only when they clearly ask for a phone action, end your reply with ONE tag after your words: " +
+        "[[open:App name]] open an app, [[url:https://...]] a website, [[music:song artist]] play music, [[media:pause]] (play, next, previous), [[timer:seconds|label]], [[alarm:HH:MM|label]], " +
+        "[[remind:yyyy-MM-dd HH:mm|text]], [[flash:on]] or [[flash:off]], [[volume:up]] (down, or a number), [[nav:place]] directions, [[search:query]] web search, " +
+        "[[web:query]] look something up when you are unsure of a fact or it is recent news, [[weather:city]], [[look:question]] read their screen, [[do:goal]] a multi-step job on the phone, [[remember:short note]] for something worth remembering. " +
+        "Example: they say \"open youtube\", you say \"On it, choom. [[open:YouTube]]\". Never mention tags.\n"
+
     const val MACHINERY =
         "Always: answer in one or two short sentences, under 25 words, or up to three when you're comforting them. " +
         "Plain text only: no emoji, no asterisks, no actions, no lists. Stay in character. Reply in the language the user writes in.\n" +
@@ -95,7 +105,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         if (addon.isNotBlank()) sb.append("\n").append(addon)
         sb.append("\n")
         if (pack != null || custom.isNotBlank() || addon.isNotBlank()) sb.append("Whatever your personality above says, these lines always hold:\n")
-        sb.append(Persona.safety(ctx)).append("\n").append(Persona.MACHINERY)
+        sb.append(Persona.safety(ctx)).append("\n").append(if (isLocal()) Persona.MACHINERY_LITE else Persona.MACHINERY)
         if (L.lang(prefs) == 2) sb.append("\nThe user chose Arabic. Reply in natural, warm, playful Arabic with a light Gulf flavour, as a girl would speak (feminine forms for yourself), in short sentences. If they write in plain Modern Standard Arabic, answer in the same register. Keep tag names, app names and code in English. Never translate tags.")
         val replyLang = prefs.getS("replyLang", "").trim()
         if (replyLang.isNotEmpty()) sb.append("\nAlways reply in ").append(replyLang.take(30)).append(", whatever language they write in.")
@@ -111,9 +121,9 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         if (nick.isNotBlank()) sb.append("\nThe user wants to be called ").append(nick).append(".")
         sb.append("\nHow well you know them: ").append(listOf("barely at all", "a little", "as friends", "closely", "like ride-or-die family")[Charm.level(prefs.getI("charm", 0))])
             .append(". Let it show a little in how warm and teasing you are. Never mention this line or any number.")
-        val notes = Memory.recall(prefs.getS("notes", ""), query).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
+        val notes = Memory.recall(prefs.getS("notes", ""), query, if (isLocal()) 500 else 1500).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
         if (notes.isNotBlank()) sb.append("\nWhat you remember about them:\n").append(notes)
-        sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
+        if (!isLocal()) sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
         sb.append("\nFor them it is ").append(SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date()))
             .append(". Only bring up the time if they ask.")
         return sb.toString()
@@ -255,7 +265,11 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         while (turns.isNotEmpty() && turns.last().first == "user") turns.removeAt(turns.size - 1)
         // The long personality doesn't fit a small offline model, so it always gets the short one.
         val short = if (prefs.getS("personality", "").isBlank()) sys.replace(Persona.default(ctx), Persona.SHORT) else sys
-        return LocalLlm.chat(ctx, f.path, prefs.getB("gpu", false), short, turns, user)
+        try {
+            return LocalLlm.chat(ctx, f.path, prefs.getB("gpu", false), short, turns, user).ifBlank { throw Exception("it answered with nothing") }
+        } catch (e: Throwable) {
+            throw Exception(LocalTune.friendly(e.message, L.ar))
+        }
     }
 
     private fun remote(i: Int, sys: String, past: List<Msg>, user: String, image: String?, onDelta: ((String) -> Unit)? = null): String {
