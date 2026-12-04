@@ -3,6 +3,18 @@
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
 ## 0.6.1 (on-phone AI, translation, interface, instant answers)
+
+- Code organised into folders by job (service, ui, ai, voice, chess, games, phone, core) with docs/ARCHITECTURE.md; no behaviour change.
+
+- Games with the on-phone brain (text-only: OCR buttons as a numbered list). Code: MainActivity and CapriService split into tab/feature files (no behaviour change).
+
+- Reliability: 169 silent catch blocks now record where they failed (Diagnostics > Quiet failures). Real stop for on-phone AI answers. Per-game play totals.
+
+- Game player: remembers recent moves, warns the model about repeats, rescues frozen screens (back / tap middle / reopen), session summary.
+
+- UI: PLAY FOR ME card on Home (chess coach/play, any game by name, minutes, live status, stop).
+
+- UI: segmented neon progress bar (HudBar) for model download and the SETUP checklist.
 - Everything listed under 0.6 below that was added after the first 0.6 upload ships as 0.6.1: the rebuilt on-phone AI (Gemma 4, resumable downloads, kept conversation, fitted context, TEST button), Capri tools and Translate picture, translation memory, instant answers (Daily), interface and Night City touches.
 - On-phone AI: the instructions now stay identical from message to message (the time, notes and Guide/Knowledge facts travel with the message in Brain.localNote), which is what lets the model keep its conversation in memory between messages. The long reference blocks (Specialists, full Knowledge) are no longer sent to the small model.
 - Reliable on any phone (ModelDownload.kt, LocalTune additions + 2 tests): ModelDownloadService (foreground, dataSync, START_REDELIVER_INTENT, notification progress) with DlState listeners shown in settings and first run; SHA-256 check against Hugging Face's x-linked-etag (kept in name.sha for resumes) with automatic re-download of a damaged file; mirror hf-mirror.com from the 3rd attempt (token never sent to it); ModelDl.begin checks capability (arm64, sdk, RAM), free storage and mobile data before starting; LocalNotice messages (memory, hot phone) shown as they are; thermal guard (status >= SEVERE); Diag report lists on-phone AI state, unfinished downloads and the last on-phone error.

@@ -51,7 +51,7 @@ def skills():
 
 
 def music_apps():
-    p = os.path.join(SRC, "MusicApps.kt")
+    p = os.path.join(SRC, "phone", "MusicApps.kt")
     if not os.path.exists(p):
         return []
     return re.findall(r'MusicApp\("[a-z]+", "([^"]+)"', open(p, encoding="utf-8").read())
@@ -89,13 +89,14 @@ def facts():
 
 def files(readme_without_auto):
     rows = []
-    for f in sorted(os.listdir(SRC)):
+    allf = sorted((f, os.path.join(dp, f)) for dp, _, fs in os.walk(SRC) for f in fs)
+    for f, full in allf:
         if f.endswith(".kt") and f not in readme_without_auto and f[:-3] + "*" not in readme_without_auto:
             stem = f[:-3]
             # a hand-written row like `Chess*.kt` or `Kokoro*.kt` already covers it
             if any(re.search(r"`[^`]*\b%s\*" % re.escape(stem[:k]), readme_without_auto) for k in range(3, len(stem) + 1)):
                 continue
-            rows.append("| `%s` | %s |" % (f, first_comment(os.path.join(SRC, f)) or "-"))
+            rows.append("| `%s` | %s |" % (f, first_comment(full) or "-"))
     if not rows:
         return "_Every source file is described in the table above._"
     return "Other source files (generated):\n\n| File | What it starts with |\n|---|---|\n" + "\n".join(rows)

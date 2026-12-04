@@ -7,7 +7,7 @@ Owner: Mrrobot (Iraq, replies must be in Arabic Gulf dialect; likes ready-made s
 Tests: `/tmp/runtests.sh [TestClass]` (kotlinc + stubbed android.jar; org.json is a stub, so tests must not use JSONObject). 0 "error" lines = compile OK; last run 197 tests OK. Gradle CI runs tests with cwd = app/ (tests use `assets()` helper).
 Nothing has been run on a real device or with Gradle by the assistant.
 
-## Layout (app/src/main/java/app/capri/mobile)
+## Layout (app/src/main/java/app/capri/mobile/<folder>; see docs/ARCHITECTURE.md for the folders)
 - CapriService.kt: overlay pet, state machine (idle/fall/walk, perch, lying, hang, dance, shake), playGame(), clips, Husk, browser, tools.
 - Actions.kt: `[[tag:arg]]` actions, QuickAsks router (open/search/browse/play game, chained jobs), phonetic app matching (Arabic game names).
 - Access.kt (CapriAccess): accessibility: shotBlocking/shotSee (grid + pixel frame), controlsList, fingers (multi-touch), ledges, labelAt.

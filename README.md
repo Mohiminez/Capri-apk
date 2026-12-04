@@ -173,12 +173,12 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 
 <!-- AUTO:facts -->
 - Latest build: **0.6.1** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **344**
+- Animation clips: **30**; unit tests: **484**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
 
-| Path (`app/src/main/java/app/capri/mobile/`) | Role |
+| Path (`app/src/main/java/app/capri/mobile/<folder>/`, folders explained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) | Role |
 |---|---|
 | `CapriService.kt` | The floating character: movement, perch, speech, listening, actions |
 | `SpriteView.kt` | Sprite sheets, emotes, dancing, glow |
@@ -201,6 +201,7 @@ Other source files (generated):
 | File | What it starts with |
 |---|---|
 | `Agent.kt` | Does a multi-step job on the phone: look at the screen, pick one action, do it, repeat. Tapping Capri stops... |
+| `Along.kt` | - |
 | `ApiErrors.kt` | What to do with a failed model call, and how to say it: busy servers (503 "high demand") are waited out and... |
 | `ArabicTts.kt` | An Arabic voice that runs on the phone with no key and no internet once downloaded: Meta's MMS-TTS Arabic (... |
 | `Asides.kt` | - |
@@ -220,19 +221,37 @@ Other source files (generated):
 | `CrashLog.kt` | - |
 | `Crisis.kt` | - |
 | `CustomLook.kt` | A ".capri" look: a zip made by the desktop app's look editor, with one PNG sheet per animation (sprites/idl... |
+| `Daily.kt` | - |
 | `Dash.kt` | - |
 | `Diag.kt` | A setup report you can paste to someone when something doesn't work. Never includes keys, tokens, notes or... |
 | `DocText.kt` | Plain text out of the files you give her: text, markdown, csv, json, .html pages and Word (.docx) documents. |
 | `Dsp.kt` | Small audio helpers. pitchShift raises (or lowers) the voice WITHOUT changing how fast it talks. |
 | `Ears.kt` | Her own ears: records until you stop talking, then sends the clip to a Whisper-style server (Groq, OpenAI o... |
 | `Extras.kt` | "Ask Capri" in the text-selection menu and in the Share sheet: select anything, anywhere, and she explains... |
+| `Faith.kt` | Capri is for everyone, so the Islamic features (prayer times, qibla, Hijri date, prayer reminders) are an o... |
 | `FastCapture.kt` | Fast eyes for games. Accessibility screenshots are limited to about one a second; a screen-capture stream g... |
 | `Favourites.kt` | - |
+| `FirstRunActivity.kt` | - |
+| `Fx.kt` | - |
+| `FxMath.kt` | - |
+| `Gifs.kt` | - |
+| `HudBar.kt` | - |
 | `Husk.kt` | "Husk mode" from the desktop: she becomes the body of Claude Code while it works. A coding agent (Claude Co... |
+| `ImageTranslateActivity.kt` | - |
 | `Info.kt` | Plain answers about the phone that need no AI and no internet. |
+| `InkView.kt` | Draws her pink ink over the whole screen (touches pass through; the window is not touchable). Shapes are on... |
 | `L.kt` | Tiny two-language helper: t("English", "العربية"). |
+| `Lens.kt` | - |
+| `LensView.kt` | - |
 | `Limits.kt` | - |
+| `Lists.kt` | - |
 | `Local.kt` | - |
+| `LocalStream.kt` | - |
+| `LocalTune.kt` | - |
+| `MainBrain.kt` | The BRAIN, OFFLINE and GAMES tabs |
+| `MainHands.kt` | The HANDS tab |
+| `MainMore.kt` | The MORE and BEHAVIOR tabs |
+| `MainVoice.kt` | The VOICE tab |
 | `Memory.kt` | Her notes about you, as a list you can search, pin, edit and delete. The file format is the old one (one "-... |
 | `MiniPlayer.kt` | The desktop's cyberpunk mini player: title, artist, progress and controls, shown while music plays. |
 | `ModDirectory.kt` | - |
@@ -240,17 +259,26 @@ Other source files (generated):
 | `ModJson.kt` | - |
 | `Mods.kt` | A mod is a small .json file of look-and-feel settings: colours, a few extra personality lines, a nickname,... |
 | `MusicApps.kt` | "play Blinding Lights on Spotify", "شغل لي اغنية على انغامي": the song AND the app it should play in. |
+| `OfflineTranslate.kt` | - |
+| `Onboarding.kt` | - |
 | `Openings.kt` | - |
 | `Overlays.kt` | "Circle the send button": a glowing frame that pulses around something on the screen for a few seconds. It... |
 | `PhoneHealth.kt` | "Why is my phone slow?": a plain verdict from numbers the phone already has. Pure (no Android), unit tested... |
+| `PlayCard.kt` | - |
+| `PlayMemory.kt` | - |
 | `Prayer.kt` | - |
 | `Prefs.kt` | - |
 | `ProviderHealth.kt` | Remembers which brains failed lately, so one busy or broken provider doesn't cost every message a long wait... |
 | `Recolor.kt` | "Her colors": remaps her hair, accents, eyes, edges and body to colours you pick. Ported from the desktop's... |
 | `Reflex.kt` | The fast half of her game playing. A model is too slow to steer a game (seconds per look), so, like the new... |
+| `RemindTime.kt` | - |
 | `Reminders.kt` | - |
 | `Review.kt` | - |
 | `ScamCheck.kt` | A local scam / phishing check for text you share to Capri or paste ("هل هذي رسالة نصب؟", "is this a scam?"). |
+| `ServiceChess.kt` | The chess self-check |
+| `ServiceEars.kt` | Listening and the wake word |
+| `ServiceTranslate.kt` | Translate the screen once, and the lens pass |
+| `ServiceUi.kt` | The chat panel, the bubble and the setup |
 | `Shard.kt` | Her shard (from capri-desktop): Capri as one .capri-shard file, to carry her to another device or keep a copy. |
 | `Skills.kt` | Custom commands you write yourself, one per line:   phrase => what she does or says |
 | `SkinStack.kt` | Stacking skins, the rules (pure, unit tested). A ".capri-skin" from capri-desktop is a zip with skin.json a... |
@@ -258,17 +286,27 @@ Other source files (generated):
 | `Spend.kt` | - |
 | `Sse.kt` | Server-sent events of an OpenAI-compatible chat stream ("data: {...}" lines). Pure parsing, unit tested. |
 | `StopwatchTalk.kt` | - |
+| `SubtitleBar.kt` | - |
+| `Swallow.kt` | - |
 | `Tags.kt` | The actions inside a reply: [[name:argument]]. Models are sloppy, so this reads what they really write: spa... |
 | `Tendrils.kt` | - |
+| `TextPlay.kt` | - |
 | `TextTargets.kt` | What to do with the words a game's screen shows. The game surface has no accessibility buttons, so a model... |
+| `TextTools.kt` | - |
 | `ToolCalls.kt` | Native tool calls (experimental, off by default): instead of asking the model to write [[open:spotify]] ins... |
 | `Tools.kt` | Things she can look up or do without a brain: free public APIs (no keys) and small phone controls. |
+| `TransMemory.kt` | - |
+| `Translate.kt` | - |
+| `TranslateExtras.kt` | - |
+| `UiKit.kt` | - |
+| `UiMath.kt` | - |
 | `Undo.kt` | - |
 | `Updater.kt` | Asks GitHub whether a newer release exists. Only reads public data; nothing about you is sent. |
 | `Util.kt` | coerceIn() throws when the range is empty (a tiny screen, a view that isn't measured yet). These two never... |
 | `VoiceGain.kt` | Her voice volume goes from 20 to 200 percent (CapriCore 1.2.2 added a boost up to 200%). Up to 100 it is th... |
 | `WakeOnLan.kt` | Wake-on-LAN: "wake my PC" sends the magic packet (6 x FF, then the MAC 16 times) to the whole network, so a... |
 | `WhatsNew.kt` | - |
+| `WriteActivity.kt` | - |
 <!-- /AUTO:files -->
 
 ## Credits and licences / الشكر والتراخيص
