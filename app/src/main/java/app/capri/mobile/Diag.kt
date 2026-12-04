@@ -45,6 +45,15 @@ object Diag {
         val withKey = Providers.all.indices.filter { it != Providers.LOCAL && prefs.key(it).isNotEmpty() }.map { Providers.all[it].name }
         sb.append("Providers with a key: ${withKey.joinToString().ifEmpty { "(none)" }}\n")
         sb.append("Offline model: ${prefs.getS("localModel", "").ifEmpty { "(none)" }}\n")
+        try {
+            val lm = prefs.getS("localModel", "")
+            val f = LocalLlm.file(ctx, lm)
+            val cap = LocalTune.capability(LocalLlm.totalMb(ctx), android.os.Build.SUPPORTED_ABIS.toList(), android.os.Build.VERSION.SDK_INT)
+            sb.append("  on-phone AI: ${cap.fit}, abis ${android.os.Build.SUPPORTED_ABIS.joinToString("/")}, file ${if (f.exists()) (f.length() / 1_000_000).toString() + " MB" else "missing"}, gpu ${prefs.getB("gpu", false)}, keep ${prefs.getI("localKeep", -1)}, warm ${prefs.getB("localWarm", true)}\n")
+            val part = LocalLlm.dir(ctx).listFiles { x -> x.name.endsWith(".part") }?.joinToString { it.name + " " + it.length() / 1_000_000 + " MB" } ?: ""
+            if (part.isNotEmpty()) sb.append("  unfinished downloads: $part\n")
+            prefs.getS("localLastError", "").let { if (it.isNotEmpty()) sb.append("  last on-phone error: $it\n") }
+        } catch (e: Throwable) { }
         sb.append("Voice engine: ${prefs.getI("ttsEngine", 0)}, ears: ${prefs.getI("sttEngine", 0)}, language: ${prefs.getI("lang", 0)}\n")
         sb.append("Quiet: ${prefs.getB("quiet", false)}, game mode: ${prefs.getB("gameMode", false)}, no-AI: ${prefs.getB("noAI", false)}\n\n")
         CrashLog.last(ctx)?.let { sb.append("Last error:\n").append(it.take(2500)).append("\n\n") }

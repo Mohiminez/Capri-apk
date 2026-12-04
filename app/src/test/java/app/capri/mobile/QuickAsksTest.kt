@@ -61,7 +61,7 @@ class NewFeatureAsksTest {
     @Test fun versionCompare() {
         assert(Updater.newer("0.5.12", "0.5.9"))
         assert(!Updater.newer("v0.5.9", "0.5.9"))
-        assert(Updater.newer("0.6.0", "0.5.99"))
+        assert(Updater.newer("0.6.0", "0.5.99")); assert(Updater.newer("0.6.1", "0.6.0"))
     }
 
     @Test fun clampNeverThrows() {

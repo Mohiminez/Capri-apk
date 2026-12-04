@@ -148,4 +148,87 @@ object LocalTune {
 
     /** A graphics-chip crash kills the whole process, so the app writes "trying GPU" first and clears it after a good answer. Still set at the next start = it crashed: use the processor. */
     fun useGpu(want: Boolean, triedAndNeverFinished: Boolean): Boolean = want && !triedAndNeverFinished
+
+    // ---------- who can run it at all ----------
+    enum class Fit { GOOD, TIGHT, NO }
+    class Capability(val fit: Fit, val en: String, val ar: String)
+
+    /** Can this phone run an on-phone model? Needs a 64-bit ARM processor and enough memory; says why in plain words when not. */
+    fun capability(totalMb: Int, abis: List<String>, sdk: Int): Capability = when {
+        abis.none { it == "arm64-v8a" } -> Capability(Fit.NO, "This phone's processor type isn't supported by the on-phone engine (it needs a 64-bit ARM chip). Use an online brain instead; there are free ones.", "نوع معالج هالجوال ما يدعمه محرك الموديلات (يحتاج معالج ARM بـ٦٤ بت). استخدم عقل أونلاين بداله، وفيه مجاني.")
+        sdk < 26 -> Capability(Fit.NO, "This Android version is too old for the on-phone engine. Use an online brain instead.", "إصدار أندرويد قديم على المحرك. استخدم عقل أونلاين بداله.")
+        totalMb < 2500 -> Capability(Fit.NO, "This phone has only about $totalMb MB of memory, too little for an on-phone model. Use an online brain instead; there are free ones.", "هالجوال ذاكرته حوالي $totalMb ميجا بس، قليلة على موديل محلي. استخدم عقل أونلاين بداله، وفيه مجاني.")
+        totalMb < 3500 -> Capability(Fit.TIGHT, "Memory is tight on this phone: only the smallest model will run, and only for short chats.", "الذاكرة ضيقة بهالجوال: بس أصغر موديل يشتغل، ولدردشة قصيرة.")
+        else -> Capability(Fit.GOOD, "", "")
+    }
+
+    // ---------- downloads you can trust ----------
+    /** Hugging Face sends the SHA-256 of a big file in the x-linked-etag header, in quotes. null when it isn't one. */
+    fun parseEtag(h: String?): String? {
+        val s = h?.trim()?.removePrefix("W/")?.trim('"')?.lowercase() ?: return null
+        return if (Regex("[0-9a-f]{64}").matches(s)) s else null
+    }
+
+    /** The same file path on a mirror, for when huggingface.co is blocked or unreachable; null for any other host. */
+    fun mirror(url: String): String? = if (Regex("^https://huggingface\\.co/").containsMatchIn(url)) url.replaceFirst("https://huggingface.co/", "https://hf-mirror.com/") else null
+
+    /** Which address to use for attempt number [attempt] (1-based): the first two on the original host, then the mirror if there is one. */
+    fun addressFor(url: String, attempt: Int): String = if (attempt >= 3) (mirror(url) ?: url) else url
+
+    /** The phone is hot enough that the system asks apps to back off (Android's thermal status 4 = severe or worse). */
+    fun tooHot(thermalStatus: Int): Boolean = thermalStatus >= 4
+
+    // ---------- small models and tags ----------
+    private val known = listOf("open", "url", "music", "media", "timer", "alarm", "remind", "flash", "volume", "nav", "search", "web", "weather", "look", "do", "remember", "translate")
+    private val names = known.joinToString("|")
+
+    /** Small models often write the action tags slightly wrong ([open:X], [[open: X]], {{open:X}}, a missing bracket, a cut-off tag): put them right so the action still happens. */
+    fun repairTags(raw: String): String {
+        var s = raw.replace("\uFF3B\uFF3B", "[[").replace("\uFF3D\uFF3D", "]]").replace("\u3010\u3010", "[[").replace("\u3011\u3011", "]]")
+        s = Regex("\\{\\{\\s*($names)\\s*:(.*?)}}", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2].trim() + "]]" }
+        s = Regex("\\[\\[\\s*($names)\\s*:\\s*([^\\[\\]\\n]*?)\\s*]]", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2] + "]]" }
+        s = Regex("(?<!\\[)\\[($names):([^\\[\\]\\n]{1,120})](?!])", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2].trim() + "]]" }
+        s = Regex("\\[\\[($names):([^\\[\\]\\n]{1,120})](?!])", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2].trim() + "]]" }
+        s = Regex("\\[\\[($names):[^\\[\\]\\n]*$", RegexOption.IGNORE_CASE).replace(s, "")        // a tag cut off at the very end: drop it, never half-run it
+        // the same tag twice is one tag
+        val seen = HashSet<String>()
+        s = Regex("\\[\\[[a-z]+:[^\\]]*]]").replace(s) { if (seen.add(it.value.lowercase())) it.value else "" }
+        return s.replace(Regex("[ \\t]{2,}"), " ").trim()
+    }
+
+    /** Of the models on the phone, which one to run now: the preferred one if it fits in the free memory, else the biggest one that does, else the preferred one (so the real reason is shown). */
+    fun pickFitting(availMb: Int, preferred: String, installed: Map<String, Int>): String {
+        val want = installed[preferred]
+        if (want != null && memoryOk(availMb, want)) return preferred
+        val smaller = installed.filter { (n, mb) -> n != preferred && memoryOk(availMb, mb) && (want == null || mb < want) }.maxByOrNull { it.value }
+        return smaller?.key ?: preferred
+    }
+
+    /** Should the model be dropped from memory for this ComponentCallbacks2 trim level? Running-low (10), critical (15), or the process being a candidate to be killed (60+). */
+    fun shouldUnload(level: Int): Boolean = level == 10 || level == 15 || level >= 60
+
+    // ---------- a quick quality check ----------
+    class Case(val en: String, val ar: String, val tag: String?)
+    val cases = listOf(
+        Case("Open YouTube", "افتح يوتيوب", "open"),
+        Case("Set a timer for 5 minutes", "حط مؤقت لخمس دقايق", "timer"),
+        Case("Remind me in one hour to call mom", "ذكرني بعد ساعة اتصل بأمي", "remind"),
+        Case("Hi! Who are you?", "هلا! منو انتي؟", null)
+    )
+
+    /** Did the reply do what the question needed? A tag when an action was asked, no tag in plain chat, the right language, and not an essay. */
+    fun score(c: Case, reply: String, ar: Boolean): Pair<Boolean, String> {
+        val r = repairTags(clean(reply))
+        if (r.isBlank()) return false to (if (ar) "رد فاضي" else "empty reply")
+        val has = Regex("\\[\\[([a-z]+):").findAll(r).map { it.groupValues[1] }.toList()
+        if (c.tag != null && c.tag !in has) return false to (if (ar) "ما حطت الأمر [[${c.tag}]]" else "no [[${c.tag}]] action")
+        if (c.tag == null && has.isNotEmpty()) return false to (if (ar) "حطت أمر بدون طلب" else "an action nobody asked for")
+        val words = r.replace(Regex("\\[\\[.*?]]"), "").trim()
+        if (words.length > 320) return false to (if (ar) "رد طويل مرة" else "far too long")
+        if (ar && words.isNotEmpty() && words.count { it in '\u0600'..'\u06FF' } * 3 < words.count { it.isLetter() }) return false to "ردت بلغة غير العربية"
+        return true to ""
+    }
+
+    /** Shown when the phone says the process should free memory: the engine's own request. */
+    fun trimNote(level: Int): String = "trim $level"
 }

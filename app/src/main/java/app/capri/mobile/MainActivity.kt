@@ -1305,11 +1305,13 @@ class MainActivity : Activity() {
         val best = LocalLlm.recommended(this)
         note(o, t("Your phone has about $totalMb MB of memory. Best for it: ${best.label}.", "جوالك فيه حوالي $totalMb ميجا ذاكرة. الأنسب له: ${best.label}."))
         dlStatus = body(o, "", 14f, yellow)
-        btn(o, t("DOWNLOAD THE BEST FOR MY PHONE", "نزّل الأنسب لجوالي"), true) { downloadModel(best.file, best.url) }
+        DlState.listen(dlListener); paintDl()
+        LocalTune.capability(totalMb, android.os.Build.SUPPORTED_ABIS.toList(), android.os.Build.VERSION.SDK_INT).let { if (it.fit != LocalTune.Fit.GOOD) note(o, "\u26A0 " + t(it.en, it.ar)) }
+        btn(o, t("DOWNLOAD THE BEST FOR MY PHONE", "نزّل الأنسب لجوالي"), true) { downloadModel(best.file, best.url, best.sizeMb) }
         LocalLlm.catalog.forEach { m ->
             val fits = totalMb >= m.minRamMb
             val part = LocalLlm.partial(this, m.file)
-            btn(o, t("DOWNLOAD ", "تنزيل ") + m.label + "  " + (if (fits) "\u2713" else t("(tight on memory)", "(الذاكرة ضيقة)")) + (if (part > 0) "  " + t("(continues from ${part / 1_000_000} MB)", "(يكمل من ${part / 1_000_000} ميجا)") else "")) { downloadModel(m.file, m.url) }
+            btn(o, t("DOWNLOAD ", "تنزيل ") + m.label + "  " + (if (fits) "\u2713" else t("(tight on memory)", "(الذاكرة ضيقة)")) + (if (part > 0) "  " + t("(continues from ${part / 1_000_000} MB)", "(يكمل من ${part / 1_000_000} ميجا)") else "")) { downloadModel(m.file, m.url, m.sizeMb) }
             note(o, t(m.noteEn, m.noteAr))
         }
         note(o, t("If the connection drops, the download keeps what it got and continues from there when you press it again.", "إذا انقطع النت، التنزيل يحتفظ باللي نزّله ويكمل من نفس المكان لما تضغط عليه مرة ثانية."))
@@ -1348,6 +1350,31 @@ class MainActivity : Activity() {
                 }
             }, { e -> tester.text = "\u2716 " + LocalTune.friendly(e, L.ar) })
         }
+        val quality = body(o, "", 13f, cyan)
+        btn(o, t("QUALITY CHECK (4 short questions: does it follow instructions in your language?)", "فحص الجودة (٤ أسئلة قصيرة: هل يتبع التعليمات بلغتك؟)")) {
+            val n = prefs.getS("localModel", "")
+            if (prefs.cur != Providers.LOCAL || n.isBlank() || !LocalLlm.file(this, n).exists()) { quality.text = t("Switch to the on-phone brain and download a model first.", "بدّل لعقل الجوال ونزّل موديل أول."); return@btn }
+            quality.text = t("Checking... this takes a minute or two.", "جاري الفحص... ياخذ دقيقة أو اثنتين.")
+            val ar = L.ar
+            val app = applicationContext
+            bgWork({
+                val b = Brain(app, Prefs(app))
+                val lines = StringBuilder(); var pass = 0
+                val t0 = System.currentTimeMillis()
+                for (c in LocalTune.cases) {
+                    val q = if (ar) c.ar else c.en
+                    val latch = java.util.concurrent.CountDownLatch(1)
+                    var reply: String? = null; var err: String? = null
+                    b.ask(q, true, null, false) { r, e -> reply = r; err = e; latch.countDown() }
+                    latch.await(240, java.util.concurrent.TimeUnit.SECONDS)
+                    val (ok, why) = if (reply != null) LocalTune.score(c, reply!!, ar) else false to (err ?: "no answer")
+                    if (ok) pass++
+                    lines.append(if (ok) "\u2713 " else "\u2716 ").append(q).append("  \u2192  ").append((reply ?: "").replace("\n", " ").take(80)).append(if (ok) "" else "   [$why]").append("\n")
+                }
+                val secs = (System.currentTimeMillis() - t0) / 1000
+                runOnUiThread { quality.text = t("Score: $pass of ${LocalTune.cases.size}  (${secs}s)\n", "النتيجة: $pass من ${LocalTune.cases.size}  (${secs} ثانية)\n") + lines }
+            }, { e -> quality.text = "\u2716 " + LocalTune.friendly(e, L.ar) })
+        }
         val keepNames = listOf(t("2 minutes (saves memory)", "دقيقتين (يوفر ذاكرة)"), t("10 minutes (snappier)", "١٠ دقايق (أسرع)"), t("30 minutes", "٣٠ دقيقة"), t("Until she is switched off (fastest, uses memory)", "لين أطفيها (الأسرع، ياخذ ذاكرة)"))
         body(o, t("How long the model stays in memory after the last message", "كم يبقى الموديل بالذاكرة بعد آخر رسالة"), 14f, muted)
         val keepNow = prefs.getI("localKeep", -1).let { if (it < 0) LocalTune.defaultKeep(totalMb) else it }
@@ -1360,24 +1387,27 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun downloadModel(name: String, link: String) {
-        dlStatus?.text = t("Downloading... 0%", "جاري التنزيل... ٠٪")
-        bgWork({
-            val err = LocalLlm.download(this, link, name, prefs.getSecret("hfToken")) { p ->
-                runOnUiThread { dlStatus?.text = t("Downloading... $p%", "جاري التنزيل... $p٪") }
-            }
-            runOnUiThread {
-                if (err == null) {
-                    prefs.putS("localModel", name)
-                    prefs.putI("provider", Providers.LOCAL)
-                    dlStatus?.text = t("Ready. She will use it offline.", "جاهز. بتشتغل بدون إنترنت.")
-                    refresh()
-                } else {
-                    dlStatus?.text = t("Failed: ", "فشل: ") + err
-                }
-            }
-        }, { e -> dlStatus?.text = t("Failed: ", "فشل: ") + e })
+    private fun downloadModel(name: String, link: String, sizeMb: Int = 0) {
+        dlStatus?.text = t("Starting...", "جاري البدء...")
+        ModelDl.begin(this, name, link, sizeMb) { dlStatus?.text = "" }
+        DlState.unlisten(dlListener); DlState.listen(dlListener)
     }
+
+    private val dlListener: () -> Unit = { runOnUiThread { if (!isDestroyed) { paintDl(); if (DlState.phase == "done") refresh() } } }
+
+    // The download keeps running in a background service, so whenever this screen is shown it just reads where it is.
+    private fun paintDl() {
+        val s = dlStatus ?: return
+        s.text = when (DlState.phase) {
+            "downloading" -> t("Downloading ${DlState.name}... ${DlState.percent}%  (you can leave the app, it keeps going)", "جاري تنزيل ${DlState.name}... ${DlState.percent}٪  (تقدر تطلع من التطبيق وهو يكمل)")
+            "checking" -> t("Checking the file is intact... ${DlState.percent}%", "أتأكد إن الملف سليم... ${DlState.percent}٪")
+            "done" -> t("Ready. She will use it offline.", "جاهز. بتشتغل بدون إنترنت.")
+            "error" -> t("Stopped: ", "وقف: ") + (DlState.error ?: "") + "\n" + t("Press download again to continue from where it stopped.", "اضغط تنزيل مرة ثانية يكمل من حيث وقف.")
+            else -> ""
+        }
+    }
+
+    override fun onDestroy() { DlState.unlisten(dlListener); super.onDestroy() }
 
     // ---- VOICE ----
 

@@ -100,7 +100,20 @@ class FirstRunActivity : Activity() {
     }
 
     override fun onResume() { super.onResume(); if (step == Onboarding.ACCESS || step == Onboarding.VOICE) show() }
-    override fun onDestroy() { try { tts?.shutdown() } catch (e: Throwable) { }; super.onDestroy() }
+    private val dlL: () -> Unit = { runOnUiThread {
+        if (!isDestroyed) {
+            when (DlState.phase) {
+                "downloading", "checking" -> {
+                    dlPercent = DlState.percent; dlError = null
+                    status?.text = if (DlState.phase == "checking") t("Checking my brain is intact... ${DlState.percent}%", "أتأكد إن عقلي سليم... ${DlState.percent}٪") else t("Downloading my brain... ${DlState.percent}%", "أنزّل عقلي... ${DlState.percent}٪")
+                }
+                "done" -> { dlPercent = 101; dlError = null; show() }
+                "error" -> { dlError = DlState.error; dlPercent = -1; show() }
+            }
+        }
+    } }
+
+    override fun onDestroy() { DlState.unlisten(dlL); try { tts?.shutdown() } catch (e: Throwable) { }; super.onDestroy() }
     override fun onBackPressed() { if (step == Onboarding.PICK) skipAll() else goBack() }
 
     private fun loadFonts() {
@@ -237,7 +250,7 @@ class FirstRunActivity : Activity() {
         (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
         val mb = (mi.totalMem / 1_000_000).toInt()
         tile(t("ON THIS PHONE", "على الجوال"), t("Free and private, works offline. Downloads a model that suits your phone (about 0.6 to 2.6 GB). Needs a fairly recent phone.", "مجاني وخاص ويشتغل بدون نت. ينزّل موديل يناسب جوالك (حوالي ٠.٦ إلى ٢.٦ جيجا). يحتاج جوال حديث."),
-            if (mb >= 4000) t("Start with this!", "ابدأ بهذا!") else t("tight on memory", "الذاكرة ضيقة"), choice == Onboarding.LOCAL) { choice = Onboarding.LOCAL; show() }
+            when { LocalTune.capability(mb, android.os.Build.SUPPORTED_ABIS.toList(), android.os.Build.VERSION.SDK_INT).fit == LocalTune.Fit.NO -> t("not for this phone", "مو لهالجوال"); mb >= 4000 -> t("Start with this!", "ابدأ بهذا!"); else -> t("tight on memory", "الذاكرة ضيقة") }, choice == Onboarding.LOCAL) { choice = Onboarding.LOCAL; show() }
         tile(t("FREE KEY", "مفتاح مجاني"), t("A free key from Google AI Studio, Groq, NVIDIA or OpenRouter. Nothing to download. Needs internet.", "مفتاح مجاني من Google AI Studio أو Groq أو NVIDIA أو OpenRouter. ما في شي ينزل. يحتاج نت."),
             t("about 1 min", "حوالي دقيقة"), choice == Onboarding.FREE) { choice = Onboarding.FREE; show() }
         tile(t("MY KEY", "مفتاحي"), t("A paid key (OpenAI, Claude, DeepSeek, Mistral, Grok) or Ollama.", "مفتاح مدفوع (OpenAI أو Claude أو DeepSeek أو Mistral أو Grok) أو Ollama."),
@@ -357,16 +370,13 @@ class FirstRunActivity : Activity() {
                 else -> ""
             }
         }
+        DlState.unlisten(dlL); DlState.listen(dlL)
+        if (DlState.busy) { dlPercent = DlState.percent; dlError = null }
+        else if (DlState.phase == "done" && prefs.getS("localModel", "").isNotBlank()) dlPercent = 101
         if (dlPercent == -1 && dlError == null) {
             dlPercent = 0; paint()
-            val ctx = applicationContext
-            Thread {
-                val err = LocalLlm.download(ctx, m.url, m.file, prefs.getSecret("hfToken")) { p -> runOnUiThread { dlPercent = p; if (!isDestroyed) paint() } }
-                runOnUiThread {
-                    if (err == null) { prefs.putS("localModel", m.file); prefs.putI("provider", Providers.LOCAL); dlPercent = 101; dlError = null } else { dlError = err; dlPercent = -1 }
-                    if (!isDestroyed) paint()
-                }
-            }.start()
+            // runs in a background service: it keeps going if you leave, and continues from where it stopped after a cut
+            ModelDl.begin(this, m.file, m.url, m.sizeMb) { dlPercent = -1; paint() }
         } else paint()
         if (dlError != null) addButton(t("TRY THE DOWNLOAD AGAIN", "جرّب التنزيل مرة ثانية")) { dlError = null; show() }
     }

@@ -173,6 +173,12 @@ class CapriService : Service(), Actions.Hooks {
         h.removeCallbacks(trAutoTask); h.postDelayed(trAutoTask, 6_000L)
     }
 
+    // The phone is short of memory: hand the on-phone model back so Android doesn't kill her instead (it loads again by itself on the next message).
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (LocalTune.shouldUnload(level)) LocalLlm.close()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!startFg()) {
             stopSelf()

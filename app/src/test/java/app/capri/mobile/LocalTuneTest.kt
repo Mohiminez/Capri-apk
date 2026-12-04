@@ -71,4 +71,57 @@ class LocalTuneTest {
         assertEquals(0.8, LocalTune.sampler("gemma-4-e2b.litertlm").third, 0.0)
         assertEquals(8192, LocalTune.ctxTokens("gemma-4-e4b.litertlm")); assertEquals(4096, LocalTune.ctxTokens("qwen2.5-1.5b.litertlm"))
     }
+
+    @Test fun saysWhoCannotRunIt() {
+        assertEquals(LocalTune.Fit.GOOD, LocalTune.capability(7600, listOf("arm64-v8a", "armeabi-v7a"), 34).fit)
+        assertEquals(LocalTune.Fit.TIGHT, LocalTune.capability(3000, listOf("arm64-v8a"), 30).fit)
+        assertEquals(LocalTune.Fit.NO, LocalTune.capability(2000, listOf("arm64-v8a"), 30).fit)
+        assertEquals(LocalTune.Fit.NO, LocalTune.capability(8000, listOf("armeabi-v7a"), 30).fit)
+        assertEquals(LocalTune.Fit.NO, LocalTune.capability(8000, listOf("x86_64"), 34).fit)
+        assertTrue(LocalTune.capability(2000, listOf("arm64-v8a"), 30).ar.contains("2000"))
+    }
+    @Test fun verifiesAndMirrorsDownloads() {
+        val h = "a".repeat(64)
+        assertEquals(h, LocalTune.parseEtag("\"" + h + "\"")); assertEquals(h, LocalTune.parseEtag("W/\"" + h.uppercase() + "\""))
+        assertNull(LocalTune.parseEtag("abc123")); assertNull(LocalTune.parseEtag(null))
+        val u = "https://huggingface.co/litert-community/x/resolve/main/m.litertlm"
+        assertEquals("https://hf-mirror.com/litert-community/x/resolve/main/m.litertlm", LocalTune.mirror(u))
+        assertNull(LocalTune.mirror("https://example.com/m.litertlm"))
+        assertEquals(u, LocalTune.addressFor(u, 1)); assertEquals(u, LocalTune.addressFor(u, 2))
+        assertTrue(LocalTune.addressFor(u, 3).startsWith("https://hf-mirror.com/"))
+        assertEquals("https://example.com/m", LocalTune.addressFor("https://example.com/m", 4))
+        assertFalse(LocalTune.tooHot(3)); assertTrue(LocalTune.tooHot(4))
+    }
+
+    @Test fun repairsBrokenTags() {
+        assertEquals("On it. [[open:YouTube]]", LocalTune.repairTags("On it. [open:YouTube]"))
+        assertEquals("On it. [[open:YouTube]]", LocalTune.repairTags("On it. [[ Open : YouTube ]]"))
+        assertEquals("On it. [[open:YouTube]]", LocalTune.repairTags("On it. {{open:YouTube}}"))
+        assertEquals("On it. [[open:YouTube]]", LocalTune.repairTags("On it. [[open:YouTube]"))
+        assertEquals("On it. [[open:YouTube]]", LocalTune.repairTags("On it. \uFF3B\uFF3Bopen:YouTube\uFF3D\uFF3D"))
+        assertEquals("Sure.", LocalTune.repairTags("Sure. [[open:You"))
+        assertEquals("Ok. [[timer:300|Timer]]", LocalTune.repairTags("Ok. [[timer:300|Timer]] [[timer:300|Timer]]"))
+        assertEquals("Nothing [x] here [[unknown:y]]", LocalTune.repairTags("Nothing [x] here [[unknown:y]]"))
+        assertEquals("حاضر. [[open:يوتيوب]]", LocalTune.repairTags("حاضر. [open:يوتيوب]"))
+    }
+    @Test fun fallsBackToASmallerModelWhenMemoryIsShort() {
+        val m = mapOf("big.litertlm" to 3660, "mid.litertlm" to 2590, "small.litertlm" to 600)
+        assertEquals("big.litertlm", LocalTune.pickFitting(6000, "big.litertlm", m))
+        assertEquals("mid.litertlm", LocalTune.pickFitting(2000, "big.litertlm", m))
+        assertEquals("small.litertlm", LocalTune.pickFitting(500, "big.litertlm", m))
+        assertEquals("big.litertlm", LocalTune.pickFitting(100, "big.litertlm", m))
+        assertEquals("big.litertlm", LocalTune.pickFitting(100, "big.litertlm", mapOf("big.litertlm" to 3660)))
+        assertTrue(LocalTune.shouldUnload(10)); assertTrue(LocalTune.shouldUnload(15)); assertFalse(LocalTune.shouldUnload(20)); assertFalse(LocalTune.shouldUnload(5)); assertTrue(LocalTune.shouldUnload(80))
+    }
+    @Test fun scoresTheQualityCheck() {
+        val open = LocalTune.cases[0]; val chat = LocalTune.cases[3]
+        assertTrue(LocalTune.score(open, "On it, choom. [open:YouTube]", false).first)
+        assertFalse(LocalTune.score(open, "Sure, opening it.", false).first)
+        assertFalse(LocalTune.score(chat, "Hi! [[open:YouTube]]", false).first)
+        assertTrue(LocalTune.score(chat, "I'm Capri, your phone companion.", false).first)
+        assertFalse(LocalTune.score(chat, "x ".repeat(400), false).first)
+        assertTrue(LocalTune.score(LocalTune.cases[0], "حاضر. [[open:يوتيوب]]", true).first)
+        assertFalse(LocalTune.score(LocalTune.cases[3], "I am Capri and I live on your phone.", true).first)
+        assertFalse(LocalTune.score(open, "", false).first)
+    }
 }

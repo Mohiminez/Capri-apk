@@ -28,6 +28,11 @@ object Persona {
         "When they are down or hurting, drop the jokes and be warm and plain."
 
     // What a small on-phone model gets instead of MACHINERY: the same actions, but short enough that it can follow them and answer fast.
+    // Small models follow what they have seen: two worked examples in the language the person uses make the action tags far more reliable.
+    fun liteExamples(arabic: Boolean) = if (arabic)
+        "أمثلة: يقول \"افتح يوتيوب\" فتردين \"حاضر. [[open:YouTube]]\"؛ يقول \"حط مؤقت لخمس دقايق\" فتردين \"تمام. [[timer:300|مؤقت]]\"؛ يقول \"ذكرني بعد ساعة اتصل بأمي\" فتردين \"ابشر. [[remind:+3600|اتصل بأمي]]\".\n"
+    else "More examples: \"set a timer for 5 minutes\" -> \"Done. [[timer:300|Timer]]\"; \"remind me in an hour to call mom\" -> \"Sure. [[remind:+3600|call mom]]\"; \"hi\" -> \"Hey, choom. What's up?\" (no tag).\n"
+
     const val MACHINERY_LITE =
         "Always: reply in the language the user writes in, in one or two short sentences (under 25 words). Plain text only: no emoji, no asterisks, no actions, no lists. Stay in character. " +
         "Never make up facts, names or messages; if you are not sure, say so briefly.\n" +
@@ -105,7 +110,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         if (addon.isNotBlank()) sb.append("\n").append(addon)
         sb.append("\n")
         if (pack != null || custom.isNotBlank() || addon.isNotBlank()) sb.append("Whatever your personality above says, these lines always hold:\n")
-        sb.append(Persona.safety(ctx)).append("\n").append(if (isLocal()) Persona.MACHINERY_LITE else Persona.MACHINERY)
+        sb.append(Persona.safety(ctx)).append("\n").append(if (isLocal()) Persona.MACHINERY_LITE + Persona.liteExamples(L.lang(prefs) == 2) else Persona.MACHINERY)
         if (L.lang(prefs) == 2) sb.append("\nThe user chose Arabic. Reply in natural, warm, playful Arabic with a light Gulf flavour, as a girl would speak (feminine forms for yourself), in short sentences. If they write in plain Modern Standard Arabic, answer in the same register. Keep tag names, app names and code in English. Never translate tags.")
         val replyLang = prefs.getS("replyLang", "").trim()
         if (replyLang.isNotEmpty()) sb.append("\nAlways reply in ").append(replyLang.take(30)).append(", whatever language they write in.")
@@ -121,12 +126,25 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         if (nick.isNotBlank()) sb.append("\nThe user wants to be called ").append(nick).append(".")
         sb.append("\nHow well you know them: ").append(listOf("barely at all", "a little", "as friends", "closely", "like ride-or-die family")[Charm.level(prefs.getI("charm", 0))])
             .append(". Let it show a little in how warm and teasing you are. Never mention this line or any number.")
-        val notes = Memory.recall(prefs.getS("notes", ""), query, if (isLocal()) 500 else 1500).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
-        if (notes.isNotBlank()) sb.append("\nWhat you remember about them:\n").append(notes)
-        if (!isLocal()) sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
-        sb.append("\nFor them it is ").append(SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date()))
-            .append(". Only bring up the time if they ask.")
+        if (!isLocal()) {
+            val notes = Memory.recall(prefs.getS("notes", ""), query, 1500).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
+            if (notes.isNotBlank()) sb.append("\nWhat you remember about them:\n").append(notes)
+            sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
+            sb.append("\nFor them it is ").append(SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date()))
+                .append(". Only bring up the time if they ask.")
+        }
         return sb.toString()
+    }
+
+    // For the on-phone model the instructions must stay identical from message to message (so it can keep the conversation in memory), so what changes
+    // each time (the time, and the notes that fit this message) travels with the message instead.
+    @Volatile private var localExtra = ""
+
+    private fun localNote(query: String): String {
+        val notes = Memory.recall(prefs.getS("notes", ""), query, 500).joinToString("; ") { it.text }
+        return "Only for you, never quote it: it is " + SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date()) + " (mention the time only if asked)." +
+            (if (notes.isNotBlank()) " You remember about them: $notes." else "") +
+            (if (localExtra.isNotBlank()) " Facts that may help: $localExtra" else "")
     }
 
     // done(reply, error): exactly one of them is non-null, always called on the main thread.
@@ -145,7 +163,9 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             try {
                 val stamp = longArrayOf(0L)
                 val onDelta: ((String) -> Unit)? = onPartial?.let { cb -> { full: String -> val n = System.currentTimeMillis(); if (n - stamp[0] > 120) { stamp[0] = n; main.post { cb(full) } } } }
-                val reply = complete(system(text) + (if (hidden) "" else Knowledge.context(ctx, text) + Guide.context(text) + Specialists.context(text, image != null, prefs.getB("agents", true))), past, text, image, route(text, image != null), onDelta)
+                // A small on-phone model can't carry the extra reference text, and it would change the instructions every message: give it a trimmed copy with the message instead.
+                localExtra = if (isLocal() && !hidden) (Knowledge.context(ctx, text) + Guide.context(text)).trim().take(700) else ""
+                val reply = complete(system(text) + (if (hidden || isLocal()) "" else Knowledge.context(ctx, text) + Guide.context(text) + Specialists.context(text, image != null, prefs.getB("agents", true))), past, text, image, route(text, image != null), onDelta)
                 main.post {
                     if (remember && !reply.trim().uppercase().startsWith("NOTHING")) {
                         history.add(Msg("assistant", Actions.strip(reply), System.currentTimeMillis()))
@@ -210,7 +230,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         for (i in health.order(chain(first), System.currentTimeMillis())) {
             try {
                 lastReal.set(null); lastQuota.set(null)
-                val raw = if (i == Providers.LOCAL) local(sys, past, user) else remote(i, sys, past, user, image, onDelta)
+                val raw = if (i == Providers.LOCAL) local(sys, past, user, onDelta) else remote(i, sys, past, user, image, onDelta)
                 val out = raw.replace(Regex("(?s)<think>.*?</think>"), "").trim()
                 if (out.isEmpty()) throw Exception("the model sent an empty answer")
                 lastUsed = Providers.all[i].name
@@ -250,8 +270,13 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         } catch (e: Throwable) { }
     }
 
-    private fun local(sys: String, past: List<Msg>, user: String): String {
-        val name = prefs.getS("localModel", "")
+    private fun local(sys: String, past: List<Msg>, user: String, onDelta: ((String) -> Unit)? = null): String {
+        var name = prefs.getS("localModel", "")
+        if (name.isNotBlank() && LocalLlm.file(ctx, name).exists()) {
+            // not enough free memory for the chosen model right now? use a smaller one that is installed, instead of failing
+            val have = LocalLlm.dir(ctx).listFiles { x -> x.name.endsWith(".litertlm") }?.associate { it.name to (it.length() / 1_000_000).toInt() } ?: emptyMap()
+            name = LocalTune.pickFitting(LocalLlm.availMb(ctx), name, have)
+        }
         val f = LocalLlm.file(ctx, name)
         if (name.isBlank() || !f.exists()) throw Exception("no offline model yet, open the Capri app and download one")
         val turns = ArrayList<Pair<String, String>>()
@@ -266,8 +291,10 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         // The long personality doesn't fit a small offline model, so it always gets the short one.
         val short = if (prefs.getS("personality", "").isBlank()) sys.replace(Persona.default(ctx), Persona.SHORT) else sys
         try {
-            return LocalLlm.chat(ctx, f.path, prefs.getB("gpu", false), short, turns, user).ifBlank { throw Exception("it answered with nothing") }
+            return LocalLlm.chat(ctx, f.path, prefs.getB("gpu", false), short, turns, user, localNote(user), onDelta).ifBlank { throw Exception("it answered with nothing") }
         } catch (e: Throwable) {
+            prefs.putS("localLastError", java.text.SimpleDateFormat("MM-dd HH:mm", Locale.ENGLISH).format(Date()) + " " + (e.message ?: e.javaClass.simpleName).take(300))
+            if (e is LocalNotice) throw e
             throw Exception(LocalTune.friendly(e.message, L.ar))
         }
     }
