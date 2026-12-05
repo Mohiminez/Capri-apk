@@ -57,6 +57,14 @@ class Prefs(ctx: Context) {
     fun isEmpty(): Boolean = p.all.isEmpty()
     fun raw(k: String): Any? = p.all[k]
     fun remove(k: String) { p.edit().remove(k).apply() }
+    /** Safe mode: save the ordinary settings to a text file in the app folder, then clear them (keys and choices stay). Returns how many were cleared. */
+    fun safeReset(ctx: Context): Int {
+        val all = p.all
+        try { java.io.File(ctx.filesDir, "settings-backup-" + System.currentTimeMillis() + ".txt").writeText(SafeMode.backupText(all)) } catch (e: Exception) { Swallow.note(e) }
+        val gone = SafeMode.toReset(all.keys)
+        val ed = p.edit(); for (k in gone) ed.remove(k); ed.apply()
+        return gone.size
+    }
     fun keysStartingWith(prefix: String): List<String> = p.all.keys.filter { it.startsWith(prefix) }
 
     // Every provider keeps its own key, model and address, so several can be filled in at once.

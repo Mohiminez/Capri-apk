@@ -293,9 +293,10 @@ object LocalLlm {
         }
         var timedOut = false
         fun send(c: Conversation, text: String): String {
-            val extra = mapOf<String, Any>("enable_thinking" to false)
+            val deep = Prefs(ctx).getB("deep", false)   // Deep thinking (from the PC version): the model reasons first, at the cost of a slower answer
+            val extra = mapOf<String, Any>("enable_thinking" to deep)
             // Streams the answer as it is produced (and cancels one that runs over 2.5 minutes); engines without that call use the one-shot call.
-            val r = LocalStream.run(c, text, extra, onPartial?.let { cb -> { s: String -> cb(LocalTune.clean(s)) } }, 150_000L)
+            val r = LocalStream.run(c, text, extra, onPartial?.let { cb -> { s: String -> cb(LocalTune.clean(s)) } }, if (deep) 300_000L else 150_000L)
             if (r != null) {
                 if (r.timedOut) {
                     timedOut = true

@@ -94,7 +94,7 @@ object Actions {
     private val groups = mapOf(
         "open" to "apps", "url" to "apps", "look" to "screen",
         "hands" to "control", "do" to "control", "playgame" to "control", "watch" to "screen", "translate" to "screen", "point" to "screen", "scrollforme" to "control", "dictate" to "control",
-        "music" to "media", "media" to "media", "volume" to "media", "health" to "device", "wol" to "device",
+        "music" to "media", "media" to "media", "discord" to "control", "volume" to "media", "health" to "device", "wol" to "device",
         "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "reminders" to "alerts", "unremind" to "alerts", "focus" to "alerts",
         "flash" to "device", "undo" to "device", "nav" to "device", "search" to "device", "copy" to "device",
         "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "browse" to "apps", "playing" to "lookup")
@@ -109,6 +109,7 @@ object Actions {
                 "open" -> if (!openApp(ctx, arg)) return L.t(" Couldn't find that app. If it is installed, your phone may be hiding apps from me: Settings > Apps > Capri > Permissions > Installed apps > Allow.", " ما لقيت هذا التطبيق. إذا هو منزّل، جوالك يمكن يخفي التطبيقات عني: الإعدادات > التطبيقات > Capri > الصلاحيات > التطبيقات المثبتة > سماح.")
                 "url" -> if (arg.startsWith("http://") || arg.startsWith("https://")) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(arg)))
                 "music" -> playMusic(ctx, arg)
+                "discord" -> { val bad = discord(ctx, arg); if (bad.isNotEmpty()) return bad }
                 "health" -> return "\n" + phoneHealth(ctx)
                 "wol" -> return wake(ctx, prefs)
                 "stopwatch" -> {
@@ -231,7 +232,7 @@ object Actions {
         "tiktok" to listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"), "instagram" to listOf("com.instagram.android", "com.instagram.lite"),
         "snapchat" to listOf("com.snapchat.android"), "discord" to listOf("com.discord"), "chrome" to listOf("com.android.chrome"),
         "twitter" to listOf("com.twitter.android"), "x" to listOf("com.twitter.android"), "facebook" to listOf("com.facebook.katana", "com.facebook.lite"),
-        "messenger" to listOf("com.facebook.orca"), "spotify" to listOf("com.spotify.music"), "netflix" to listOf("com.netflix.mediaclient"),
+        "messenger" to listOf("com.facebook.orca"), "spotify" to listOf("com.spotify.music"), "discord" to listOf("com.discord"), "netflix" to listOf("com.netflix.mediaclient"),
         "gmail" to listOf("com.google.android.gm"), "maps" to listOf("com.google.android.apps.maps"), "reddit" to listOf("com.reddit.frontpage"),
         "pinterest" to listOf("com.pinterest"), "steam" to listOf("com.valvesoftware.android.steam.community"), "pubg" to listOf("com.tencent.ig", "com.pubg.imobile"),
         "camera" to listOf("com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera", "com.sec.android.app.camera"),
@@ -379,6 +380,20 @@ object Actions {
         }
     }
 
+    // Presses a Discord call button. Returns text to add to her reply when it did not work, empty when it did.
+    private fun discord(ctx: Context, arg: String): String {
+        val c = DiscordCtl.Cmd.of(arg)
+        if (c == null) return L.t(" (I only know mute, deafen, leave and open for Discord.)", " (أعرف بس كتم وصمم ومغادرة وفتح للديسكورد.)")
+        if (!openApp(ctx, "discord")) return L.t(" Discord isn't installed.", " الديسكورد مب منزّل.")
+        if (c == DiscordCtl.Cmd.OPEN) return ""
+        val ai = CapriAccess.instance
+        if (ai == null) return L.t(" Turn on accessibility so I can press the button.", " شغّل صلاحية الوصول عشان أضغط الزر.")
+        ai.waitFor("com.discord", 4000)
+        var pressed = false
+        for (l in c.labels) { if (!pressed && ai.clickText(l)) pressed = true }
+        return if (pressed) "" else L.t(" I couldn't find the button. Open the call screen first.", " ما لقيت الزر. افتح شاشة المكالمة أول.")
+    }
+
     private fun media(ctx: Context, what: String) {
         val code = when (what.lowercase()) {
             "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
@@ -453,6 +468,7 @@ object QuickAsks {
         Lists.parse(r)?.let { return L.t("On it. ", "ابشر. ") + "[[list:${Lists.tag(it)}]]" }
         // "play X on Anghami / Spotify / Deezer / YouTube Music", "شغل X على انغامي"
         MusicApps.parse(r)?.let { return L.t("On it. ", "ابشر. ") + MusicApps.tag(it) }
+        DiscordCtl.parse(r)?.let { return L.t("On it. ", "ابشر. ") + DiscordCtl.tag(it) }
         StopwatchTalk.request(r, false)?.let { return "[[stopwatch:$it]]" }
         if (PhoneHealth.isAsk(r)) return L.t("Checking. [[health:go]]", "أفحص. [[health:go]]")
         if (WakeOnLan.isAsk(r)) return L.t("On it. [[wol:go]]", "ابشر. [[wol:go]]")

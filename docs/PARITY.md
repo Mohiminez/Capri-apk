@@ -20,6 +20,9 @@ Status: **Have** = built in, **Partial** = there but simpler, **PC-only** = need
 | Chess with strong engine | no | no | Have: Stockfish 11 |
 | In-app guide | no | no | Have |
 | Security centre, encrypted library | no | no | Have |
+| Crash-loop recovery (keeps keys, resets the rest) | yes | yes | Have: Safe mode dialog |
+| Deep thinking | no | yes | Have: also for the on-phone model |
+| Spotify / Discord control | yes (desktop) | yes | Have: Spotify via music + media keys, Discord call buttons via accessibility |
 | Local GPU models | yes | yes | PC-only |
 
 Everything marked Have is covered by unit tests except what needs a real phone (overlay, microphone, Stockfish on-device).

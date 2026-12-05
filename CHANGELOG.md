@@ -4,6 +4,12 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 ## 0.6.1 (on-phone AI, translation, interface, instant answers)
 
+- Voice looks (EFFECTS): Night City / Soft / Chaotic / Clean presets for the voice sliders.
+
+- Discord call control: mute / deafen / leave / open by voice or text, through accessibility.
+
+- From the PC version: crash-loop recovery (Safe mode: START CLEAN keeps keys/provider/language, backs up the rest) and Deep thinking for the on-phone model.
+
 - Code organised into folders by job (service, ui, ai, voice, chess, games, phone, core) with docs/ARCHITECTURE.md; no behaviour change.
 
 - Games with the on-phone brain (text-only: OCR buttons as a numbered list). Code: MainActivity and CapriService split into tab/feature files (no behaviour change).

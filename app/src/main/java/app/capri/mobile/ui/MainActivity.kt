@@ -103,6 +103,7 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         freshInstall = prefs.isEmpty()
         val firstRun = Onboarding.needed(prefs.getB("firstRunDone", false), prefs.raw("provider") != null || prefs.raw("noAI") != null || prefs.getS("localModel", "").isNotEmpty() || Providers.all.indices.any { prefs.key(it).isNotEmpty() }, prefs.getI("newsSeen", 0))
+        safeNeeded = SafeMode.needed(CrashLog.recentFatal(this, SafeMode.WINDOW_MS))
         Reminders.syncPrayer(this)
         Stockfish.prepare(this)
         L.init(prefs)
@@ -1872,6 +1873,20 @@ class MainActivity : Activity() {
     internal var autoRebindTried = false
 
     // Once after an update: what is new, in a dialog (the same text lives under Settings > WHAT'S NEW).
+    internal var safeNeeded = false
+    // The app died several times in a row: offer to put the ordinary settings aside (keys and choices stay), like the PC version's recovery.
+    internal fun offerSafeMode(): Boolean {
+        if (!safeNeeded || isFinishing) return false
+        safeNeeded = false
+        android.app.AlertDialog.Builder(this)
+            .setTitle(t("Capri keeps crashing", "كابري يتعطل كل شوي"))
+            .setMessage(t("She closed on you several times in a row. I can put your ordinary settings aside (saved to a backup file) and start clean. Your keys, provider and language stay.", "سكّر عليك كذا مرة ورا بعض. أقدر أحط إعداداتك العادية على جنب (تنحفظ بملف نسخة احتياطية) وأبدأ نظيف. مفاتيحك والمزوّد واللغة تبقى."))
+            .setPositiveButton(t("START CLEAN", "ابدأ نظيف")) { _, _ -> val n = prefs.safeReset(this); CrashLog.forgetLoop(this); toast(t("Done: $n settings put aside.", "تم: $n إعداد انحطّ على جنب.")); recreate() }
+            .setNegativeButton(t("KEEP SETTINGS", "خلّ الإعدادات")) { _, _ -> CrashLog.forgetLoop(this) }
+            .show()
+        return true
+    }
+
     internal fun showNewsOnce() {
         val seen = prefs.getI("newsSeen", 0)
         val due = WhatsNew.due(seen, freshInstall)
@@ -1889,7 +1904,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        page.post { showNewsOnce() }
+        page.post { if (!offerSafeMode()) showNewsOnce() }
         page.post { sendFirstJob() }
         // switched on in settings but never connected (after an update, or a stopped service): reconnect by itself
         if (!autoRebindTried && CapriAccess.instance == null && CapriAccess.enabledInSettings(this)) {

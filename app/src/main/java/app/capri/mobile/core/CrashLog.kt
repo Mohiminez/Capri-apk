@@ -85,6 +85,8 @@ object CrashLog {
         ctx.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
+    fun forgetLoop(ctx: Context) { ctx.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().remove("times").apply() }
+
     // How many times the app died within the last windowMs. Used to stop a crash loop.
     fun recentFatal(ctx: Context, windowMs: Long): Int {
         val now = System.currentTimeMillis()

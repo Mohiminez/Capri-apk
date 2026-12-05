@@ -170,6 +170,13 @@ internal fun MainActivity.buildVoice() {
 
     // ---- 5. effects (same sliders as the desktop) ----
     val fx = section(t("EFFECTS", "المؤثرات"))
+    body(fx, t("One-press looks for her voice (these only set the sliders below, on top of the voice you picked)", "أشكال جاهزة لصوتها بضغطة (تضبط المؤشرات تحت بس، فوق الصوت اللي اخترته)"), 14f, muted)
+    for (pr in VoicePreset.all) {
+        btn(fx, (if (L.ar) pr.ar else pr.en).uppercase(), pr.key == "night") {
+            for ((k, v) in pr.values) prefs.putI(k, v)
+            toast(t("Voice look set: ", "تم ضبط الصوت: ") + (if (L.ar) pr.ar else pr.en)); showTab(tab)
+        }
+    }
     slider(fx, t("Volume % (above 100 boosts her up to 200%)", "مستوى الصوت % (فوق 100 يرفعها لين 200%)"), "ttsVolume", VoiceGain.MIN, VoiceGain.MAX, 100)
     slider(fx, t("Speed %", "السرعة %"), "ttsSpeed", 60, 160, 100)
     slider(fx, t("Pitch %", "حدّة الصوت %"), "ttsPitch", 60, 160, 100)
