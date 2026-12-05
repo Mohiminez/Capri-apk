@@ -2,7 +2,11 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
-## 0.6.1 (on-phone AI, translation, interface, instant answers)
+## 0.7 (play for me, on-phone AI, voice looks, safe mode, Discord, interface)
+
+- Home: BRAIN status card (ready / needs key / model missing). Settings cards change edge colour when opened.
+
+- UI (from real screenshots): slim folded cards with a peek line and arrow, neon bars for bond and token budget, text-style tab glyphs.
 
 - Guide: "Your own voice server" topic (OpenAI-style TTS on your PC).
 

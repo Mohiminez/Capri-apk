@@ -222,7 +222,7 @@ class MainActivity : Activity() {
         tab = i
         prefs.putI("lastTab", i)
         tabBar.removeAllViews()
-        val glyphs = listOf("\u2302", "\u2726", "\u266A", "\u263A", "\u25B6", "\u2725", "\u2630")
+        val glyphs = listOf("\u2302", "\u2726", "\u266A", "\u263A\uFE0E", "\u25B6\uFE0E", "\u2725", "\u2630")
         for ((n, name) in tabNames.withIndex()) {
             val col = LinearLayout(this)
             col.orientation = LinearLayout.VERTICAL
@@ -320,7 +320,7 @@ class MainActivity : Activity() {
                     val raw = head.tag as? String ?: continue
                     val sb = StringBuilder()
                     collectText(col, sb)
-                    out.add(SearchHit(n, tabNames[n], raw, head.text.toString().removeSuffix("  +"), sb.toString()))
+                    out.add(SearchHit(n, tabNames[n], raw, head.text.toString().removeSuffix("  +").removeSuffix("  \u25BE"), sb.toString()))
                 }
             }
         } catch (e: Throwable) {
@@ -427,20 +427,32 @@ class MainActivity : Activity() {
         if (title != null) {
             val h = heading(col, title)
             h.tag = title
+            val peek = TextView(this)
+            peek.typeface = tfBody; peek.textSize = 12f; peek.setTextColor(Night.alpha(Night.white, 120)); peek.maxLines = 1
+            peek.ellipsize = android.text.TextUtils.TruncateAt.END; peek.visibility = View.GONE
+            col.addView(peek)
             tabTitles.add(title)
             Fx.glitch(h, resources.displayMetrics.density, 120L + (page.childCount * 45L).coerceAtMost(400L), 300L)
             val base = h.text.toString()
             val key = "fold_" + title
             fun paint(folded: Boolean) {
-                h.text = base + (if (folded) "  +" else "  \u2212")
-                for (k in 1 until col.childCount) col.getChildAt(k).visibility = if (folded) View.GONE else View.VISIBLE
+                h.text = base + (if (folded) "  \u25BE" else "  \u25B4")
+                h.setTextColor(if (folded) Night.alpha(Night.rose, 235) else Night.rose)
+                for (k in 2 until col.childCount) col.getChildAt(k).visibility = if (folded) View.GONE else View.VISIBLE
+                // a closed card stays slim and says what is inside, so a tab is not a wall of empty boxes
+                col.setPadding(dp(16), if (folded) dp(10) else dp(14), dp(14), if (folded) dp(8) else dp(12))
+                h.setPadding(0, dp(2), 0, if (folded) dp(2) else dp(8))
+                var hint = ""
+                if (folded) for (k in 2 until col.childCount) { val tv = col.getChildAt(k) as? TextView; if (tv != null && tv.text.length > 6) { hint = tv.text.toString().replace("\n", " ").trim(); break } }
+                outer.background = hud(resources.displayMetrics.density, if (folded) Night.alpha(Night.cyan, 80) else Night.alpha(Night.rose, 170), 14f)
+                peek.text = hint.take(70)
+                peek.visibility = if (folded && hint.isNotEmpty()) View.VISIBLE else View.GONE
             }
             h.setOnClickListener {
                 val now = !prefs.getB(key, !open)
                 prefs.putB(key, now)
                 paint(now)
             }
-            h.setPadding(0, dp(2), 0, dp(8))
             col.post { paint(prefs.getB(key, !open)) }
         }
         return col
@@ -781,6 +793,23 @@ class MainActivity : Activity() {
         val d = resources.displayMetrics.density
         val (c1, c2) = Dash.sky(hour)
 
+        // ---- what's new in this build (so an update is visible, not hidden in a dialog) ----
+        if (!prefs.getB("newCard" + WhatsNew.VERSION, false)) {
+            val nw = section(null)
+            (nw.parent as? View)?.background = hud(d, Night.alpha(Night.cyan, 230), 14f, true, Night.alpha(Night.cyan, 45), Night.alpha(Night.rose, 40))
+            nw.setPadding(dp(14), dp(12), dp(14), dp(12))
+            nw.addView(tagLine("// NEW IN 0.7", Night.alpha(Night.cyan, 235)))
+            body(nw, t("Play for me on Home, games with the on-phone brain, neon progress bars, voice looks, Discord control, safe mode, a real STOP for the on-phone AI.", "العب عني بالرئيسية، ألعاب بالعقل المحلي، أشرطة نيون، أشكال صوت، تحكم الديسكورد، وضع إنقاذ، وإيقاف حقيقي للذكاء المحلي."), 14f, Night.white)
+            val r1 = LinearLayout(this); r1.orientation = LinearLayout.HORIZONTAL
+            fun jump(label: String, to: Int) { r1.addView(btn(null, label, false) { showTab(to) }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) }) }
+            jump(t("VOICE LOOKS", "أشكال الصوت"), 2); jump(t("ON-PHONE AI", "الذكاء المحلي"), 1)
+            nw.addView(r1)
+            val r2 = LinearLayout(this); r2.orientation = LinearLayout.HORIZONTAL
+            r2.addView(btn(null, t("EVERYTHING NEW", "كل الجديد"), true) { showNewsNow() }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            r2.addView(btn(null, t("GOT IT", "تمام")) { prefs.putB("newCard" + WhatsNew.VERSION, true); showTab(0) }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            nw.addView(r2)
+        }
+
         // ---- hero ----
         val hero = section(null)
         (hero.parent as? View)?.background = hud(d, Night.alpha(Night.rose, 230), 18f, true, c1, c2)
@@ -825,9 +854,8 @@ class MainActivity : Activity() {
         col.addView(tagLine("// HOST BOND").apply { setPadding(0, dp(8), 0, 0) })
         val charmLabel = TextView(this); charmLabel.typeface = tfBody; charmLabel.textSize = 12.5f; charmLabel.setTextColor(Night.white); charmLabel.setPadding(0, dp(2), 0, dp(2))
         col.addView(charmLabel)
-        val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        pb.max = 100; pb.progressTintList = ColorStateList.valueOf(Night.white)
-        col.addView(pb, LinearLayout.LayoutParams(-1, dp(8)))
+        val pb = HudBar(this); pb.scan = false; pb.color = Night.rose; pb.color2 = Night.cyan
+        col.addView(pb, LinearLayout.LayoutParams(-1, -2))
         row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         hero.addView(row)
         val startBtn = btn(hero, "", true) { toggleService() }
@@ -838,7 +866,7 @@ class MainActivity : Activity() {
             startBtn.text = if (on) t("STOP CAPRI", "إيقاف كابري") else t("WAKE HER UP", "صحّيها")
             val c = prefs.getI("charm", 0)
             charmLabel.text = t("Bond: ", "العلاقة: ") + Charm.label(c)
-            pb.progress = Charm.progress(c)
+            pb.percent = Charm.progress(c)
         }
 
         // ---- next prayer ----
@@ -933,6 +961,29 @@ class MainActivity : Activity() {
             }
             act(t("SETTINGS", "الإعدادات"), false) { pendingJump = t("TRANSLATE STORY GAMES", "ترجمة ألعاب القصص"); showTab(5) }
             tc.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+
+        // ---- which brain she is using ----
+        val br = section(null)
+        br.setPadding(dp(14), dp(10), dp(14), dp(10))
+        val brRow = LinearLayout(this); brRow.orientation = LinearLayout.HORIZONTAL; brRow.gravity = Gravity.CENTER_VERTICAL
+        val brText = LinearLayout(this); brText.orientation = LinearLayout.VERTICAL
+        brText.addView(tagLine("// BRAIN"))
+        val brTitle = body(brText, "", 15f, Night.white, true)
+        val brDetail = body(brText, "", 12.5f, muted)
+        brRow.addView(brText, LinearLayout.LayoutParams(0, -2, 1f))
+        brRow.addView(btn(null, t("CHANGE", "غيّر"), false) { showTab(1) })
+        br.addView(brRow)
+        refreshers.add {
+            val pi = prefs.cur
+            val local = pi == Providers.LOCAL
+            val lm = prefs.getS("localModel", "")
+            val ln = BrainStatus.of(prefs.getB("noAI", false), local, Providers.all[pi].name, if (local) lm.removeSuffix(".litertlm") else prefs.model(pi), prefs.key(pi).isNotEmpty() || (Providers.all[pi].url.isBlank() && pi != Providers.LOCAL && prefs.url(pi).isNotBlank()),
+                local && lm.isNotBlank() && LocalLlm.file(this, lm).exists(), L.ar)
+            val dot = when (ln.state) { BrainStatus.State.READY -> "\u25CF "; BrainStatus.State.OFF -> "\u25CB "; else -> "\u25B2 " }
+            brTitle.text = dot + ln.title
+            brTitle.setTextColor(when (ln.state) { BrainStatus.State.READY -> Night.cyan; BrainStatus.State.OFF -> Night.white; else -> Night.amber })
+            brDetail.text = ln.detail
         }
 
         // ---- play for me ----
@@ -1265,8 +1316,9 @@ class MainActivity : Activity() {
         btn(u, t("SAVE BUDGET", "احفظ الميزانية")) { toast(t("Saved.", "انحفظت.")); showTab(tab) }
         body(u, Spend.budgetLine(budget, today.tokens, L.ar), 14f, if (budget > 0 && Spend.percentUsed(budget, today.tokens) >= 90) Night.hot else Night.white)
         if (budget > 0) {
-            val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); pb.max = 100; pb.progress = Spend.percentUsed(budget, today.tokens)
-            u.addView(pb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(4) })
+            val pb = HudBar(this); pb.scan = false; pb.percent = Spend.percentUsed(budget, today.tokens)
+            if (pb.percent >= 90) { pb.color = Night.hot; pb.color2 = Night.hot }
+            u.addView(pb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, -2).apply { topMargin = dp(6) })
         }
         btn(u, t("RESET THE COUNTERS", "صفّر العدادات")) {
             prefs.remove("spend"); for (i in Providers.all.indices) { prefs.remove("spendP$i"); prefs.remove("quota$i") }
@@ -1892,6 +1944,11 @@ class MainActivity : Activity() {
         val due = WhatsNew.due(seen, freshInstall)
         if (seen != WhatsNew.VERSION) prefs.putI("newsSeen", WhatsNew.VERSION)
         if (!due || isFinishing) return
+        showNewsNow()
+    }
+
+    internal fun showNewsNow() {
+        if (isFinishing) return
         val tv = TextView(this); tv.text = WhatsNew.text(L.ar); tv.typeface = tfBody; tv.textSize = 14f; tv.setTextColor(text)
         tv.setPadding(dp(20), dp(8), dp(20), dp(8)); tv.setLineSpacing(0f, 1.15f)
         val sv = ScrollView(this); sv.addView(tv)

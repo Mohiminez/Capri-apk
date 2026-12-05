@@ -172,8 +172,8 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 ## Project map / خريطة المشروع
 
 <!-- AUTO:facts -->
-- Latest build: **0.6.1** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **484**
+- Latest build: **0.7** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
+- Animation clips: **30**; unit tests: **492**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
@@ -224,6 +224,7 @@ Other source files (generated):
 | `Daily.kt` | - |
 | `Dash.kt` | - |
 | `Diag.kt` | A setup report you can paste to someone when something doesn't work. Never includes keys, tokens, notes or... |
+| `DiscordCtl.kt` | - |
 | `DocText.kt` | Plain text out of the files you give her: text, markdown, csv, json, .html pages and Word (.docx) documents. |
 | `Dsp.kt` | Small audio helpers. pitchShift raises (or lowers) the voice WITHOUT changing how fast it talks. |
 | `Ears.kt` | Her own ears: records until you stop talking, then sends the clip to a Whisper-style server (Groq, OpenAI o... |
@@ -274,6 +275,7 @@ Other source files (generated):
 | `RemindTime.kt` | - |
 | `Reminders.kt` | - |
 | `Review.kt` | - |
+| `SafeMode.kt` | - |
 | `ScamCheck.kt` | A local scam / phishing check for text you share to Capri or paste ("هل هذي رسالة نصب؟", "is this a scam?"). |
 | `ServiceChess.kt` | The chess self-check |
 | `ServiceEars.kt` | Listening and the wake word |
@@ -304,6 +306,7 @@ Other source files (generated):
 | `Updater.kt` | Asks GitHub whether a newer release exists. Only reads public data; nothing about you is sent. |
 | `Util.kt` | coerceIn() throws when the range is empty (a tiny screen, a view that isn't measured yet). These two never... |
 | `VoiceGain.kt` | Her voice volume goes from 20 to 200 percent (CapriCore 1.2.2 added a boost up to 200%). Up to 100 it is th... |
+| `VoicePreset.kt` | - |
 | `WakeOnLan.kt` | Wake-on-LAN: "wake my PC" sends the magic packet (6 x FF, then the MAC 16 times) to the whole network, so a... |
 | `WhatsNew.kt` | - |
 | `WriteActivity.kt` | - |
