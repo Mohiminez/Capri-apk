@@ -4,6 +4,8 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 ## 0.6.1 (on-phone AI, translation, interface, instant answers)
 
+- Guide: "Your own voice server" topic (OpenAI-style TTS on your PC).
+
 - Voice looks (EFFECTS): Night City / Soft / Chaotic / Clean presets for the voice sliders.
 
 - Discord call control: mute / deafen / leave / open by voice or text, through accessibility.

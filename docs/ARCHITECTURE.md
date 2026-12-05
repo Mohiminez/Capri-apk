@@ -22,3 +22,6 @@ Everything lives in `app/src/main/java/app/capri/mobile/`. All files share one p
 
 ## Why Kotlin
 It is the language Android's own APIs, accessibility service, overlays and foreground services are written for. The heavy native parts already run as native code: Stockfish (C++ in `app/src/main/cpp/`) and the on-phone model engine (LiteRT-LM). A rewrite in another language would add a bridge to every Android call and gain no speed where the time is actually spent.
+
+## Moving files with GitSync
+GitSync uploads new files but never deletes old ones. When a file moves into a folder, `tools/clean_stale.sh` (run first by the build workflow) deletes the old top-level copy, so the build never sees a file twice. The repo can be tidied by hand later; the build does not depend on it.
