@@ -162,6 +162,8 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
 
+        <activity android:name=".ChatActivity" android:exported="false" android:label="Capri chat" android:windowSoftInputMode="adjustResize" />
+
         <activity android:name=".WriteActivity" android:exported="true" android:excludeFromRecents="true" android:label="Capri tools"
             android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>

@@ -71,6 +71,15 @@ object Spend {
         return Quota(rt, lt, rr, lr, (header("x-ratelimit-reset-tokens") ?: header("x-ratelimit-reset-requests") ?: "").trim().take(20), now)
     }
 
+    /** How much of the provider's own limit is left, 0..100, from its last answer; -1 when unknown or too old to mean anything (limits reset by the minute). */
+    fun quotaLeft(q: Quota?, now: Long): Int {
+        if (q == null || now - q.at > 90_000L) return -1
+        val t = if (q.remTok != null && q.limTok != null && q.limTok > 0) (q.remTok * 100 / q.limTok).toInt() else -1
+        val r = if (q.remReq != null && q.limReq != null && q.limReq > 0) (q.remReq * 100 / q.limReq).toInt() else -1
+        val known = listOf(t, r).filter { it >= 0 }
+        return if (known.isEmpty()) -1 else known.min().coerceIn(0, 100)
+    }
+
     fun quotaWrite(q: Quota) = listOf(q.remTok ?: "", q.limTok ?: "", q.remReq ?: "", q.limReq ?: "", q.reset.replace("|", ""), q.at).joinToString("|")
 
     fun quotaRead(raw: String): Quota? {

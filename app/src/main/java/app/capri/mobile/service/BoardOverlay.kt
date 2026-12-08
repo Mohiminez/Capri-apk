@@ -30,24 +30,32 @@ class BoardOverlay(ctx: Context, private val color: Int) : View(ctx) {
         }
         val a = arrow ?: return
         val x1 = a[0]; val y1 = a[1]; val x2 = a[2]; val y2 = a[3]
-        val len = Math.hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()).toFloat()
-        if (len < 4f) return
-        val ux = (x2 - x1) / len; val uy = (y2 - y1) / len
-        val w = maxOf(6f * d, cell * 0.16f)
+        if (Math.hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()) < 4.0) return
+        val st = Prefs(context)
+        val col = ArrowStyle.parseColor(st.getS("arrowColor", ""), color)
+        val w = ArrowStyle.thickness(cell, d, st.getI("arrowThick", 100))
+        val kind = st.getI("arrowHead", 0)
+        val route = st.getI("arrowRoute", 0)
+        val shaft = ArrowStyle.shaft(x1, y1, x2, y2, route)
+        val dir = ArrowStyle.endDir(shaft)
         val head = w * 2.4f
-        val bx = x2 - ux * head * 0.9f; val by = y2 - uy * head * 0.9f
-        glow.color = color; glow.alpha = 215; glow.strokeWidth = w
-        c.drawLine(x1, y1, bx, by, glow)
+        val stop = ArrowStyle.lineEnd(ArrowStyle.Pt(x2, y2), dir, head, kind)
+        val pts = shaft.dropLast(1) + ArrowStyle.Pt(stop.x, stop.y)
+        val line = Path(); line.moveTo(pts[0].x, pts[0].y); for (k in 1 until pts.size) line.lineTo(pts[k].x, pts[k].y)
+        val glowOn = st.getB("arrowGlow", true)
+        glow.color = col; glow.alpha = 215; glow.strokeWidth = w
+        glow.setShadowLayer(if (glowOn) 14f * d else 0f, 0f, 0f, col)
+        fill.setShadowLayer(if (glowOn) 14f * d else 0f, 0f, 0f, col)
+        val dash = ArrowStyle.dash(st.getI("arrowPattern", 0), w)
+        glow.pathEffect = if (dash != null) android.graphics.DashPathEffect(dash, 0f) else null
+        core.pathEffect = glow.pathEffect
+        c.drawPath(line, glow)
         core.strokeWidth = w * 0.32f; core.alpha = 230
-        c.drawLine(x1, y1, bx, by, core)
-        fill.color = color; fill.alpha = 235
-        val p = Path()
-        p.moveTo(x2, y2)
-        p.lineTo(bx - uy * head * 0.62f, by + ux * head * 0.62f)
-        p.lineTo(bx + uy * head * 0.62f, by - ux * head * 0.62f)
-        p.close()
-        c.drawPath(p, fill)
-        fill.alpha = 235
+        c.drawPath(line, core)
+        fill.color = col; fill.alpha = 235
+        val corners = ArrowStyle.head(kind, ArrowStyle.Pt(x2, y2), dir, head)
+        if (corners.isEmpty()) c.drawCircle(x2 - dir.x * head * 0.3f, y2 - dir.y * head * 0.3f, head * 0.42f, fill)
+        else { val hp = Path(); hp.moveTo(corners[0].x, corners[0].y); for (k in 1 until corners.size) hp.lineTo(corners[k].x, corners[k].y); hp.close(); c.drawPath(hp, fill) }
         c.drawCircle(x1, y1, w * 0.7f, fill)
     }
 }

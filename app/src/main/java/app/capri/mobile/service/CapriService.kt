@@ -67,6 +67,7 @@ class CapriService : Service(), Actions.Hooks {
         const val ACT_CHESS = "app.capri.mobile.CHESS"
         const val ACT_HUSK = "app.capri.mobile.HUSK"
         const val ACT_GAME = "app.capri.mobile.GAME"
+        @Volatile var lastReply = ""   // the last thing she said, so the Home card can show it
         @Volatile var liveNote = ""   // what the on-screen chip says now, for the Home card
         @Volatile var clipSaved: ((String?) -> Unit)? = null
         @Volatile var clipStopped: (() -> Unit)? = null
@@ -164,6 +165,7 @@ class CapriService : Service(), Actions.Hooks {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         prefs = Prefs(this)
         L.init(prefs)
+        Night.useFrom(prefs)
         brain = Brain(this, prefs)
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("capri", "Capri", NotificationManager.IMPORTANCE_LOW))
@@ -691,8 +693,33 @@ class CapriService : Service(), Actions.Hooks {
 
     internal fun idleOk() = !hidden && !busy && !asleep && !panelShown && !talking && screenOn && !quiet && !agent.running
 
+    /** The settings of Initiative (mode, per-hour limit, quiet hours) as the pure policy wants them. */
+    internal fun initiativeCfg(): Initiative.Cfg = Initiative.Cfg(
+        Initiative.effective(prefs.getI("initMode", -1), prefs.getB("checkin", false)), prefs.getI("initCustom", 0),
+        prefs.getB("initQuiet", true), prefs.getI("initFrom", 23 * 60), prefs.getI("initTo", 9 * 60))
+
+    internal fun initiativeWhy(): Initiative.Why {
+        val cal = java.util.Calendar.getInstance()
+        val min = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        return Initiative.decide(initiativeCfg(), System.currentTimeMillis(), min, Initiative.parseLog(prefs.getS("initLog", "")), 0L, engagedAt, !idleOk() || !brainReady())
+    }
+
     internal val checkInTask = object : Runnable {
         override fun run() {
+            try {
+                if (prefs.getI("initMode", -1) >= 0) {
+                    // new Initiative: deterministic rules first, the model only when they say go
+                    val cfg = initiativeCfg()
+                    if (cfg.mode != Initiative.Mode.OFF && initiativeWhy() == Initiative.Why.GO) {
+                        val now = System.currentTimeMillis()
+                        prefs.putS("initLog", Initiative.addLog(prefs.getS("initLog", ""), now))
+                        ask(Initiative.prompt(cfg.mode, L.ar, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), true)
+                    }
+                    h.postDelayed(this, 30_000L)
+                    return
+                }
+            } catch (e: Throwable) { CrashLog.record(this@CapriService, e, "initiative") }
+            // old behaviour (switch on, random gap from the slider) until you pick an Initiative mode
             if (prefs.getB("checkin", false) && idleOk()) {
                 ask("(They haven't spoken to you in a while. Pop in with one short line of your own. Don't ask what's up.)", true)
             }
@@ -1429,6 +1456,7 @@ class CapriService : Service(), Actions.Hooks {
     // ---- talking ----
 
     internal fun say(text: String, speak: Boolean = true) {
+        if (text.isNotBlank()) lastReply = text
         if (hidden || text.isBlank()) return
         showBubble(text, (text.length * 80L).coerceIn(5000L, 15000L))
         talking = false
@@ -1514,6 +1542,7 @@ class CapriService : Service(), Actions.Hooks {
                 }
                 null -> {}
             }
+            Workflow.handle(text, prefs.getS("skills", ""), L.ar) { prefs.putS("skills", it) }?.let { say(it, false); return }
             QuickAsks.faithOn = Faith.on(prefs)
             val quick = Skills.match(prefs.getS("skills", ""), text) ?: QuickAsks.match(text)
             if (quick != null) {
@@ -1535,7 +1564,7 @@ class CapriService : Service(), Actions.Hooks {
             when {
                 reply != null && skipNothing && reply.trim().uppercase().startsWith("NOTHING") -> settle()
                 reply != null && hiddenPrompt && reply.trim().equals("NOTHING", ignoreCase = true) -> settle()
-                reply != null -> { replaying = false; lastBrain = brain.lastUsed; say(Actions.run(this, prefs, reply, this)) }
+                reply != null -> { replaying = false; lastBrain = brain.lastUsed + (if (brain.lastRoute.isNotBlank() && prefs.getB("autoRoute", true)) "\n" + brain.lastRoute else ""); say(Actions.run(this, prefs, reply, this)) }
                 skipNothing -> settle()
                 !hiddenPrompt && OfflineQueue.isNetworkError(err) -> {
                     Diag.log("brain", err ?: "?")
@@ -1608,7 +1637,7 @@ class CapriService : Service(), Actions.Hooks {
 
     // Weather, Wikipedia and "what's playing": she fetches it, then tells you in her own words.
     override fun tool(name: String, arg: String) {
-        if ((name == "web" || name == "read" || name == "brief") && !prefs.getB("tool_web", true)) { say(L.t("Web lookups are off in my settings.", "البحث بالنت مطفي بالإعدادات."), false); return }
+        if ((name == "web" || name == "read" || name == "brief" || name == "tool") && !prefs.getB("tool_web", true)) { say(L.t("Web lookups are off in my settings.", "البحث بالنت مطفي بالإعدادات."), false); return }
         busy = true
         settle()
         showBubble("...", 90_000L, false)
@@ -1628,6 +1657,11 @@ class CapriService : Service(), Actions.Hooks {
                         sb.toString()
                     }
                     "read" -> Tools.readPage(arg)
+                    "tool" -> {
+                        val (tn, input) = WebTools.split(arg)
+                        val tool = WebTools.find(WebTools.parse(prefs.getS("webTools", "")), tn)
+                        if (tool == null) "There is no enabled tool called \"$tn\"." else Tools.readTool(tool.name, WebTools.url(tool, input))
+                    }
                     else -> Tools.nowPlaying(this)
                 }
             } catch (e: Throwable) {

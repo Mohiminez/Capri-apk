@@ -68,9 +68,10 @@ object Actions {
             }
             if (hooks != null && ((level == ASK_ALWAYS && name in controls) ||
                     (level == GUARDED && (name in asksFirst || (!userInitiated && name in setOf("playgame", "browse", "open", "remember", "wol")) || ((name == "hands" || name == "point") && !userInitiated))))) {
-                hooks.confirm(describe(name, arg)) { execute(ctx, prefs, name, arg, hooks) }
+                hooks.confirm(describe(name, arg)) { Workflow.note(name, arg); execute(ctx, prefs, name, arg, hooks) }
                 continue
             }
+            Workflow.note(name, arg)
             extra += execute(ctx, prefs, name, arg, hooks)
         }
         return strip(reply) + extra
@@ -97,7 +98,7 @@ object Actions {
         "music" to "media", "media" to "media", "discord" to "control", "volume" to "media", "health" to "device", "wol" to "device",
         "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "reminders" to "alerts", "unremind" to "alerts", "focus" to "alerts",
         "flash" to "device", "undo" to "device", "nav" to "device", "search" to "device", "copy" to "device",
-        "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "browse" to "apps", "playing" to "lookup")
+        "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "tool" to "lookup", "browse" to "apps", "playing" to "lookup")
 
     // Returns extra text to add to her reply when something went wrong.
     private fun execute(ctx: Context, prefs: Prefs, name: String, arg: String, hooks: Hooks?): String {
@@ -143,7 +144,7 @@ object Actions {
                 "remember" -> prefs.addNote(arg)
                 "do" -> hooks?.startJob(arg)
                 "look" -> hooks?.look(arg)
-                "weather", "wiki", "web", "read", "brief", "playing" -> hooks?.tool(name, arg)
+                "weather", "wiki", "web", "read", "brief", "playing", "tool" -> hooks?.tool(name, arg)
                 "browse" -> hooks?.browse(arg)
                 "flash" -> {
                     val on = !arg.lowercase().startsWith("off")

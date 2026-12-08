@@ -70,3 +70,61 @@ class AutoRouteTest {
         assertEquals(AutoRoute.Topic.CODE, AutoRoute.topic("اشرح لي هذا الكود", false))
     }
 }
+
+class AutoRouteSmartTest {
+    private val names = listOf("Gemini (free key)", "Groq (free key, very fast)", "Claude", "DeepSeek", "On this phone (offline model)")
+    private val local = 4
+    @Test fun coolingBrainIsAvoided() {
+        // Claude is the best for code but just failed: DeepSeek takes it, not the main (Groq)
+        val pick = AutoRoute.pick("fix this python bug", false, 1, names, { it != 4 }, local) { AutoRoute.Stat(cooling = it == 2) }
+        assertEquals(3, pick)
+    }
+    @Test fun mainThatIsCoolingIsLeft() {
+        val pick = AutoRoute.pick("fix this python bug", false, 2, names, { it != 4 }, local) { AutoRoute.Stat(cooling = it == 2) }
+        assertEquals(3, pick)
+    }
+    @Test fun slowBrainLosesQuickChat() {
+        // main Gemini is slow (6 s), Groq answers fast: quick chat goes to Groq
+        val pick = AutoRoute.pick("hi there", false, 0, names, { it != 4 }, local) { if (it == 0) AutoRoute.Stat(avgMs = 6000) else AutoRoute.Stat(avgMs = 600) }
+        assertEquals(1, pick)
+    }
+    @Test fun ordinaryChatStaysWithAGoodMain() {
+        val long = "tell me about the history of the roman empire and how it changed europe over the centuries please"
+        assertEquals(AutoRoute.Topic.GENERAL, AutoRoute.topic(long, false))
+        assertEquals(2, AutoRoute.pick(long, false, 2, names, { it != 4 }, local))
+    }
+    @Test fun ordinaryChatLeavesAWeakMain() {
+        val long = "tell me about the history of the roman empire and how it changed europe over the centuries please"
+        assertEquals(0, AutoRoute.pick(long, false, 1, names, { it != 4 }, local))
+    }
+    @Test fun healthTracksSpeed() {
+        val h = ProviderHealth()
+        h.ok(1, 1000); h.ok(1, 2000)
+        assertEquals(1400L, h.avgMs(1))
+        h.fail(1, 500, 0)
+        assertTrue(h.cooling(1, 1))
+        assertEquals(1400L, h.avgMs(1))
+        h.ok(1, 1000)
+        assertTrue(!h.cooling(1, 1))
+    }
+    @Test fun whyLine() {
+        assertEquals("Auto: code \u2192 Claude (instead of Groq)", AutoRoute.why(AutoRoute.Topic.CODE, "Claude", "Groq", true))
+    }
+}
+
+class QuotaRouteTest {
+    private val names = listOf("Gemini (free key)", "Groq (free key, very fast)", "Claude", "DeepSeek", "On this phone (offline model)")
+    @Test fun nearlyEmptyQuotaMovesOn() {
+        val pick = AutoRoute.pick("fix this python bug", false, 2, names, { it != 4 }, 4) { AutoRoute.Stat(quotaLeft = if (it == 2) 1 else -1) }
+        assertEquals(3, pick)
+    }
+    @Test fun plentyLeftStays() {
+        assertEquals(2, AutoRoute.pick("fix this python bug", false, 2, names, { it != 4 }, 4) { AutoRoute.Stat(quotaLeft = 80) })
+    }
+    @Test fun quotaLeftReadsHeadersAndForgetsOldOnes() {
+        val q = Spend.Quota(50L, 1000L, 9L, 10L, "", 1000L)
+        assertEquals(5, Spend.quotaLeft(q, 2000L))
+        assertEquals(-1, Spend.quotaLeft(q, 1000L + 120_000L))
+        assertEquals(-1, Spend.quotaLeft(null, 0L))
+    }
+}

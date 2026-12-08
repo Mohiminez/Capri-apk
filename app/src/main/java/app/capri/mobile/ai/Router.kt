@@ -26,26 +26,56 @@ object AutoRoute {
         return Topic.GENERAL
     }
 
-    // provider-name keywords, best first
+    // provider-name keywords, best first (every topic has a list now, so ordinary chat is judged too)
     private fun rank(tp: Topic): List<String> = when (tp) {
         Topic.CODE -> listOf("claude", "deepseek", "openai", "gemini", "xai", "nvidia", "groq")
         Topic.FAST -> listOf("groq", "cerebras", "sambanova", "gemini", "mistral")
         Topic.WRITING -> listOf("gemini", "claude", "openai", "mistral")
         Topic.LONG -> listOf("gemini", "claude", "openai")
         Topic.VISION -> listOf("gemini", "openai", "claude")
-        Topic.GENERAL -> emptyList()
+        Topic.GENERAL -> listOf("gemini", "claude", "openai", "deepseek", "mistral", "xai", "groq", "cerebras")
     }
 
-    // names: provider display names by index. ready(i): has a key/address. Returns an index.
-    fun pick(text: String, hasImage: Boolean, main: Int, names: List<String>, ready: (Int) -> Boolean, local: Int): Int {
+    /** What the app has seen of one brain lately. avgMs = 0 means nothing measured yet. */
+    class Stat(val cooling: Boolean = false, val avgMs: Long = 0L, val fails: Int = 0, val quotaLeft: Int = -1)
+
+    /** Score of one brain for a topic: how well it fits, minus trouble, plus speed where speed matters. Higher is better. */
+    fun score(name: String, tp: Topic, st: Stat): Int {
+        val n = name.lowercase()
+        val at = rank(tp).indexOfFirst { n.contains(it) }
+        var s = if (at < 0) 10 else 100 - at * 12
+        if (st.cooling) s -= 500                       // just failed: only if nothing else is left
+        s -= st.fails.coerceAtMost(3) * 8
+        // its own rate limit is nearly used up: let another one answer before it starts refusing
+        if (st.quotaLeft in 0..2) s -= 300 else if (st.quotaLeft in 3..10) s -= 40
+        if (st.avgMs > 0) {
+            val slow = (st.avgMs / 1000L).toInt()      // each second of average wait
+            s -= if (tp == Topic.FAST) slow * 9 else if (tp == Topic.LONG || tp == Topic.CODE) slow else slow * 3
+            if (tp == Topic.FAST && st.avgMs < 1500) s += 10
+        }
+        return s
+    }
+
+    // Stay with your own brain unless another one is clearly better (so it doesn't hop for nothing).
+    const val STICK = 18
+
+    /** names: provider display names by index. ready(i): has a key/address. stat(i): recent health. Returns an index. */
+    fun pick(text: String, hasImage: Boolean, main: Int, names: List<String>, ready: (Int) -> Boolean, local: Int,
+             stat: (Int) -> Stat = { Stat() }): Int {
         if (main == local) return main                     // offline stays offline
-        val order = rank(topic(text, hasImage))
-        if (order.isEmpty()) return main
-        fun at(key: String) = names.indices.firstOrNull { it != local && names[it].lowercase().contains(key) && ready(it) }
-        val mainName = names.getOrElse(main) { "" }.lowercase()
-        if (order.take(2).any { mainName.contains(it) }) return main
-        for (k in order) at(k)?.let { return it }
-        return main
+        val tp = topic(text, hasImage)
+        val cands = names.indices.filter { it != local && (it == main || ready(it)) }
+        if (cands.isEmpty()) return main
+        fun sc(i: Int) = score(names[i], tp, stat(i)) + (if (i == main) STICK else 0)
+        var best = cands.first(); var bs = Int.MIN_VALUE
+        for (i in cands) { val v = sc(i); if (v > bs || (v == bs && i == main)) { bs = v; best = i } }
+        return best
+    }
+
+    /** One line saying why, for the chat chip and the Brain card. */
+    fun why(tp: Topic, chosen: String, main: String, switched: Boolean): String {
+        val t = when (tp) { Topic.CODE -> "code"; Topic.FAST -> "quick chat"; Topic.WRITING -> "writing"; Topic.LONG -> "long text"; Topic.VISION -> "picture"; Topic.GENERAL -> "chat" }
+        return if (switched) "Auto: $t \u2192 $chosen (instead of $main)" else "Auto: $t \u2192 $chosen"
     }
 }
 

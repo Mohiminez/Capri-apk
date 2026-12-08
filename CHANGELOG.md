@@ -2,7 +2,27 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
+## 0.8 (CapriCore on the phone)
+
+- Themes: Blackwall, Amethyst, Overdrive, Cyberpunk 2077 and a custom hue, made from Night City by ThemeMath (pure, tested).
+- Exo 2 font (SIL OFL, bundled with its licence) for the English UI, with Barlow as the fallback; switch in HER.
+- Initiative: deterministic rules (preset spacing, per-hour budget, custom limit, quiet hours across midnight, 45 s after a chat, 1 min after a failure) decide before the model is asked; the model may answer NOTHING. Old "checks in" switch still works until you pick a mode.
+- CTX meter in the chat: estimated share of the reading window in use (CtxMeter, tested).
+- My web tools: `name | when | https://...{q}` lines, https only, private networks blocked, results handed back as untrusted text (WebTools, tested).
+- Chat attachments (Attach): pictures to a vision brain, text files as quoted data; limits 8 MB, binaries refused.
+- Workflows (Workflow): record, save, replay as a custom command; only replayable harmless actions; max 12 steps.
+- Chess arrow look (ArrowStyle): route, pattern, head, colour, thickness, glow.
+- Not copied: CapriCore's artwork, icon and code (GPL, separate asset rights). Features were written again for Android.
+
 ## 0.7 (play for me, on-phone AI, voice looks, safe mode, Discord, interface)
+
+- Auto brain avoids providers whose own rate limit is nearly used (Spend.quotaLeft).
+- Brain race button: all brains asked in parallel, timed, feeds auto-routing (BrainRace, tested).
+- Long chats: older messages become a free extractive recap (ContextWindow), window cut by size too; fallback order after a failure follows topic score.
+- Auto brain rebuilt: scored per message (topic fit, recent failures, measured speed), also for plain chat; own brain kept only unless another is clearly better; reason shown in the chat. Pure and tested.
+- Full in-app chat (ChatActivity): bubbles, streaming answer, saved history by day, copy, share, clear. ChatStore is pure and tested.
+
+- Home: TALK TO HER box (type, she answers on screen, reply shown in the card).
 
 - Home: BRAIN status card (ready / needs key / model missing). Settings cards change edge colour when opened.
 

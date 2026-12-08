@@ -68,7 +68,7 @@ class PanelDrawable(
 // The desktop's "Night City" palette (app/Neon.cs) and her speech-box colours (app/Talk.cs Look).
 object Night {
     fun alpha(c: Int, a: Int): Int = (c and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
-    val looks = listOf("Night City", "Black", "White", "Grey")
+    val looks = listOf("Night City", "Black", "White", "Grey", "Blackwall", "Amethyst", "Overdrive", "Cyberpunk 2077", "Custom colours")
     // The desktop's four Mainframe looks, the same 30 colours each (Neon.cs), in the same order.
     private fun g(vararg v: Int) = IntArray(v.size) { Color.rgb(v[it], v[it], v[it]) }
     private val palettes: List<IntArray> = listOf(
@@ -79,8 +79,20 @@ object Night {
     private var c = palettes[0]
     var look = 0
         private set
-    fun use(i: Int) { look = if (i in palettes.indices) i else 0; c = palettes[look] }
-    val mono get() = look != 0
+    // looks 4..7 are CapriCore-style accent themes made from Night City by ThemeMath; 8 is your own hue (set with custom())
+    private var cHue = 174; private var cSat = 84; private var cGlitch = 344
+    fun custom(hue: Int, sat: Int, glitch: Int) { cHue = ThemeMath.clampHue(hue); cSat = ThemeMath.clampSat(sat); cGlitch = ThemeMath.clampHue(glitch) }
+    fun use(i: Int) {
+        look = if (i in 0..8) i else 0
+        c = when (look) {
+            in 0..3 -> palettes[look]
+            in 4..7 -> ThemeMath.presets[look - 3].let { ThemeMath.recolorAll(palettes[0], it.hue, it.sat, it.glitch) }
+            else -> ThemeMath.recolorAll(palettes[0], cHue, cSat, cGlitch)
+        }
+    }
+    /** Reads the look (and your custom hue) from the settings. Call this instead of use(prefs...) at start-up. */
+    fun useFrom(p: Prefs) { custom(p.getI("themeHue", 174), p.getI("themeSat", 84), p.getI("themeGlitch", 344)); use(p.getI("mainframeLook", 0)) }
+    val mono get() = look in 1..3
     val ground get() = c[0]; val glow get() = c[1]; val band get() = c[2]; val rule get() = c[3]; val rose get() = c[4]
     val white get() = c[5]; val faint get() = c[6]; val field get() = c[7]; val hover get() = c[8]; val edge get() = c[10]
     val hot get() = c[11]; val cyan get() = c[12]; val deep get() = c[13]; val deepEdge get() = c[14]

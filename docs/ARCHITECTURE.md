@@ -5,7 +5,7 @@ Everything lives in `app/src/main/java/app/capri/mobile/`. All files share one p
 | Folder | What is in it |
 |---|---|
 | `service/` | The floating character (`CapriService` and its `Service*` extension files), the pill, widget, overlays, small moods and cares |
-| `ui/` | The Capri app itself: `MainActivity` plus one file per tab (`MainBrain`, `MainVoice`, `MainHands`, `MainMore`), the style kit (`Ui`, `UiKit`, `Fx`, `HudBar`), first run, what's new, the guide, her room and look |
+| `ui/` | The Capri app itself: `MainActivity` plus one file per tab (`MainBrain`, `MainVoice`, `MainHands`, `MainMore`), the style kit (`Ui`, `UiKit`, `Fx`, `HudBar`), the in-app chat (`ChatActivity`, `ChatStore`), first run, what's new, the guide, her room and look |
 | `ai/` | The brains: `Brain` (providers, fallback), the on-phone model (`Local*`, `ModelDownload`), routing, specialists, tags, modes, mods, skills |
 | `voice/` | Speaking and listening: system voice, Kokoro, Arabic voice, wake word, chimes |
 | `chess/` | Rules, engines (own engine + Stockfish), reading the board from the screen, the pilot, coach, openings |

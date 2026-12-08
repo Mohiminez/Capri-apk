@@ -24,5 +24,15 @@ Status: **Have** = built in, **Partial** = there but simpler, **PC-only** = need
 | Deep thinking | no | yes | Have: also for the on-phone model |
 | Spotify / Discord control | yes (desktop) | yes | Have: Spotify via music + media keys, Discord call buttons via accessibility |
 | Local GPU models | yes | yes | PC-only |
+| Interface themes (presets + custom hue) | no | yes | Have: Night City + 4 CapriCore-style accents + custom |
+| Exo 2 interface font | no | yes | Have (English UI) |
+| Initiative (speaks first, quiet hours, hourly limit) | partial | yes | Have: rules before the model, no screen/process watching on the phone |
+| CTX meter | no | yes | Have (estimate) |
+| User tools | no | yes (scripts) | Partial: web tools as one-line definitions, no scripts on a phone |
+| Recorded workflows / computer control | no | yes (beta) | Have for safe actions: record, save and replay by voice; jobs via the job agent |
+| Chat attachments | no | yes | Have: pictures and text files |
+| Chess arrow style | no | yes | Have: route, line, head, colour, thickness, glow |
+| 50+ interface languages | partial | yes | No: English and Arabic |
+| Character artwork, icon | own | CapriCore artwork has separate rights | Not copied |
 
 Everything marked Have is covered by unit tests except what needs a real phone (overlay, microphone, Stockfish on-device).

@@ -114,8 +114,8 @@ class MainActivity : Activity() {
             tfBold = font("Tajawal-Bold.ttf", Typeface.DEFAULT_BOLD)
         } else {
             tfMono = font("ShareTechMono-Regular.ttf", Typeface.MONOSPACE)
-            tfBody = font("BarlowSemiCondensed-Regular.ttf", Typeface.DEFAULT)
-            tfBold = font("BarlowSemiCondensed-SemiBold.ttf", Typeface.DEFAULT_BOLD)
+            tfBody = font("BarlowSemiCondensed-Regular.ttf", Typeface.DEFAULT).let { if (Exo.on(prefs)) Exo.load(assets, 420, it) else it }
+            tfBold = font("BarlowSemiCondensed-SemiBold.ttf", Typeface.DEFAULT_BOLD).let { if (Exo.on(prefs)) Exo.load(assets, 700, it) else it }
         }
         tab = prefs.getI("lastTab", 0).coerceIn(0, 6)
         window.statusBarColor = Night.ground
@@ -985,6 +985,36 @@ class MainActivity : Activity() {
             brTitle.setTextColor(when (ln.state) { BrainStatus.State.READY -> Night.cyan; BrainStatus.State.OFF -> Night.white; else -> Night.amber })
             brDetail.text = ln.detail
         }
+
+        // ---- talk to her without leaving the app ----
+        val tk = section(null)
+        tk.setPadding(dp(14), dp(10), dp(14), dp(10))
+        tk.addView(tagLine("// TALK TO HER"))
+        val tkReply = body(tk, "", 14f, Night.white)
+        tkReply.visibility = View.GONE
+        val tkBox = edit(tk, t("Type to her (she answers on your screen)", "اكتب لها (تجاوب على شاشتك)"), "") { }
+        fun sendToHer() {
+            val msg = tkBox.text.toString().trim()
+            if (msg.isEmpty()) return
+            if (!Settings.canDrawOverlays(this)) { toast(t("Allow floating over apps first.", "اسمح بالظهور فوق التطبيقات أول.")); return }
+            tkBox.setText("")
+            tkReply.text = "\u25CF " + t("thinking...", "تفكر...")
+            tkReply.setTextColor(muted); tkReply.visibility = View.VISIBLE
+            val sent = CapriService.lastReply
+            startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_SAY).putExtra("text", msg))
+            tkReply.postDelayed(object : Runnable { var n = 0; override fun run() {
+                if (!tkReply.isAttachedToWindow || ++n > 60) return
+                val r = CapriService.lastReply
+                if (r.isNotBlank() && r != sent) { tkReply.text = r.take(400); tkReply.setTextColor(Night.white); return }
+                tkReply.postDelayed(this, 1000)
+            } }, 1500)
+        }
+        tkBox.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+        tkBox.setOnEditorActionListener { _, id, _ -> if (id == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) { sendToHer(); true } else false }
+        val tkRow = LinearLayout(this); tkRow.orientation = LinearLayout.HORIZONTAL
+        tkRow.addView(btn(null, t("SEND", "أرسل"), false) { sendToHer() }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+        tkRow.addView(btn(null, t("FULL CHAT", "محادثة كاملة"), true) { startActivity(Intent(this, ChatActivity::class.java)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+        tk.addView(tkRow)
 
         // ---- play for me ----
         val playBox = section(null)

@@ -14,7 +14,7 @@ class CapriApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
-        try { Night.use(Prefs(this).getI("mainframeLook", 0))
+        try { Night.useFrom(Prefs(this))
         try { CompanionStore.applyWake(this, Prefs(this)) } catch (e: Throwable) { Swallow.note(e) } } catch (e: Throwable) { Swallow.note(e) }
     }
 }

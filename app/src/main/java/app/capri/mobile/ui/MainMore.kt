@@ -61,6 +61,14 @@ internal fun MainActivity.buildMore() {
     val sk = section(t("YOUR OWN COMMANDS", "أوامرك الخاصة"), false)
     note(sk, t("One per line:  phrase => what she does. Use {x} for the rest of the sentence. Example:\ngood morning => Morning! [[weather:Baghdad]]\nwork mode => On it. [[open:Slack]] [[music:lofi]]\nsearch {x} => Looking. [[search:{x}]]",
         "سطر لكل أمر:  العبارة => وش تسوي. استخدم {x} لبقية الجملة. مثال:\nصباح الخير => صباح النور! [[weather:Baghdad]]\nوضع الشغل => تمام. [[open:Slack]] [[music:lofi]]\nدوري {x} => أدور. [[search:{x}]]"))
+    val wt = section(t("MY WEB TOOLS", "أدواتي (ويب)"))
+    body(wt, t("Add your own lookups, one per line:  name | when she should use it | https://site/api?q={q}\nShe calls it with [[tool:name|input]] and answers from the page. https only, never your own network. A line starting with - is switched off.",
+        "أضف أدواتك، كل أداة بسطر:  الاسم | متى تستخدمها | https://موقع/api?q={q}\nتناديها بـ [[tool:name|input]] وتجاوب من الصفحة. https بس، وما تدخل على شبكتك. السطر اللي يبدأ بـ - مطفي."), 13f, muted)
+    val wtNote = body(wt, "", 12f, Night.amber)
+    fun wtCheck(v: String) { val pr = WebTools.problems(v); wtNote.text = if (pr.isEmpty()) t("${WebTools.parse(v).count { it.on }} tool(s) active", "${WebTools.parse(v).count { it.on }} أداة شغالة") else pr.joinToString("\n") }
+    edit(wt, "fx | exchange rates | https://example.com/api?q={q}", prefs.getS("webTools", ""), multiline = true) { prefs.putS("webTools", it); wtCheck(it) }
+    wtCheck(prefs.getS("webTools", ""))
+
     val skEdit = edit(sk, "phrase => answer", prefs.getS("skills", ""), multiline = true) { prefs.putS("skills", it) }
     for ((label, line) in listOf(
         t("+ Morning routine", "+ روتين الصباح") to t("good morning => Morning! [[weather:Baghdad]]", "صباح الخير => صباح النور! [[weather:Baghdad]]"),
@@ -148,7 +156,14 @@ internal fun MainActivity.buildBehavior() {
     body(look, t("Theme", "الثيم"), 14f, muted)
     spin(look, Themes.names, prefs.getI("theme", 0)) { prefs.putI("theme", it); prefs.putS("modAccent", ""); showTab(3) }
     body(look, t("App colours (Mainframe look)", "ألوان التطبيق (مثل المين فريم)"), 14f, muted)
-    spin(look, Night.looks, prefs.getI("mainframeLook", 0)) { if (it != Night.look) { prefs.putI("mainframeLook", it); Night.use(it); recreate() } }
+    spin(look, Night.looks, prefs.getI("mainframeLook", 0)) { if (it != Night.look) { prefs.putI("mainframeLook", it); Night.useFrom(prefs); recreate() } }
+    if (prefs.getI("mainframeLook", 0) == 8) {
+        slider(look, t("Custom accent hue", "لون الثيم المخصص (الدرجة)"), "themeHue", 0, 359, 174)
+        slider(look, t("Custom accent strength", "قوة اللون"), "themeSat", 35, 100, 84)
+        slider(look, t("Custom glitch hue", "لون الغلتش"), "themeGlitch", 0, 359, 344)
+        btn(look, t("APPLY COLOURS", "طبّق الألوان"), false) { Night.useFrom(prefs); recreate() }
+    }
+    toggle(look, t("Exo 2 font, like CapriCore (English UI, applies next start)", "خط Exo 2 مثل CapriCore (للواجهة الإنجليزية، يتطبّق عند التشغيل الجاي)"), "exoFont", true)
     toggle(look, t("She dances when music is playing", "ترقص لما تشتغل موسيقى"), "dance", true)
     toggle(look, t("Mini music player (needs notification access)", "مشغّل موسيقى صغير (يحتاج صلاحية الإشعارات)"), "miniPlayer", true)
     toggle(look, t("Glitch-in intro when she wakes up", "مقدمة قلتش لما تصحى"), "intro", true)
@@ -227,6 +242,17 @@ internal fun MainActivity.buildBehavior() {
     toggle(life, t("She gets jealous when I open another AI app", "تغار لما أفتح تطبيق ذكاء اصطناعي ثاني"), "jealous", true)
     toggle(life, t("Glitch in when she starts: crimson tendrils tear out behind her", "تشويش عند التشغيل: خيوط حمراء تتمزق من وراها"), "glitchTendrils", true)
     toggle(life, t("She checks in on me now and then (uses your key)", "تطمّن علي من وقت لوقت (تستهلك مفتاحك)"), "checkin", false)
+    body(life, t("INITIATIVE: when she may speak first", "المبادرة: متى تحچي قبلك"), 14f, muted)
+    spin(life, listOf(t("Like the old switch above", "مثل المفتاح القديم فوق"), t("Occasional (every 6+ min, max 10/hour)", "أحياناً (كل ٦ دقايق+، أقصى ١٠ بالساعة)"), t("Conversational (every 2+ min, max 30/hour)", "حواري (كل دقيقتين+، أقصى ٣٠ بالساعة)"), t("Off", "مطفية")),
+        when (prefs.getI("initMode", -1)) { -1 -> 0; 1 -> 1; 2 -> 2; else -> 3 }) { prefs.putI("initMode", when (it) { 0 -> -1; 1 -> 1; 2 -> 2; else -> 0 }); showTab(3) }
+    slider(life, t("Her own limit per hour (0 = use the mode)", "حدك الخاص بالساعة (0 = حسب النمط)"), "initCustom", 0, 30, 0)
+    toggle(life, t("Quiet hours (23:00 to 09:00): she never speaks first", "ساعات هدوء (11 بالليل لين 9 الصبح): ما تحچي قبلك"), "initQuiet", true)
+    run {
+        val cal = java.util.Calendar.getInstance()
+        val cfg = Initiative.Cfg(Initiative.effective(prefs.getI("initMode", -1), prefs.getB("checkin", false)), prefs.getI("initCustom", 0), prefs.getB("initQuiet", true), prefs.getI("initFrom", 23 * 60), prefs.getI("initTo", 9 * 60))
+        val why = Initiative.decide(cfg, System.currentTimeMillis(), cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE), Initiative.parseLog(prefs.getS("initLog", "")), 0L, 0L, false)
+        body(life, t("Right now: ", "الحين: ") + Initiative.status(why, L.ar), 13f, muted)
+    }
     toggle(life, t("Mischief mode: harmless fake glitches now and then", "وضع الشقاوة: مقالب وهمية بريئة من وقت لوقت"), "mischief", false)
     toggle(life, t("Hologram: she can't be touched, taps go through (restart her)", "هولوغرام: ما تنلمس والضغطات تمرّ من خلالها (أعد تشغيلها)"), "hologram", false)
     toggle(life, t("Start with the phone", "تشتغل مع تشغيل الجوال"), "autostart", false)

@@ -172,8 +172,8 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 ## Project map / خريطة المشروع
 
 <!-- AUTO:facts -->
-- Latest build: **0.7** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **492**
+- Latest build: **0.8** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
+- Animation clips: **30**; unit tests: **573**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
@@ -204,22 +204,30 @@ Other source files (generated):
 | `Along.kt` | - |
 | `ApiErrors.kt` | What to do with a failed model call, and how to say it: busy servers (503 "high demand") are waited out and... |
 | `ArabicTts.kt` | An Arabic voice that runs on the phone with no key and no internet once downloaded: Meta's MMS-TTS Arabic (... |
+| `ArrowStyle.kt` | - |
 | `Asides.kt` | - |
+| `Attach.kt` | - |
 | `AutoModes.kt` | Automatic modes: she changes mode by herself when your day changes (you open Maps, a meeting app, the batte... |
 | `BoardOverlay.kt` | A see-through layer over the other app's board: a neon arrow for the best move and, if wanted, an outline a... |
+| `BrainRace.kt` | - |
+| `BrainStatus.kt` | - |
 | `BrowserActivity.kt` | Her own browser. Open a site or a search (she can do it too: [[browse:...]]), then "ASK CAPRI" sends the wo... |
 | `BubbleText.kt` | Text rules of the speech bubble, moved out of CapriService so they can be unit tested. |
 | `Calc.kt` | - |
 | `Care.kt` | - |
 | `ChairEmote.kt` | Her secret chair emote from the desktop (drawings by Qewiw): she sweeps into a chair, turns to you, and fad... |
 | `Chaos.kt` | A harmless fake glitch over the whole screen for a moment: scanlines, colour bars and a "hacked" note. It n... |
+| `ChatActivity.kt` | - |
+| `ChatStore.kt` | - |
 | `ChimePlayer.kt` | - |
 | `Chimes.kt` | - |
 | `CinemaIntro.kt` | Which start-up intro to play. Pure and unit tested. The two cinematic ones ("peek" and "close") are the ful... |
 | `ClipRecorder.kt` | "Clip my games", from the desktop: she keeps recording the last half minute of your screen, and "clip that"... |
 | `Coach.kt` | - |
+| `ContextWindow.kt` | - |
 | `CrashLog.kt` | - |
 | `Crisis.kt` | - |
+| `CtxMeter.kt` | - |
 | `CustomLook.kt` | A ".capri" look: a zip made by the desktop app's look editor, with one PNG sheet per animation (sprites/idl... |
 | `Daily.kt` | - |
 | `Dash.kt` | - |
@@ -228,6 +236,7 @@ Other source files (generated):
 | `DocText.kt` | Plain text out of the files you give her: text, markdown, csv, json, .html pages and Word (.docx) documents. |
 | `Dsp.kt` | Small audio helpers. pitchShift raises (or lowers) the voice WITHOUT changing how fast it talks. |
 | `Ears.kt` | Her own ears: records until you stop talking, then sends the clip to a Whisper-style server (Groq, OpenAI o... |
+| `Exo.kt` | - |
 | `Extras.kt` | "Ask Capri" in the text-selection menu and in the Share sheet: select anything, anywhere, and she explains... |
 | `Faith.kt` | Capri is for everyone, so the Islamic features (prayer times, qibla, Hijri date, prayer reminders) are an o... |
 | `FastCapture.kt` | Fast eyes for games. Accessibility screenshots are limited to about one a second; a screen-capture stream g... |
@@ -240,6 +249,7 @@ Other source files (generated):
 | `Husk.kt` | "Husk mode" from the desktop: she becomes the body of Claude Code while it works. A coding agent (Claude Co... |
 | `ImageTranslateActivity.kt` | - |
 | `Info.kt` | Plain answers about the phone that need no AI and no internet. |
+| `Initiative.kt` | - |
 | `InkView.kt` | Draws her pink ink over the whole screen (touches pass through; the window is not touchable). Shapes are on... |
 | `L.kt` | Tiny two-language helper: t("English", "العربية"). |
 | `Lens.kt` | - |
@@ -295,6 +305,7 @@ Other source files (generated):
 | `TextPlay.kt` | - |
 | `TextTargets.kt` | What to do with the words a game's screen shows. The game surface has no accessibility buttons, so a model... |
 | `TextTools.kt` | - |
+| `ThemeMath.kt` | - |
 | `ToolCalls.kt` | Native tool calls (experimental, off by default): instead of asking the model to write [[open:spotify]] ins... |
 | `Tools.kt` | Things she can look up or do without a brain: free public APIs (no keys) and small phone controls. |
 | `TransMemory.kt` | - |
@@ -308,7 +319,9 @@ Other source files (generated):
 | `VoiceGain.kt` | Her voice volume goes from 20 to 200 percent (CapriCore 1.2.2 added a boost up to 200%). Up to 100 it is th... |
 | `VoicePreset.kt` | - |
 | `WakeOnLan.kt` | Wake-on-LAN: "wake my PC" sends the magic packet (6 x FF, then the MAC 16 times) to the whole network, so a... |
+| `WebTools.kt` | - |
 | `WhatsNew.kt` | - |
+| `Workflow.kt` | - |
 | `WriteActivity.kt` | - |
 <!-- /AUTO:files -->
 
@@ -318,4 +331,4 @@ Based on **Capri** by Lachy — <https://github.com/lachydotmcg/capri-desktop>; 
 
 **Stockfish 16 and 11** (GPL-3, `app/src/main/cpp/stockfish16/COPYING.txt` and `stockfish/COPYING.txt`; network from official-stockfish/networks) are bundled. GPL-3 and PolyForm Noncommercial do not combine for a public release: for personal use it does not matter; before publishing the APK, either settle the licence or build with `-PwithStockfish=false`.
 
-Fonts: Share Tech Mono, Barlow, Tajawal (SIL OFL). Not approved or endorsed by CD PROJEKT RED, the anime's rights holders or its voice actors.
+Fonts: Share Tech Mono, Barlow, Tajawal, Exo 2 (SIL OFL). Not approved or endorsed by CD PROJEKT RED, the anime's rights holders or its voice actors.

@@ -129,6 +129,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         if (!isLocal()) {
             val notes = Memory.recall(prefs.getS("notes", ""), query, 1500).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
             if (notes.isNotBlank()) sb.append("\nWhat you remember about them:\n").append(notes)
+            sb.append(WebTools.promptLine(WebTools.parse(prefs.getS("webTools", ""))))
             sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
             sb.append("\nFor them it is ").append(SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date()))
                 .append(". Only bring up the time if they ask.")
@@ -158,14 +159,18 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             return
         }
         if (!hidden) history.add(Msg("user", text, System.currentTimeMillis()))
-        val past = (if (hidden) history.toList() else history.dropLast(1)).takeLast(Limits.memory(prefs.getI("memoryLen", 1), isLocal()))
+        val pool = (if (hidden) history.toList() else history.dropLast(1)).map { ContextWindow.M(it.role, it.text) }
+        val win = ContextWindow.split(pool, Limits.memory(prefs.getI("memoryLen", 1), isLocal()), if (isLocal()) 3000 else 24000)
+        val past = win.recent.map { Msg(it.role, it.text, 0L) }
+        // what fell out of the window is not forgotten: a short recap rides along (online brains only; the phone model has a small window)
+        val recap = if (hidden || isLocal()) "" else ContextWindow.digest(win.older).let { if (it.isEmpty()) "" else "\n\n$it" }
         Thread {
             try {
                 val stamp = longArrayOf(0L)
                 val onDelta: ((String) -> Unit)? = onPartial?.let { cb -> { full: String -> val n = System.currentTimeMillis(); if (n - stamp[0] > 120) { stamp[0] = n; main.post { cb(full) } } } }
                 // A small on-phone model can't carry the extra reference text, and it would change the instructions every message: give it a trimmed copy with the message instead.
                 localExtra = if (isLocal() && !hidden) (Knowledge.context(ctx, text) + Guide.context(text)).trim().take(700) else ""
-                val reply = complete(system(text) + (if (hidden || isLocal()) "" else Knowledge.context(ctx, text) + Guide.context(text) + Specialists.context(text, image != null, prefs.getB("agents", true))), past, text, image, route(text, image != null), onDelta)
+                val reply = complete(system(text) + recap + (if (hidden || isLocal()) "" else Knowledge.context(ctx, text) + Guide.context(text) + Specialists.context(text, image != null, prefs.getB("agents", true))), past, text, image, route(text, image != null), onDelta, if (prefs.getB("autoRoute", true)) AutoRoute.topic(text, image != null) else null)
                 main.post {
                     if (remember && !reply.trim().uppercase().startsWith("NOTHING")) {
                         history.add(Msg("assistant", Actions.strip(reply), System.currentTimeMillis()))
@@ -200,12 +205,14 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
     }
 
     // The provider you chose first. When it's rate-limited or down, the next one you have a key for takes over.
-    private fun chain(first: Int): List<Int> {
+    private fun chain(first: Int, tp: AutoRoute.Topic? = null): List<Int> {
         val out = arrayListOf(first)
         // Offline stays offline: no online brain is tried unless you turned that on.
         if (first == Providers.LOCAL && !prefs.getB("localToCloud", false)) return out
         if (prefs.getB("fallback", true)) {
-            for (i in Providers.all.indices) if (i != first && i != Providers.LOCAL && ready(i)) out.add(i)
+            val rest = Providers.all.indices.filter { it != first && it != Providers.LOCAL && ready(it) }
+            // when one fails, the next in line is the best for this kind of message, not just the next in the list
+            out.addAll(if (tp == null) rest else rest.sortedByDescending { AutoRoute.score(Providers.all[it].name, tp, AutoRoute.Stat(false, health.avgMs(it), health.fails(it))) })
             if (first != Providers.LOCAL && prefs.getB("offlineFallback", true) && ready(Providers.LOCAL)) out.add(Providers.LOCAL)
         }
         return out
@@ -216,25 +223,50 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
     private val health get() = Health.shared
     object Health { val shared = ProviderHealth() }
 
+    /** One tiny question to one specific brain (no fallback), timed. Feeds the speed the auto brain uses. Blocks: never on the main thread. */
+    fun probe(i: Int): RaceResult {
+        val name = Providers.all[i].name
+        val t0 = System.currentTimeMillis()
+        return try {
+            val out = remote(i, "Reply with one word.", emptyList(), "Say hi.", null, null)
+            if (out.isBlank()) throw Exception("empty answer")
+            val ms = System.currentTimeMillis() - t0
+            health.ok(i, ms)
+            RaceResult(name, ms, null)
+        } catch (e: Throwable) {
+            health.fail(i, (e as? HttpErr)?.code ?: 0, System.currentTimeMillis())
+            RaceResult(name, 0, ApiErrors.clean(e, false))
+        }
+    }
+
+    /** The brains that have a key or address and can be asked online. */
+    fun onlineReady(): List<Int> = Providers.all.indices.filter { it != Providers.LOCAL && ready(it) }
+
     // Your fast brain wins for short chat when you set one; otherwise, with auto on, the best ready provider for the topic.
     private fun route(text: String, hasImage: Boolean): Int {
         if (prefs.cur == Providers.LOCAL && !prefs.getB("localToCloud", false)) return prefs.cur   // offline stays offline
         val fast = prefs.getI("fastProvider", -1)
         if (fast >= 0) return Router.pick(text, prefs.cur, fast, hasImage)
         if (!prefs.getB("autoRoute", true)) return prefs.cur
-        return AutoRoute.pick(text, hasImage, prefs.cur, Providers.all.map { it.name }, { ready(it) }, Providers.LOCAL)
+        val now = System.currentTimeMillis()
+        val pick = AutoRoute.pick(text, hasImage, prefs.cur, Providers.all.map { it.name }, { ready(it) }, Providers.LOCAL,
+            { AutoRoute.Stat(health.cooling(it, now), health.avgMs(it), health.fails(it), Spend.quotaLeft(Spend.quotaRead(prefs.getS("quota$it", "")), now)) })
+        lastRoute = AutoRoute.why(AutoRoute.topic(text, hasImage), Providers.all[pick].name, Providers.all.getOrNull(prefs.cur)?.name ?: "", pick != prefs.cur)
+        return pick
     }
+    @Volatile var lastRoute = ""
 
-    private fun complete(sys: String, past: List<Msg>, user: String, image: String?, first: Int = prefs.cur, onDelta: ((String) -> Unit)? = null): String {
+    private fun complete(sys: String, past: List<Msg>, user: String, image: String?, first: Int = prefs.cur, onDelta: ((String) -> Unit)? = null, tp: AutoRoute.Topic? = null): String {
         var firstErr: Throwable? = null
-        for (i in health.order(chain(first), System.currentTimeMillis())) {
+        for (i in health.order(chain(first, tp), System.currentTimeMillis())) {
             try {
+                val t0 = System.currentTimeMillis()
                 lastReal.set(null); lastQuota.set(null)
                 val raw = if (i == Providers.LOCAL) local(sys, past, user, onDelta) else remote(i, sys, past, user, image, onDelta)
                 val out = raw.replace(Regex("(?s)<think>.*?</think>"), "").trim()
                 if (out.isEmpty()) throw Exception("the model sent an empty answer")
                 lastUsed = Providers.all[i].name
-                health.ok(i)
+                health.ok(i, System.currentTimeMillis() - t0)
                 if (i != Providers.LOCAL) recordUse(i, sys.length + past.sumOf { it.text.length } + user.length + (if (image != null) 1500 else 0), out.length)
                 return out
             } catch (e: Throwable) {

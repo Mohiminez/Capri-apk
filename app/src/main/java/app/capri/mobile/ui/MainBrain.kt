@@ -195,6 +195,21 @@ internal fun MainActivity.buildBrain() {
         }
     }
 
+    btn(test, t("RACE ALL MY BRAINS (find the fastest)", "سباق كل عقولي (اعرف الأسرع)"), false) {
+        val b = Brain(this, prefs)
+        val ids = b.onlineReady()
+        if (ids.isEmpty()) { toast(t("No online brain is set up.", "ما عندك عقل أونلاين جاهز.")) } else {
+            toast(t("Racing ${ids.size} brains...", "سباق ${ids.size} عقول..."))
+            Thread {
+                val res = java.util.Collections.synchronizedList(ArrayList<RaceResult>())
+                val ts = ids.map { i -> Thread { res.add(b.probe(i)) }.also { it.start() } }
+                ts.forEach { try { it.join(45_000) } catch (e: Exception) { Swallow.note(e) } }
+                val msg = BrainRace.summary(res.toList(), L.ar)
+                runOnUiThread { android.app.AlertDialog.Builder(this).setTitle(t("Brain race", "سباق العقول")).setMessage(msg + "\n\n" + t("The auto brain now knows who is fast.", "العقل التلقائي الحين يعرف مين السريع.")).setPositiveButton("OK", null).show() }
+            }.start()
+        }
+    }
+
     val r = section(t("NEVER GO SILENT", "ما تسكت أبداً"), false)
     toggle(r, t("When one provider fails, switch to another that has a key", "إذا تعطّل مزوّد، انتقل لمزوّد ثاني عندك له مفتاح"), "fallback", true)
     toggle(r, t("Use the offline model as a last resort", "استخدم الموديل المحلي كحل أخير"), "offlineFallback", true)
@@ -217,6 +232,19 @@ internal fun MainActivity.buildGames() {
     toggle(play, t("Fast eyes: watch the game live through screen capture (asks Android once per game; frames stay in memory)", "عيون سريعة: تراقب اللعبة مباشرة عبر تصوير الشاشة (يسأل أندرويد مرة لكل لعبة؛ الصور بالذاكرة فقط)"), "fastEyes", true)
     toggle(play, t("Read the words on the game screen on the phone (needs Android 11 or newer; English menus)", "تقرأ الكلمات على شاشة اللعبة داخل الجوال (أندرويد 11 وفوق؛ قوائم إنجليزية)"), "gameOcr", true)
     toggle(play, t("Press obvious safe buttons herself (Continue, Play again, Skip, Ready...) without asking the model", "تضغط الأزرار الواضحة الآمنة بنفسها (Continue وPlay again وSkip وReady...) بدون ما تسأل النموذج"), "autoMenus", true)
+
+    val ar = section(t("CHESS ARROW LOOK", "شكل سهم الشطرنج"), false)
+    note(ar, t("How the best-move arrow is drawn on the board (like CapriCore's arrow settings). Applies to the next arrow.", "كيف ينرسم سهم أفضل نقلة على الرقعة (مثل إعدادات السهم بـ CapriCore). يتطبق على السهم الجاي."))
+    body(ar, t("Route", "المسار"), 14f, muted)
+    spin(ar, ArrowStyle.routes, prefs.getI("arrowRoute", 0)) { prefs.putI("arrowRoute", it) }
+    body(ar, t("Line", "الخط"), 14f, muted)
+    spin(ar, ArrowStyle.patterns, prefs.getI("arrowPattern", 0)) { prefs.putI("arrowPattern", it) }
+    body(ar, t("Head", "الرأس"), 14f, muted)
+    spin(ar, ArrowStyle.heads, prefs.getI("arrowHead", 0)) { prefs.putI("arrowHead", it) }
+    body(ar, t("Colour", "اللون"), 14f, muted)
+    spin(ar, ArrowStyle.colours.map { it.first }, ArrowStyle.colours.indexOfFirst { it.second == prefs.getS("arrowColor", "") }.coerceAtLeast(0)) { prefs.putS("arrowColor", ArrowStyle.colours[it].second) }
+    slider(ar, t("Thickness (%)", "السماكة (%)"), "arrowThick", 50, 200, 100)
+    toggle(ar, t("Glow", "توهج"), "arrowGlow", true)
 
     val clips = section(t("GAME CLIPS", "مقاطع الألعاب"))
     note(clips, t("She keeps your last ~30 seconds of screen in memory-light pieces. Say \"clip that\" to save it to Movies/Capri. No sound is recorded.", "تحتفظ بآخر ٣٠ ثانية من شاشتك. قل \"سجلي المقطع\" لحفظها في Movies/Capri. بدون صوت."))

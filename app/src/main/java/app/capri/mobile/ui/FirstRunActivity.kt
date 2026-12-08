@@ -57,7 +57,7 @@ class FirstRunActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         L.init(prefs)
-        Night.use(prefs.getI("mainframeLook", 0))
+        Night.useFrom(prefs)
         loadFonts()
         window.statusBarColor = Night.ground
         window.navigationBarColor = Night.ground
@@ -118,7 +118,7 @@ class FirstRunActivity : Activity() {
 
     private fun loadFonts() {
         if (L.ar) { tfBody = font("Tajawal-Regular.ttf", Typeface.DEFAULT); tfMono = tfBody; tfBold = font("Tajawal-Bold.ttf", Typeface.DEFAULT_BOLD) }
-        else { tfMono = font("ShareTechMono-Regular.ttf", Typeface.MONOSPACE); tfBody = font("BarlowSemiCondensed-Regular.ttf", Typeface.DEFAULT); tfBold = font("BarlowSemiCondensed-SemiBold.ttf", Typeface.DEFAULT_BOLD) }
+        else { tfMono = font("ShareTechMono-Regular.ttf", Typeface.MONOSPACE); tfBody = font("BarlowSemiCondensed-Regular.ttf", Typeface.DEFAULT).let { if (Exo.on(prefs)) Exo.load(assets, 420, it) else it }; tfBold = font("BarlowSemiCondensed-SemiBold.ttf", Typeface.DEFAULT_BOLD) }
     }
 
     // ---------- small pieces ----------
