@@ -1730,21 +1730,24 @@ class MainActivity : Activity() {
     }
 
     internal fun companions(parent: LinearLayout) {
-        val box = section(t("COMPANIONS", "الرفقاء"))
+        val box = section(t("CHARACTERS", "الشخصيات"))
         note(box, t("A companion is a different character to talk to: its own name, personality, greetings and wake names. Her safety lines still apply, and a pack is data only. On the phone her picture stays Capri. Packs made on the PC (.capri-companion) work here too.",
             "الرفيق شخصية ثانية تحكي وياها: اسمها وشخصيتها وتحياتها وأسماء النداء. خطوط الأمان تبقى شغالة والحزمة بيانات فقط. على الجوال شكلها يبقى كابري. حزم البيسي (.capri-companion) تشتغل هنا بعد."))
         val wornPack = CompanionStore.worn(this, prefs)
+        note(box, t("Each character keeps its own chat and notes: what you tell one, the others never read. Switching saves the one you leave and brings back the one you pick.", "كل شخصية تحتفظ بمحادثتها وملاحظاتها: اللي تقوله لوحدة ما تقرأه الثانية. التبديل يحفظ اللي تتركها ويرجع اللي تختارها."))
+        if (!Characters.JOHNNY_READY) body(box, t("COMING SOON: Johnny, a second character with his own personality. Being finished.", "قريباً: جوني، شخصية ثانية بشخصيتها. قيد التجهيز."), 14f, Night.rose)
+        if (wornPack != null) body(box, t("CAPRI (default)", "كابري (الأساسية)"), 14f, Night.white)
         note(box, if (wornPack == null) t("Now: Capri herself.", "الحين: كابري نفسها.") else t("Now: ", "الحين: ") + wornPack.name)
-        if (wornPack != null) btn(box, t("BACK TO CAPRI", "ارجع كابري")) { prefs.putS("companion", ""); CompanionStore.applyWake(this, prefs); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
+        if (wornPack != null) btn(box, t("BACK TO CAPRI", "ارجع كابري")) { CharacterSetup.wear(this, prefs, ""); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
         for (p in CompanionStore.installed(this)) {
             body(box, p.name + (if (p.about.isNotEmpty()) " \u2014 " + p.about else ""), 14f, Night.white)
             if (wornPack?.id != p.id) btn(box, t("WEAR ", "البس ") + p.name) {
-                prefs.putS("companion", p.id); CompanionStore.applyWake(this, prefs)
+                CharacterSetup.wear(this, prefs, p.id)
                 toast(p.name + t(" is here instead of Capri.", " بدل كابري.")); showTab(tab)
             }
             btn(box, t("SAVE ", "احفظ ") + p.name + t(" TO DOWNLOADS", " بالتنزيلات")) { exportCompanion(p) }
             btn(box, t("REMOVE ", "احذف ") + p.name) {
-                if (wornPack?.id == p.id) { prefs.putS("companion", ""); CompanionStore.applyWake(this, prefs) }
+                if (wornPack?.id == p.id) { CharacterSetup.wear(this, prefs, "") }
                 CompanionStore.delete(this, p.id); showTab(tab)
             }
         }
@@ -1802,7 +1805,7 @@ class MainActivity : Activity() {
                     val json = Companions.json(n, wake.text.toString().split(',', '\u060C').map { it.trim() }.filter { it.isNotEmpty() }, g.map { it.text.toString().trim() }, 2, 1.1)
                     val p = Companions.parse(json, personality)
                     CompanionStore.save(this, p, json, personality)
-                    prefs.putS("companion", p.id); CompanionStore.applyWake(this, prefs)
+                    CharacterSetup.wear(this, prefs, p.id)
                     toast(p.name + t(" is here instead of Capri.", " بدل كابري.")); showTab(tab)
                 } catch (e: Companions.Bad) { toast(e.message ?: "") }
             }.show()
@@ -1839,7 +1842,7 @@ class MainActivity : Activity() {
         for (m in mods) row(t("SETTINGS MOD", "مود إعدادات"), m.title(L.ar), if (m.id == act) t("ON", "شغّال") else "") { if (m.id == act) Mods.disable(prefs); Mods.delete(this, m.id) }
         for (s in skins) row(if (s.accessory) t("ACCESSORY", "إكسسوار") else t("SKIN", "سكن"), s.name, if (s.id in onSkins) t("ON", "شغّال") else "") { Skins.remove(this, prefs, s.id) }
         for (p in packs) row(t("COMPANION", "رفيق"), p.name, if (worn?.id == p.id) t("WORN", "ملبوس") else "") {
-            if (worn?.id == p.id) { prefs.putS("companion", ""); CompanionStore.applyWake(this, prefs) }
+            if (worn?.id == p.id) { CharacterSetup.wear(this, prefs, "") }
             CompanionStore.delete(this, p.id)
         }
         if (mods.size + skins.size + packs.size > 1) btn(box, t("REMOVE EVERYTHING THAT IS OFF", "احذف كل اللي مو شغّال")) {
@@ -2027,6 +2030,14 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 99) { recreate(); return }
+        if (requestCode == 31) {
+            val u = if (resultCode == RESULT_OK) data?.data else null
+            if (u != null) {
+                try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (e: Exception) { Swallow.note(e) }
+                prefs.putS("codeTree", u.toString()); toast(t("Project folder saved.", "انحفظ مجلد المشروع.")); showTab(tab)
+            }
+            return
+        }
         if (requestCode == 77) {
             val u = if (resultCode == RESULT_OK) data?.data else null
             if (u != null) startActivity(Intent(this, ImageTranslateActivity::class.java).setAction(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

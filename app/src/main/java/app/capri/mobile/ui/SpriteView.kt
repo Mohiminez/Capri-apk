@@ -219,7 +219,7 @@ class SpriteView(ctx: Context) : View(ctx) {
         when (name) {
             "heart" -> for (i in 0 until 7) puffs.add(Puff(now + i * 170L, "\u2665", if (i % 2 == 0) pink else red, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 6, 1800, 0.5f))
             "sleep" -> for (i in 0 until 3) puffs.add(Puff(now + i * 600L, if (i == 2) "Z" else "z", Color.parseColor("#5EF0F6"), 0.5f + i * 0.15f, i.toFloat(), 2200, 0.35f))
-            "glitch" -> glitchUntil = now + 900
+            "glitch", "glitchbg" -> if (glitchPower > 0f && (name == "glitchbg" || glitchBursts) && GlitchMath.allowed(now, lastGlitch)) { lastGlitch = now; glitchUntil = now + (900 * (0.5f + glitchPower / 2)).toLong() }
             "star" -> for (i in 0 until 6) puffs.add(Puff(now + i * 140L, if (i % 2 == 0) "\u2726" else "\u2605", Color.parseColor("#FCEE0A"), rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 6, 1500, 0.5f))
             "surprise" -> { puffs.add(Puff(now, "!", Color.parseColor("#FCEE0A"), 0.1f, 1f, 1100, 0.25f)); puffs.add(Puff(now + 120, "!", Color.parseColor("#E84246"), -0.2f, 2f, 1100, 0.25f)) }
             "question" -> puffs.add(Puff(now, "?", Color.parseColor("#5EF0F6"), 0.1f, 1f, 1500, 0.3f))
@@ -229,6 +229,17 @@ class SpriteView(ctx: Context) : View(ctx) {
         invalidate()
     }
     private var glitchUntil = 0L
+    private var lastGlitch = 0L
+    // 0 = no glitch at all (set from her settings), 1 = full
+    @Volatile var glitchPower = 1f
+    @Volatile var glitchBursts = true
+    private var echoFrom = 0L
+    private var echoUntil = 0L
+    private var echoN = 0
+    private val echoPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    // Sandevistan look: a row of fading copies trailing behind her for a moment.
+    fun afterimages(n: Int, ms: Long) { val now = SystemClock.uptimeMillis(); echoFrom = now; echoUntil = now + ms; echoN = n; invalidate() }
 
     // Reloads her art (after her colors change).
     fun reload() {
@@ -314,9 +325,17 @@ class SpriteView(ctx: Context) : View(ctx) {
         if (flip) { canvas.save(); canvas.scale(-1f, 1f, width / 2f, height / 2f) }
         if (glitchFx || now < glitchUntil) {
             val step = (now / 70) % 9
-            val dx = (step - 4) * 384 * k * 0.006f
+            val dx = (step - 4) * 384 * k * 0.006f * glitchPower
             canvas.save(); canvas.translate(-dx, 0f); canvas.drawBitmap(c.bmp, src, dst, ghostA); canvas.restore()
             canvas.save(); canvas.translate(dx, 0f); canvas.drawBitmap(c.bmp, src, dst, ghostB); canvas.restore()
+        }
+        if (now < echoUntil && echoN > 0) {
+            val life = ((echoUntil - now).toFloat() / (echoUntil - echoFrom).coerceAtLeast(1)).coerceIn(0f, 1f)
+            val gap = 384 * k * 0.07f * (if (flip) -1f else 1f)
+            for (g in echoN downTo 1) {
+                echoPaint.alpha = (150 * life * (1f - g / (echoN + 1f))).toInt().coerceIn(0, 255)
+                canvas.save(); canvas.translate(-gap * g * (2f - life), 0f); canvas.drawBitmap(c.bmp, src, dst, echoPaint); canvas.restore()
+            }
         }
         val nod = if (dancing && c.w == 116) nodDepth(now) else 0f
         if (nod > 0.002f) drawNodding(canvas, c, i, k, nod) else canvas.drawBitmap(c.bmp, src, dst, paint)
@@ -354,7 +373,7 @@ class SpriteView(ctx: Context) : View(ctx) {
         val live = drawPuffs(canvas, now)
 
         val step = if (lowPower) 83L else maxOf(16L, 1000L / c.fps)
-        postInvalidateDelayed(if (glow || glitchFx || rippling || talk || live || dancing || now < glitchUntil) 33L else step)
+        postInvalidateDelayed(if (glow || glitchFx || rippling || talk || live || dancing || now < glitchUntil || now < echoUntil) 33L else step)
     }
 
     // ---- dancing, ported from the desktop's Nod / NodDepth / Jam ----

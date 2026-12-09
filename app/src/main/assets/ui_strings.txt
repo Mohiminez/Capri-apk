@@ -1,0 +1,1368 @@
+   \\u00B7 tap to stop
+  (accessory)
+  (automatic)
+  (tap for next)
+ (I only know mute, deafen, leave and open for Discord.)
+ (Lockdown is on, so I can't touch your phone.)
+ (That tool is switched off in my settings.)
+ (colours show next time she starts)
+ (restart her to see it)
+ (tile STRONG ENGINE downloads it)
+ Couldn't find that app. If it is installed, your phone may be hiding apps from me: Settings > Apps > Capri > Permissions > Installed apps > Allow.
+ Discord isn't installed.
+ I couldn't find that reminder.
+ I couldn't find the button. Open the call screen first.
+ I couldn't read that time.
+ I need your PC's MAC address first: open Capri > MORE > Wake my PC and paste it (Windows: ipconfig /all, Physical Address).
+ If this keeps happening, switch on her own ears in the Voice tab.
+ Magic packet sent. Your PC must be on the same Wi-Fi with Wake-on-LAN enabled in its BIOS and network card.
+ TO DOWNLOADS
+ That didn't work on this phone.
+ Turn on accessibility so I can press the button.
+ and charging.
+ asks)
+ for you.
+ is here instead of Capri.
+ is over 8 MB.
+"Left" comes from the provider itself and only some send it (Groq, OpenAI, Mistral...). Gemini's and others' free allowances aren't reported, so set your own daily budget below to see what's left.
+(tight on memory)
++ Morning routine
++ Open a site
++ Quick search
++ Work mode
+. Charge me soon, choom.
+. Turn it on in the list.
+. Wear it under COMPANIONS.
+...fine. One more.
+1. OPEN APP INFO
+10 minutes (snappier)
+10 minutes before
+15 minutes before
+2 minutes (saves memory)
+2. OPEN ACCESSIBILITY SETTINGS
+20 questions
+30 minutes
+5 minutes before
+7 days 
+A companion is a different character to talk to: its own name, personality, greetings and wake names. Her safety lines still apply, and a pack is data only. On the phone her picture stays Capri. Packs made on the PC (.capri-companion) work here too.
+A download is already running (see the notification).
+A draw.
+A free key from Google AI Studio, Groq, NVIDIA or OpenRouter. Nothing to download. Needs internet.
+A mod changes how she looks, sounds and talks, and turning it off puts your old settings back. Mods are data only: they can never carry code, keys or permissions. One mod is on at a time.
+A paid key (OpenAI, Claude, DeepSeek, Mistral, Grok) or Ollama.
+A payment screen opened, so I stopped.
+A personality construct: dozens of digitized human minds rolled into one. Arasaka built her, King's Crew stole her, Kyoko got her back, and she slipped out. Now she lives on your phone as a small glitchy companion. She teases you, gets bored fast, loves explosions and big plays, hates corpos, and never talks like an assistant.
+A smaller area reads faster, ignores the HUD and is sharper. Per game: say "translate only the bottom" inside the game.
+ACCESSIBILITY
+ACCESSORY
+ACTIVE
+ADD A FILE
+ADD A GIF
+ADD THE SAMPLE: 
+AH
+AI USAGE (TOKENS)
+ALLOW THE MIC
+API key (not needed for a local server)
+APPLY COLOURS
+ARABIC
+ASK CAPRI
+ASK EVERY TIME
+ASLEEP
+AUTO: 
+AWAKE
+Accents
+Accept it from my PC on the same Wi-Fi too (uses the token; traffic is not encrypted)
+Accessibility
+Accessibility is OFF: Capri app > HANDS tab > turn it on
+Accessibility is ON
+Accessibility is working.
+Accessibility lets me tap, type and scroll for you. Your call (optional).
+Action log
+Add something she should know (press Enter)
+Add text or notes files (.txt, .md). When you ask something, the best matching passages are used to answer. Stored only on this phone.
+Add your own lookups, one per line:  name | when she should use it | https://site/api?q={q}\nShe calls it with [[tool:name|input]] and answers from the page. https only, never your own network. A line starting with - is switched off.
+Alarm set.
+All
+All of it changes any time in the app.
+All set
+Allow "display over other apps" so I can appear.
+Allow floating over apps
+Allow floating over apps first.
+Allow screen capture once so I can see the game live (frames stay in memory).
+Allow the screen recording once and I'll keep your last 30 seconds.
+Already connected.
+Already fully translated.
+Already saved in Pictures/Capri
+Already translating...
+Always reply in this language (optional, e.g. Arabic, French)
+Android is too old for screenshots (needs 11+)
+Another language (your brain translates the app)
+Answer or explain what matters on this page.
+App colours (Mainframe look)
+Arabic
+Arabic style (her brain's translation)
+Arabic voice on this phone (offline, no key)
+Arabic voice... 
+Ask always: she asks before every action.
+Asking...
+At the time
+Attach
+Auto-pick the best brain for each topic (code, writing, long text, pictures, quick chat) from the ones you set up
+Automatic (Groq Saudi, else Gemini, else the offline voice, else phone)
+Automatic (the phone reads the picture and translates; her brain for text it can read)
+BACK
+BACK TO CAPRI
+BOARD: 
+BOND  
+BRAIN
+BUILT IN
+BY 
+Backup saved.
+Bar position
+Base URL (local server: http://127.0.0.1:11434/v1)
+Bass in my head. Loud.
+Bedtime starts at (hour, 0-11 means after midnight)
+Best 
+Best snack ever.
+Better?
+Bishop
+Body
+Bond: 
+Bottom
+Bottom half (dialogue boxes)
+Bottom third
+Brain race
+Browser
+CALM
+CAMERA
+CANCEL
+CAPRI  ○ SLEEPING
+CAPRI  ● ONLINE
+CHANGE
+CHECK
+CHECK FOR UPDATES
+CHESS
+CHESS ARROW LOOK
+CHESS CHECK
+CHESS: COACH
+CHESS: PLAY
+CHESS: PLAY FOR ME
+CLAUDE CODE LINK
+CLEAR
+CLEAR LAST ERROR
+CLEAR OUR CHAT HISTORY
+CLEAR THE LOG
+CLEAR THE TRANSLATION MEMORY
+CLOSE
+CLOUD VOICES (OPTIONAL, NEED A KEY)
+CLUB
+COLORS
+COMMENTS
+COMPANION
+COMPANIONS
+CONNECT WITH WHAT I TYPED
+COPY
+COPY A MOD TEMPLATE TO MAKE MY OWN
+COPY LAST ERROR
+COPY MY SETTINGS (no keys)
+COPY MY SETTINGS WITH KEYS
+COPY SETUP REPORT
+COPY THE GAME (PGN)
+COPY THE LOG
+COPY THE ONE-LINE SETUP FOR CLAUDE CODE
+CREDITS
+Calm and gentle
+Calm mode: no sliding or fading animations in this app
+Can I look at your screen?
+Cancel
+Capri couldn't start. Open the app to see why.
+Capri hit a problem last time
+Capri is back.
+Capri is hidden
+Capri is keeping your last 30 seconds
+Capri is on your screen
+Capri is watching the game screen
+Capri keeps crashing
+Capri tools
+Captures
+Careful. I might start to like you.
+Castling
+Catch me if you can, choom.
+Chair
+Charging. Good.
+Chat only. She never touches the phone
+ChatGPT, Claude, Grok, Mistral...
+Chatty
+Cheating on me already?
+Check
+Check! 
+Checking the chess chain. Keep the board on screen.
+Checking the file
+Checking. [[health:go]]
+Checking...
+Checking... this takes a minute or two.
+Checkmate
+Checkmate.
+Checkmate. That's the game, I won.
+Checkmate... they got me.
+Cheekier, never cruel
+Chess
+Chess check
+Chime volume
+Chimes
+Chips. ...digital ones.
+City for her daily briefing (say "briefing")
+Clear standard Arabic
+Clear this chat?
+Cleared.
+Cleared. Restart her to apply.
+Clip my games
+Clip recording is off. Turn on "Clip my games" first.
+Clip saved in Movies/Capri.
+Close
+Colour
+Come back here after each one. You can skip any of them.
+Come on in. [[room:open]]
+Comment on low battery and charging
+Comment on my games
+Companion added: 
+Companions
+Connected.
+Connected. 
+Connecting...
+Conversation mode
+Conversation mode: she listens again after answering, until you say bye
+Conversational (every 2+ min, max 30/hour)
+Copied
+Copied.
+Copied. Edit it, save it as a .json file, then import it.
+Copied. Keep it private.
+Copied. Paste it in Termux (where Claude Code runs).
+Copy
+Copy a setup report (no keys, no chats) and paste it to whoever is helping you.
+Copy the key from the page, then press Paste.
+Copy this to take the position elsewhere. Or paste a FEN, or a whole game (PGN) from chess.com or Lichess: you can step through it with UNDO and REDO, or play on from it.
+Couldn't do it
+Couldn't list models: 
+Couldn't load the list: 
+Couldn't put the shard on her.
+Couldn't read it.
+Couldn't read that file.
+Couldn't save it.
+Couldn't save the picture.
+Couldn't send that to her.
+Counted from what each provider reports for every answer (chat, games, phone jobs, translation); when one doesn't report, it's estimated at about 4 letters per token. Offline model use is free and isn't counted.
+Custom accent hue
+Custom accent strength
+Custom glitch hue
+Custom look in use: 
+DATA
+DELETE
+DELETE THE ARABIC VOICE FILES
+DELETE THE KOKORO FILES
+DELETE THE SELECTED MODEL (frees its space)
+DELETE THIS TRANSLATION
+DO IT
+DOWNLOAD
+DOWNLOAD 
+DOWNLOAD LANGUAGE PACKS NOW (English, Japanese, Korean, Chinese)
+DOWNLOAD NOW
+DOWNLOAD THAT LINK
+DOWNLOAD THE ARABIC VOICE
+DOWNLOAD THE BEST FOR MY PHONE
+DOWNLOAD THE KOKORO VOICE
+Daily token budget (0 = none)
+Dance (stop with the same)
+Dancing. Tell me to stop when you've had enough.
+Deep thinking: she reasons harder on maths, code and decisions (slower, uses more of your key)
+Deleted.
+Desktop-style movement: arrive/leave, lying down, hanging, glitch blinks, dizzy when shaken (off = classic movement; restart her)
+Detect it myself
+Dictating... say what to type.
+Don't get used to this.
+Done exploring.
+Done playing.
+Done!
+Done.
+Done. Arabic now uses the offline voice. Press Test the voice.
+Done. English uses Kokoro and Arabic uses the offline voice. Press Test.
+Done. Kokoro is now her voice. Press Test the voice.
+Done. Press Test the voice.
+Done. Press Test to hear her.
+Done. Restart her to see it.
+Done. Tap FIX again.
+Doomscroll guard: nag me after (minutes, 0 = off, needs hands)
+Download
+Download a model first.
+Download failed: 
+Download it and install over the old one. Your settings stay.
+Download one model once. It needs a fairly recent phone and 3 GB or more of free memory, and it frees that memory after two quiet minutes.
+Download the Kokoro voice first (button above).
+Download the Kokoro voice first.
+Downloaded.
+Downloaded. Voice: 
+Downloading the AI model
+Downloading... 
+Downloading... 0%
+Downloading... keep the app open. About 30 MB per language.
+Downloading... tap this tile again to see progress.
+Draw
+Draw (50 moves, no capture or pawn move)
+Draw (agreed)
+Draw (not enough pieces)
+Draw (same position 3 times)
+Draw (stalemate)
+Drawing...
+EASY
+EFFECTS
+ENGLISH: THE WINDOWS VOICE (KOKORO)
+EVERYTHING NEW
+EXPLAIN
+EXPORT SHARD TO DOWNLOADS
+EXTRAS
+Ears key (empty = Groq key, then brain key)
+Ears model (empty = whisper-large-v3-turbo)
+Ears server URL (empty = Groq)
+Edges
+Edit note (empty deletes it)
+ElevenLabs (like the Windows version)
+Empty. Anything you add is stored encrypted.
+English
+English (Kokoro)
+English voice... 
+Even your own orders wait for a Yes
+Events only
+Everything in the chess chain works. Say: play chess for me.
+Exact pop-in: longest wait, minutes
+Exact pop-in: shortest wait, minutes (0 = use the above)
+Examples: "Capri, open WhatsApp", "hey Capri" then wait for her "yes?". Works best with the phone recogniser.
+Exo 2 font, like CapriCore (English UI, applies next start)
+Explore while I'm away
+Eyes
+FEED DATA
+FIND MODELS FOR MY KEY
+FINISH
+FIX ACCESSIBILITY
+FLIP THE BOARD
+FOLD ALL
+FREE KEY
+FULL CHAT
+FWD
+Failed: 
+Falls asleep after (minutes, 0 = never)
+Fast (2 s, uses more battery)
+Fast brain (short, simple chat goes here; longer or harder questions stay with the main brain)
+Fast eyes: watch the game live through screen capture (asks Android once per game; frames stay in memory)
+Fifty moves with no capture or pawn move. That's a draw.
+Fine, I'll wander.
+Fine. Go ask the corpo bot. See if I care.
+Fish Audio (your own voice models, all languages)
+Floating over apps is NOT allowed (Settings > Apps > Capri)
+Floating over apps is allowed
+Focus time is up. Stand up, stretch, you earned it.
+Follow my phone
+For chess use the chess buttons above.
+Found it: 
+Frames stay in memory only
+Free \\u00B7 runs on this phone, no internet
+Free and private, works offline. Downloads a model that suits your phone (about 0.6 to 2.6 GB). Needs a fairly recent phone.
+Free keys online: Gemini, Groq, NVIDIA...
+Free storage: %.1f GB of %.1f GB.
+Full quality model (114 MB instead of 39 MB)
+Full quality model (310 MB instead of 88 MB)
+GAME CLIPS
+GAMES
+GET A KEY
+GET BOTH OFFLINE VOICES
+GIVE HER THE CAPRI SOUND (young, playful, a bit glitchy)
+GLITCHY
+GOT IT
+GUARDED
+GUIDE
+Game break: nudge me after a long game session
+Game comments (GAMES > Comments on the PC)
+Game is under way (not the opening position)
+Game mode (Home tab) makes her comment only while a game is open. Online brains receive what is on your screen when she looks; password fields are never read. The offline model keeps everything on the phone.
+Game name (as on your phone)
+Game review
+Game skill: 
+Game start
+Games
+Gemini voice (free key)
+Generating...
+Gentle and supportive
+Getting the language pack, one time only (needs internet)...
+Getting the translation pack for this language, one time only...
+Getting the translation pack, one time only...
+Give her a brain
+Give me a minute to breathe.
+Glitch %
+Glitch in when she starts: crimson tendrils tear out behind her
+Glitch-in
+Glitch-in intro when she wakes up
+Glow
+Go?
+Good 
+Good game. Want a review? Press REVIEW THE GAME.
+Got it
+Got it. I'll remind you.
+Gotcha.
+Greeting
+Groq / OpenAI / Kokoro server
+Groq Orpheus (free, English + Saudi Arabic)
+Groq Saudi voice (free key)
+Groq asks you to accept the Orpheus terms once in its console before it works.
+Groq's Orpheus is free and has a Saudi Arabic voice. Gemini is free with your Gemini key. ElevenLabs and OpenAI are paid. Groq asks you to accept the Orpheus terms once at console.groq.com.
+Guarded: risky taps are refused unless you asked.
+Guide
+Gulf / Iraqi colloquial
+HANDS
+HARD
+HATES CORPOS
+HEADPAT
+HEAR ME
+HER
+HER COLORS
+HER EARS
+HER GIFS
+HER LIBRARY
+HER LIFE
+HER LOOK
+HER NOTES
+HER NOTES ABOUT YOU
+HER PERSONALITY
+HER ROOM
+HER TONE
+HIGHER
+HINT
+HOME
+Hair
+Hanafi Asr (later Asr)
+Hands. Watch the hands.
+Head
+Headphones in. Put on something good.
+Headphones out. Everyone can hear me now.
+Heads up: I look, think for a few seconds, then touch. I'm fine at puzzles, runners and turn-based games, and slow at fast shooters. I never buy anything.
+Heads up: playing for you is fine against bots and in practice. In rated games against people it breaks the site's rules.
+Heard you
+Hearing problem: 
+Hearing you...
+Her Arabic voice pitch (130 = young and playful)
+Her PC's MAC address, so "wake my PC" can switch it on over your Wi-Fi (Wake-on-LAN must be on in the PC's BIOS)
+Her brain only (best for dialogue, needs internet and uses your key)
+Her full personality text is under More > Her personality. Mods below can add lines to it.
+Her hands: accessibility (optional)
+Her library
+Her move
+Her own ears (Whisper)
+Her own limit per hour (0 = use the mode)
+Her safety rules always stay in place after whatever you write here.
+Her speech bubble
+Her usual teasing chaos
+Here's my guide. [[guide:open]]
+Here.
+Hey choom. Type anything. I'm right here.
+Hi. Open the Capri app and give me a brain first.
+Hide
+Higher up (above game buttons)
+Hold a skin's button to remove it.
+Hologram: she can't be touched, taps go through (restart her)
+Home screen: long-press your wallpaper > Widgets > Capri.
+How do I look?
+How long her bubbles stay up
+How long her replies run
+How long the model stays in memory after the last message
+How much of the chat she keeps in mind
+How much she wanders (0 = stays put)
+How often she looks
+How often she looks (seconds)
+How often she pops in (minutes)
+How she talks to you
+How the best-move arrow is drawn on the board (like CapriCore's arrow settings). Applies to the next arrow.
+Hugging Face token (only for gated models)
+I can read it. 
+I can read pictures and text files (txt, md, csv, json, code).
+I can't find a text box. Open one and try again.
+I can't find any story text on this screen.
+I can't find any text in this picture.
+I can't find any text to translate on this screen.
+I can't find the Settings app to test with.
+I can't go on.
+I can't make the move go through, so I'm stopping.
+I can't read that kind of file yet. Pictures, PDFs and text files work.
+I can't read the battery.
+I can't see a chess board on the screen. Open your game and keep the board fully visible.
+I can't see a chess board. Open your game and keep the board on screen.
+I can't see any text here. The game may block screenshots, or try "translate only the bottom".
+I can't see the screen.
+I can't see your screen. Turn my accessibility permission on in the Capri app first.
+I can't take a screenshot (needs Android 11+ and my accessibility access).
+I can't take screenshots (needs Android 11+ and my accessibility access).
+I can't translate right now (no brain answer and no language pack), so I stopped. Ask again when it's back.
+I chat, talk, remember you, wander, dance, and use your phone: open apps and type, tap, scroll, look at your screen, set timers and reminders, check weather, play music, and scroll your videos for you. Pat my head. Say hands for help.
+I couldn't do that.
+I couldn't find my way back into this game, so I'm stopping. Say "play for me" to start again.
+I couldn't get the translation pack. Connect to the internet once and try again. Her brain will translate meanwhile.
+I couldn't get the translation pack. Connect to the internet once so I can download it, then ask again.
+I couldn't open that picture.
+I couldn't open that. Open Capri and press it on HOME.
+I couldn't open the Claude Code link (port busy?).
+I couldn't open the board. Open Capri and press Play chess.
+I couldn't open this picture.
+I couldn't plan it first. Do it anyway?\n
+I couldn't read that file.
+I couldn't read that.
+I couldn't read the board reliably. Try a clearer view, or paste the FEN into my chess screen.
+I couldn't read the phone's numbers.
+I couldn't read this position. Start a new game and I'll follow from move one, or pick an online brain that can see pictures.
+I couldn't save the clip.
+I couldn't take a picture of the screen.
+I couldn't take a screenshot.
+I couldn't translate it. The language pack may need the internet once.
+I couldn't work out how to draw that. Try again, or say it differently.
+I don't know that move.
+I don't see a video app in front.
+I glance at your screen and comment. Costs a little on a paid brain.
+I got confused, sorry.
+I just sent a GIF, so I'll hold off on another one for a bit.
+I know this theme but I couldn't read every piece (a pop-up, a highlight or an animation may be in the way). Try again in a moment.
+I lost my accessibility access.
+I lost the game: 
+I need a brain first. Open the Capri app and pick one.
+I need a brain first. Pick one in the BRAIN tab.
+I need my accessibility access first.
+I need my accessibility access first. Turn it on in the Capri app.
+I need my accessibility access for that. Tap Yes to open the setting.
+I need my accessibility access for that. Tap to open the setting.
+I need my accessibility access to look around. Tap Yes to open the setting.
+I need the microphone permission. Open the Capri app.
+I opened Settings but I can't read it. Is my accessibility access really on?
+I see the board. I'm playing 
+I stopped watching, it's been two hours.
+I talk about your game as you play. Costs a little on a paid brain.
+I type my replies and stay quiet.
+I win
+I'll stop listening.
+I'll talk in
+I'll watch and point. [[chess:coach]]
+I'm already on a game. Say stop chess first.
+I'm already playing. Tap my chip to stop me first.
+I'm having trouble following the board. I'll keep trying, and you can make your move yourself if you like.
+I'm hidden right now, so there's nowhere for a GIF to show.
+I'm in. Now make me yours.
+I'm just looking around.
+I'm ready but I can't see a board yet. Open your chess game (chess.com, Lichess...) and I'll start.
+I'm watching your game. I'll point at the best move.
+I've been translating for a long time, so I'll stop. Say translate to start again.
+IMPORT A MOD, LOOK OR SKIN (.json / .capri / .capri-skin)
+INITIATIVE: when she may speak first
+INSTALL
+INSTALLING...
+If the connection drops, the download keeps what it got and continues from there when you press it again.
+Include a short bit of the message text
+Install failed: 
+Installed:
+Interesting...
+Intro style (the cinematic ones play at most once every 6 hours)
+It happened.
+It's 
+It's a game under way and I don't know this app's pieces yet. Start a new game once with me watching (say "learn my pieces") and I'll learn them.
+It's a new game and I already know how these pieces look.
+It's a new game: I learned how these pieces look. From now on I can read a game that's already running in this theme without any brain.
+It's the opening position but I couldn't learn the pieces from it (something may be covering the board).
+It's the opening position, so I can follow the whole game.
+It's their move.
+It's your move.
+Job brain (phone jobs and looking at the screen)
+Judging your moves
+KEEP
+KEEP SETTINGS
+Keep her alive in the background (battery)
+Keep playing
+Keys are encrypted with the Android Keystore. Plain http is only used for this phone or your own network; public addresses need https.
+Knight
+Kokoro has no Arabic, so Arabic text uses the voice chosen here. The offline one (Meta MMS, about 40 MB) reads Standard Arabic clearly, so dialect words sound like a news reader; the pitch slider makes it younger.
+Kokoro on this phone (the Windows voice, offline, English)
+Kokoro server on this phone or PC
+LEVEL: 
+LIGHT
+LISTS
+LOAD
+LOAD A BACKUP FILE
+LOAD THE MOD LIST
+LOADING...
+LOCKDOWN
+LOOK AND FEEL
+LOOKING AFTER YOU
+LOYAL
+Language
+Large
+Last answer came from: 
+Later
+Later.
+Least time between her comments (seconds)
+Let Capri watch Claude Code work (she only watches, never approves)
+Let her brain polish the phone's quick translation a moment later (better meaning and flow)
+Let me look at the board. [[chess:screen]]
+Let me look. [[chess:scan]]
+Let me look...
+Let me put your day together. [[brief:today]]
+Let offline mode use online brains when the offline model fails (off keeps everything on the phone)
+Let other apps (Tasker, MacroDroid) make her talk or answer, through her plugin API
+Let's check. [[security:open]]
+Let's go. [[game:c4]]
+Like the old switch above
+Like this?
+Line
+Listen for Capri
+Listening
+Listening...
+Load the model while she wakes up, so the first answer is quick
+Lockdown: she never touches the phone.
+Long
+Long (32)
+Look
+Look at my screen
+Look loaded: 
+Look removed. Restart her.
+Looking at the board...
+Looking...
+Lost my hands.
+Lost my hands. Is accessibility still on?
+Low-power mode: fewer frames, no floating, no glow
+MAKE A COMPANION
+MASTER
+MAX
+MEDIUM
+MOD BROWSER (capri-mods)
+MODE
+MODS
+MORE
+MUSIC
+MY FREE VOICE
+MY HANDS
+MY KEY
+MY LIBRARY (installed)
+MY WEB TOOLS
+Make a companion
+Make and wear
+Medium
+Message sent
+Method: usual for the city
+Mic allowed.
+Microphone and notifications (reminders need them)
+Middle band
+Mini music player (needs notification access)
+Minutes she plays before asking if you want more
+Mischief mode: harmless fake glitches now and then
+Mm... I'm up. What.
+Mod added: 
+Mod off. Your old settings are back.
+Mod on: 
+Mode: 
+Model (empty = I pick one)
+Mods
+Mods, skins and companions that are not on or worn are deleted. The ones in use stay.
+More
+More looks and outfits in the Mods tab later.
+More voices (Kokoro, Arabic, ElevenLabs...) are in the Voice tab.
+Moves that cost the most:
+Music, media and volume
+My brain can't see pictures. Pick an online brain that can, like Gemini, in the Capri app.
+My brain is in. I'll work offline.
+My language
+My move isn't going through. Maybe a pop-up is in the way. I'll keep trying.
+My pixels are rattling.
+My words (one per line: term = translation), like names and skills
+NEVER GO SILENT
+NEW
+NEW GAME
+NEXT
+NO AI
+NO AI MODE
+NORMAL
+NOTIFICATIONS AND MUSIC
+Name
+Native tool calls (experimental): the provider returns her actions as structured data instead of text tags. Turns itself off for a provider that refuses it. Needs a provider that supports tools; the answer then appears at once instead of streaming.
+Network
+New theme. Restart me to see it everywhere.
+New version 
+Next prayer  \\u00B7  
+Next: 
+Nice view from here.
+No
+No AI mode
+No big mistakes. Clean game.
+No board for a while, so I'm stopping.
+No chess board on the screen (open the game, whole board visible)
+No file picker on this phone.
+No games on the auto list. Open a game and say "always translate this game", and she will translate it by herself every time you open it.
+No key page for this one.
+No limit
+No model downloaded yet.
+No moves yet
+No online brain is set up.
+No picture came with it.
+No picture picker on this phone.
+No root access.
+No signal. I'll answer when you're back online.
+No voice then.
+None
+Normal
+Normal (20)
+Normal (3 s)
+Not downloaded yet.
+Not encrypted yet; it is locked the next time she reads it.
+Not enough pieces left to mate. A draw.
+Nothing came back. Check your brain in the Capri app.
+Nothing coming up. Say: remind me in 10 minutes
+Nothing copied yet. Copy some text first.
+Nothing found.
+Nothing has moved for ten minutes, so I'm stopping.
+Nothing installed yet. Mods, skins and companions you add show up here, with a button to remove each one.
+Nothing matches.
+Nothing matches. Try another word.
+Nothing needed translating, or the language pack couldn't be downloaded.
+Nothing to download, nothing sent anywhere. I still open apps and set timers.
+Nothing to translate right now.
+Nothing used yet. Numbers appear after her first online answer.
+Nothing yet.
+Nothing yet. Every action she takes on your phone is listed here (what she types is never saved).
+Nothing yet. She adds things as you chat, or add one below.
+Nothing yet. She adds things as you chat.
+Notification access: 
+Now open your chess game. Watch the top of the screen.
+Now: 
+Now: Capri herself.
+OFF
+OFFER A DRAW
+OK
+ON
+ON THIS PHONE
+ON-PHONE AI
+ON: she can see and use your phone
+ONE VOICE: speak every language (Arabic, English, ...) in the same voice. Uses your Gemini, ElevenLabs or OpenAI voice for all of them; with an ElevenLabs cloned voice she sounds like the same person in every language
+OPEN ALL
+OPEN NOTIFICATION ACCESS
+OPEN SETTINGS
+OPEN THE KEY PAGE
+OPEN THE NOTES MANAGER (search, pin, edit)
+OPEN THE REPOSITORY (previews and readmes)
+OTHER GAME
+OWN SERVER
+Occasional (every 6+ min, max 10/hour)
+Off
+Off, use the main brain
+Off.
+Off: screen text can contain private details when sent to an online model.
+Off: she cannot see or touch other apps.
+Offline = Kokoro and the Arabic voice above. Cloud = Groq, Gemini, ElevenLabs, OpenAI with your key (further down). The phone voice is the basic fallback.
+Offline Arabic voice (no key)
+Offline: no internet and no location. Pick your city and method, then ask her "prayer times", "next prayer", "qibla" or "hijri date". It is calculated from the sun, usually within a couple of minutes of the official table, so check your local mosque for the exact time.
+Often (3 to 8 min)
+Oh, another AI? I'm right here, you know.
+Okay, I stopped playing.
+Okay, I stopped translating.
+Okay, I stopped watching.
+Okay, I'll look around while you're away. Tap me to stop.
+Okay, I'll stay put.
+Okay, I'll stop watching with you.
+Okay, I'll stop.
+Okay, I'll watch for it and tell you. Say "stop watching" to cancel.
+Okay, I'll watch it with you. [[along:on]]
+Okay, I'm on the board. Hands off, I'll play.
+Okay, hands off the board. [[chess:auto]]
+Okay, less of that.
+Okay, stopping.
+Okay, stopping. [[chess:stop]]
+Okay. 
+Okay. [[set:clip|on]]
+Okay. [[translate:auto-add]]
+Ollama needs no key: open it first, then press CONNECT.
+Ollama, LM Studio or any OpenAI-style address
+On it. 
+On it. Open your chess game and keep the board visible, I'll show you what I'm doing on top of the screen. [[chess:auto]]
+On it. [[set:clip|save]]
+On it. [[wol:go]]
+On: cards, emails, phones and codes are hidden before screen text goes online.
+On: other apps on this phone can make her talk or answer.
+On: she can see and use the screen (within the safety level). Password boxes are never read.
+One .capri-shard file holds her notes about you, personality, voice and look settings and your companions. Keys, accounts and tokens never go in. Open the file from here (or from MODS > import) on another phone to put her on it. The PC app's shards open here too.
+One install at a time.
+One per line:  phrase => what she does. Use {x} for the rest of the sentence. Example:\ngood morning => Morning! [[weather:Baghdad]]\nwork mode => On it. [[open:Slack]] [[music:lofi]]\nsearch {x} => Looking. [[search:{x}]]
+One-press looks for her voice (these only set the sliders below, on top of the voice you picked)
+One-time step
+Only keep footage while a game is open
+Ooh, what's down here?
+Open Capri and allow floating over apps first.
+Open Capri and press download again: it continues from where it stopped.
+Open Permissions and allow "Installed apps" if it is there.
+Open TikTok, Shorts or Reels. I'll watch each video, react to what I see, and only scroll once it's had its time. Scroll yourself any time and I'll wait for you. Tap me to stop.
+Open apps and links
+Open the app any time for everything else.
+Open the game first, then ask me.
+Open your chess game now. The result shows here in a few seconds.
+Open your chess game. I will point at the best move.
+Open your chess game. Practice and bots only: against people it breaks the site's rules.
+Opening my browser. [[browse:https://duckduckgo.com]]
+Opening position, you are BLACK
+Opening position, you are WHITE
+Opening: 
+Or paste any .litertlm link
+Or say it each time: play Blinding Lights on Anghami / Spotify / Deezer / YouTube Music.
+Or tell me your own
+Or type it here
+Original
+Other games: type the name, pick the time, press PLAY. She never buys anything and stops when you press STOP.
+Other names that wake it (commas)
+Other options: a Kokoro server on your PC, Groq, OpenAI. Kokoro has no Arabic; for Arabic use Groq (Saudi) or Gemini.
+PAPER
+PASTE SETTINGS FROM CLIPBOARD
+PASTE THE KEY
+PERCH
+PERSONALITY
+PICK A CLOUD VOICE
+PICK A KOKORO VOICE
+PLAY
+PLAY A CHIME
+PLAYFUL
+PLAYING FOR YOU
+PRAYER, QIBLA, HIJRI
+PRESETS: GROQ, OPENAI
+PRESETS: GROQ, OPENAI, KOKORO
+PRESETS: GROQ, OPENAI, KOKORO SERVER
+PRO
+PROVIDER
+PUT IT ON
+Packs are downloaded once (needs internet), after that the phone translates by itself.
+Paste a key and I'll connect, or go back and pick another.
+Paste or share the message to me, like: is this a scam: <the message>. Or share it from WhatsApp or SMS to Capri.
+Paste your voice model's id (on fish.audio, open the model: the id is in its address).
+Peek (from capri-desktop)
+Personality
+Phone recogniser
+Phone voice
+Phone voice (basic)
+Pick a Gemini voice
+Pick a brain first (BRAIN tab).
+Pick a brain so I can talk back. You can change it any time.
+Pick a language, then press TRANSLATE. Your brain translates about 1,300 interface texts in small batches (a few minutes, a few thousand tokens of your free quota) and the phone keeps the result. Brand names, numbers and tags are kept, answers that break them are thrown away, and English shows wherever a text is missing. For the best result use an online brain.
+Pick a model
+Pick a preset
+Pick a voice
+Pick one first.
+Pick one now. I'll do it the second my brain's in.
+Pick one, or tell me your own. I do it the moment you press Do it.
+Pick one. She can use more than one: any provider you add a key for becomes her backup.
+Pick one: chess, connect four, tic-tac-toe, rock-paper-scissors. [[game:c4]]
+Pitch %
+Planning...
+Play a game
+Play for me on Home, games with the on-phone brain, neon progress bars, voice looks, Discord control, safe mode, a real STOP for the on-phone AI.
+Playing with the on-phone brain needs the screen reader (Android 11+, game screen reading on). Or add a Gemini key to let me see.
+Plugin API
+Poof.
+Pop-ins (how often she comes over to say hi)
+Prayer
+Prayer city: 
+Prayer reminders are off.
+Prayer reminders are on.
+Prayer times, qibla and Hijri date (optional)
+Press REMOVE on what you do not want. What you leave stays installed. Turn things on or off in the cards below.
+Press download again to continue from where it stopped.
+Press obvious safe buttons herself (Continue, Play again, Skip, Ready...) without asking the model
+Privacy shield
+Privacy shield: hide card numbers, emails, phone numbers and codes from the screen text before it goes to an online model
+Professional
+Promote to
+Promotion
+Put it back.
+Put this shard on her? Her notes about you, personality, voice and look settings and companions are replaced with the shard's. Your keys, accounts and the rest of this phone's settings stay as they are. Who she is now is saved first in the app, so you can go back.
+QUALITY CHECK (4 short questions: does it follow instructions in your language?)
+QUICK SETUP
+Queen
+Quick
+Quiet
+Quiet hours (23:00 to 09:00): she never speaks first
+Quiet mode
+Quiet mode. I'll only type.
+RACE ALL MY BRAINS (find the fastest)
+RAVE
+RECONNECT HER HANDS
+REDO
+REINSTALL
+REMOVE
+REMOVE 
+REMOVE EVERYTHING THAT IS OFF
+REMOVE THE CUSTOM LOOK
+RESET ALL COLORS
+RESET PERSONALITY
+RESET THE BOND TO ZERO
+RESET THE COUNTERS
+RESIGN
+RESULTS
+REVIEW
+ROCK
+ROMANTIC
+RUN THE FIRST-TIME SETUP AGAIN
+Random
+Rarely (20 to 40 min)
+Read the translation out loud
+Read the words on the game screen on the phone (needs Android 11 or newer; English menus)
+Reading a board needs an online brain that can see pictures.
+Reading the picture...
+Ready. She will use it offline.
+Recolor her like the desktop version. It applies the next time you start her.
+Reconnecting...
+Remind me at each prayer (notification + she says it)
+Remind me to drink water
+Remind me to eat (around meal times)
+Remind me to rest my eyes (look far away)
+Remind me to stretch and rest my eyes
+Reminders
+Remove all that are off?
+Remove it?
+Removed: 
+Replace
+Resign
+Resign?
+Restored.
+Reviewing the game
+Reviving... give it a few seconds.
+Riddles
+Right now: 
+Right on the screen over the original words (like a camera translator)
+Right there.
+Robot %
+Rock, paper... [[game:rps]]
+Romantic
+Rook
+Room
+Route
+Rude. I'm glitching now.
+Runs on your phone. No key, no credits.
+SAVE
+SAVE 
+SAVE A BACKUP FILE (no keys)
+SAVE BUDGET
+SCISSORS
+SEARCH
+SECURITY
+SECURITY CENTER
+SEND
+SET GUARDED
+SETTINGS
+SETTINGS MOD
+SETUP
+SHARD: CARRY HER TO ANOTHER DEVICE
+SHARE
+SHARE LAST ERROR
+SIT ON MY SCREEN
+SKIN
+SOMETHING WRONG?
+SOUNDS
+STANDBY
+START
+START CLEAN
+START CLIP RECORDING (asks Android once)
+STAY AWAKE
+STOP
+STOP CAPRI
+STRONG ENGINE (Stockfish 16)
+SUM UP
+Safety level
+Same as chat
+Same as my phone
+Same position three times. That's a draw.
+Save a clip of the last 30 s
+Save clip
+Saved in Downloads: 
+Saved in Pictures/Capri
+Saved.
+Saved: 
+Saving needs Android 10 or newer.
+Saving that...
+Saving to Downloads needs Android 10 or newer.
+Say "Capri" and then what you want. Uses the microphone and some battery while the screen is on.
+Say "clip that" or tap Save
+Say "play Fortnite for me" (any installed game). She opens it, watches, thinks, and touches the screen with real multi-finger touches. Best at puzzles, runners, idle and turn-based games; slow at fast shooters. She never buys anything. Needs accessibility (HANDS tab) and a brain that can see images.
+Say "remind me in 10 minutes to..."
+Say "translate" while you play. She reads the story on the screen and shows only the new lines, as "Name: translation".
+Say or type: "add milk to my shopping list", "add call mum to my to-do list". She keeps them here.
+Say or type: "open WhatsApp and type hi", "scroll down", "tap Send", "go back", "take a screenshot".
+Say something to Capri
+Say something to her...
+Say: remind me in 10 min
+Screenshot FAILED: the phone refused it
+Scroll my videos for me
+Scrolled.
+Scrolling your page, choom.
+Search her notes...
+Search mods
+Search or type a site
+Search settings...
+Search the guide...
+Seconds between glances
+Seconds the bar stays after the last line
+Security
+Select any text in any app and choose "Ask Capri" (or use Share). Add the Capri tile to your quick settings to start and stop her. Hold her to talk, tap her to type, tap the menu button for games, dictation and pranks.
+Send screenshots too, not just screen text (needs a model that sees images)
+Sent. Look at her on your screen.
+Server URL (Groq / OpenAI / Kokoro only)
+Settings
+Settings loaded.
+Settings mods
+Shard
+Shard on her.
+Share the chat
+Share the translated picture
+She asks first for her own ideas; your direct orders just run
+She can now think on your phone, even offline.
+She can see your apps (to open them)
+She checks in on me now and then (uses your key)
+She closed on you several times in a row. I can put your ordinary settings aside (saved to a backup file) and start clean. Your keys, provider and language stay.
+She comments on
+She dances when music is playing
+She does what's asked without asking again
+She gets bored when I don't talk to her for a while
+She gets jealous when I open another AI app
+She is thinking...
+She keeps your last ~30 seconds of screen in memory-light pieces. Say "clip that" to save it to Movies/Capri. No sound is recorded.
+She mentions new messages and calls (who from, not the text)
+She searches the web by herself when she's not sure (reads results and the top page)
+She sits on edges of the app I have open (toolbars, cards, pictures)
+She skips the brain when the screen did not change, keeps quiet for 10 seconds after you talk, and remembers what she saw so you can ask about it. Say: less of that, to stop a kind of comment.
+She still opens apps, types, scrolls and sets timers from your commands, and answers chat with a few canned lines. Nothing leaves the phone and nothing costs anything.
+She talks out loud
+She watches my screen and comments (uses your key)
+Short
+Short (8 messages)
+Short, little slang
+Show
+Show it as
+Show me a short plan and wait for my yes before bigger phone jobs
+Show the original wording too, in [brackets]
+Showing the first 40. Search to narrow it down.
+Signal lost: 
+Signed with your own key.
+Signing key
+Simple settings: hide the advanced sections (voice engines, mods, library, tools, data...)
+Sit on this screen
+Size (applies next start)
+Skin on: 
+Skin removed.
+Skins
+Skins stack, newest on top. Turn one off and on again to move it to the top. Restart her to see changes.
+Slow (5 s, saves battery)
+Small
+Small remarks
+Soft clicks: a light vibration when you press a button
+Something broke: 
+Something went wrong with this picture.
+Sometimes (8 to 20 min)
+Sound set (plays when you pick it)
+Specialists: for code, writing, translation, maths, study and plans she answers in the right working style (code block first, translation only, step-by-step maths...)
+Speed %
+Stalemate. A draw.
+Start with her voice off every time (privacy)
+Start with the phone
+Start with this!
+Starting...
+Still scrolling. Want me to take you home?
+Stop
+Stop exploring
+Stop shaking me, choom!
+Stopped.
+Stopped. [[set:clip|off]]
+Stopped: 
+Stops Android from putting me to sleep in the background (optional).
+Stops by itself after (minutes)
+Stretch reminder every (minutes)
+Strong engine
+Strong engine file: 
+Subtitle bar (like a film)
+Sum this page up in a few short lines.
+Sure, let's play. [[chess:open]]
+Switch her on in accessibility settings first.
+Switch modes by herself: Driving when Maps opens, Meeting in Zoom/Meet/Teams, Battery saver when low, Night late at night, and back to yours after
+Switch off anything you don't want her touching, on top of the Security level.
+Switch to the on-phone brain and download a model first.
+Switched on but not connected. Press RECONNECT below.
+TEASING
+TEST HANDS
+TEST HER HANDS
+TEST THE BRAIN
+TEST THE MODEL (loads it and asks one question, shows the speed)
+TEST THE VOICE
+TEST VOICE
+TEXT ONLY
+TEXT SIZE IN THIS APP: 
+TOOLS AND FIXES
+TOOLS SHE MAY USE
+TRANSLATE (or continue)
+TRANSLATE A PICTURE
+TRANSLATE STORY GAMES
+TRUSTED
+TRY HER HANDS
+TRY IT
+TRY THE DOWNLOAD AGAIN
+TURN OFF
+TURN ON
+Tap a topic to open it.
+Tap an item to tick it off.
+Tap her to get the pencil and voice pill (like capri-desktop). Off = the type bar opens at once
+Tap to open
+Tap to open her settings
+Tap, type, scroll and jobs
+Tell me off when it's very late
+Testing... the first time can take 10 to 30 seconds.
+Text size
+Texts to ignore (one per line), like TAP TO CONTINUE or your player name
+That didn't connect: 
+That failed: 
+That file has no text, or I couldn't lock it.
+That file is too big (max 8 MB).
+That isn't a Capri backup.
+That isn't a valid mod file.
+That looks like a binary file, not text.
+That skin has no skin.json.
+That was a long one, so I'll stop watching now. Ask me again any time.
+That's enough scrolling for now.
+That's taking too long, I'll stop here.
+The AI model is ready
+The GPU didn't work for this model, so I switched it off. Try again, she'll use the processor.
+The GPU failed on this phone, so it was switched off. The processor is used instead.
+The Kokoro voice isn't downloaded yet (Voice tab).
+The auto brain now knows who is fast.
+The brain couldn't read it: 
+The clipboard doesn't hold saved settings.
+The desktop's chimes: a soft sound when your message is sent, when she has heard you, and when she starts listening.
+The download stopped
+The engine gave no move
+The game is already going. I read the pieces myself and I'll play from here.
+The game is already under way. Reading the position...
+The game was already going. I'll play from here.
+The game's text is in
+The last error Capri caught is saved here. Copy it and send it to the developer.
+The model file looks damaged or incomplete. Delete it in the Capri app and download it again.
+The model keeps failing: 
+The offline Arabic voice isn't downloaded yet (Voice tab).
+The on-phone brain can't see pictures yet. Pick an online brain.
+The on-phone brain keeps failing: 
+The on-phone model failed: 
+The on-phone translator doesn't have this language; her brain will do it.
+The phone only (free, private, works with no internet after a one-time pack)
+The phone ran out of memory loading the model. Close other apps, or pick a smaller model in the Capri app (ON THIS PHONE).
+The phone voice is chosen in Android's own text-to-speech settings.
+The phone voice is tested from Capri herself, start her and talk.
+The phone's choice
+The phone's recogniser is free but weaker for Arabic dialects. "Her own ears" use Whisper (Groq is free and fast).
+The same community mod list the PC version browses. Skins and settings mods work here; code mods, tools and companions need the PC, so they are hidden. Nothing installs until you press Install.
+The same model the Windows version speaks with. English only.
+The strong engine (Stockfish 16 NNUE) is installed. She plays at full strength.\n\nIf the check still says Stockfish 11, your phone is not 64-bit (arm64); that one can only run the older engine.
+The text list is missing from this build.
+The whole screen
+Theme
+There are more of me now.
+There's no key on your clipboard yet. Copy it from the page, then press Paste.
+There's no text box open to type into.
+There's nothing recent I can put back. I can undo the torch and the volume.
+There. Say "clear your drawing" when you're done with it.
+These start off. Each costs a little or uses your mic.
+Thickness (%)
+This app is signed with the public key from the source code. Fine for you, but anyone could build an app that installs over it. Set your own key in GitHub secrets (see README, Signing).
+This is the first page of a PDF. 
+This model file needs a newer version of the on-phone engine than this app has. Pick another model.
+This phone has no speech recognizer. Pick her own ears in the Capri app.
+This phone won't let me do that.
+Timer done
+Timer's running.
+Timers, alarms and reminders
+Tip: tap the tab you are on to jump back to the top. FOLD ALL / OPEN ALL are at the bottom of each settings tab.
+To hear you I need the microphone (and notifications, for reminders).
+To react to what's actually in the videos I need an online brain that can see pictures, like Gemini. Pick one in the Capri app.
+Today is 
+Tokens today
+Top half
+Torch, maps, search and clipboard
+Train my mistakes
+Translate into
+Translate with
+Translated automatically:
+Translating keeps failing, so I stopped.
+Trusted: she acts without asking. Use Guarded unless you need this.
+Trying to reconnect...
+Turn on accessibility first (HANDS tab).
+Turn on accessibility first.
+Turn on my accessibility access first.
+Turn on my accessibility access in the Capri app first.
+Two voices on your phone, no key, no internet after the download: Kokoro (the same voice as the Windows version) for English, and an Arabic voice. One button gets both (about 190 MB).
+Type the game name first.
+Type to her (she answers on your screen)
+Type what you say next into the box you have open?
+Typed it.
+UNDO
+Unmute
+Unplugged. Don't wander far.
+Until she is switched off (fastest, uses memory)
+Up close (from capri-desktop)
+Use the GPU (faster on some phones; if it ever crashes, she switches it off by herself)
+Use the offline model as a last resort
+Use the slider below
+VOICE
+VOICE ENGINE
+VOICE LOOKS
+VOICE: 
+Voice (ElevenLabs id, Gemini name, or OpenAI/Groq voice)
+Voice is back.
+Voice key (empty = use the brain key)
+Voice layers % (a higher and a lower copy of her voice, like the desktop)
+Voice look set: 
+Voice model (optional)
+Voice problem, using the phone voice: 
+Volume % (above 100 boosts her up to 200%)
+WAIT FOR WI-FI
+WAKE HER UP
+WAKE MY PC
+WATCH ALONG (say: watch this with me)
+WATCHING
+WEAR 
+WHAT SHE DID
+WHAT'S NEW
+WHO SHE IS
+WILD
+WORN
+Waiting for the other side to move.
+Wake her first (the START button on HOME).
+Wake her up
+Wake her up first (HOME tab).
+Wake word listens for this many minutes after you last touched or talked to her (0 = always; the green mic dot only shows while she listens)
+Wake word: say "Capri" / "كابري" and then what you want (uses the microphone and some battery while the screen is on)
+Want me to read your screen and translate the story as you play?
+Want me to scroll your videos and react?
+Want me to watch your screen with you and comment?
+Warmer and flirty, tasteful
+Watch my screen
+Water reminder every (minutes)
+Weather, Wikipedia and what's playing
+Web lookups are off in my settings.
+What I read from the picture doesn't match the board. Try again in a moment.
+What she calls you
+What she calls you (nickname)
+What she translated lately (newest at the bottom)
+What should I draw, choom?
+What's new
+When one provider fails, switch to another that has a key
+Where she plays songs when you don't say an app
+Which part of the screen to read
+Whoa, whoa, I'm getting dizzy!
+Wild
+Windows: run ipconfig /all and copy Physical Address. Then say: wake my PC.
+Working on it...
+Would you rather
+YOU
+YOU: BLACK
+YOU: WHITE
+YOUR OWN COMMANDS
+Yes
+Yes?
+You
+You have the latest version.
+You haven't saved any GIFs for me yet. Add some in the Mods tab, under HER GIFS.
+You left the game, so I stopped.
+You resigned
+You win
+You're X. [[game:ttt]]
+You're black. 
+You're nearly out of battery. Find a charger, gonk.
+You're offline.
+You're on mobile data
+You're online on Wi-Fi.
+You're online on mobile data.
+You're online.
+You're white. 
+You've been scrolling for a while now. Look up for a second.
+You've used 90% of today's token budget.
+You've used your whole token budget for today.
+Your move
+Your name
+Yum. Data crumbs.
+Zzz
+Zzz...
+[ CHESS ] play for me
+[ DAYS ] until Christmas
+[ EYES ] read my screen
+[ INFO ] what can you do
+[ MODE ] study
+[ MUSIC ] play a song
+[ SCAM ] is this a scam?
+[ TRANSLATE ] my game
+[CALC] Trivia
+[CHECK] Chess check...
+[GAME] the model is busy, playing on my own
+[OK] Board found
+[SCAN] Looking for the board...
+[SCAN] No board on screen. Open your chess game
+[SYNC] Lost the thread, re-reading the board...
+[WAIT] Waiting for their move
+[WARN] My move isn't going through, retrying...
+[WATCH] Checking the board again...
+[WATCH] Watching the board
+\\u2328 Dictate into a text box
+\\u25CB Asleep
+\\u25CF On your screen
+\\u26A1 Prank me
+\\u2702 Rock paper scissors
+\\u2726 Sparkle
+\\u2764 Heart
+about 1 min
+accuracy 
+af_* and am_* are American women and men, bf_* and bm_* are British.
+as the phone says
+better: 
+black
+bubble
+by 
+copied
+default
+extra large
+good morning => Morning! [[weather:Baghdad]]
+google {x} => Looking. [[search:{x}]]
+her room is complete
+how many days until Christmas
+is this a scam?
+large
+more things appear as you grow closer
+needed
+needs hands
+news => Here. [[url:https://news.google.com]]
+no budget set
+not for this phone
+of 
+off
+on
+on the screen
+optional
+play chess for me
+play something on Anghami
+small
+start here
+study mode
+subtitle bar
+the bottom half
+the bottom third
+the middle
+the top half
+the whole screen
+thinking...
+tight on memory
+today 
+translate
+what can you do?
+what is on my screen?
+white
+work mode => On it. [[open:Slack]] [[music:lofi]]
+✓  All good
+✔ Allowed. Android won't put me to sleep.
+✔ Allowed. I can float over your apps.
+✔ On. I can tap, type and scroll for you.

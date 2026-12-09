@@ -45,7 +45,7 @@ object Actions {
     const val ASK_ALWAYS = 3
 
     // Lookups that only read public info: allowed even in Lockdown.
-    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw", "reminders")
+    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw", "reminders", "code")
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
@@ -64,6 +64,20 @@ object Actions {
             if ((name == "scrollforme" || name == "along" || name == "translate") && !arg.lowercase().startsWith("off") && !arg.lowercase().startsWith("auto-remove") && !userInitiated) continue
             if (level == LOCKDOWN && name !in readOnly) {
                 extra = L.t(" (Lockdown is on, so I can't touch your phone.)", " (وضع الإغلاق الكامل شغّال، فما أقدر ألمس جوالك.)")
+                continue
+            }
+            if (name == "codesave") {
+                // saving code always asks, in every security level, and uses the last code block of this very reply
+                val fs = CodeSaf.open(ctx, prefs)
+                val block = CodeProject.lastCodeBlock(reply)
+                val path = CodeProject.safePath(arg)
+                extra += when {
+                    fs == null -> L.t(" Coding mode is off or has no folder.", " وضع البرمجة طافي أو ما فيه مجلد.")
+                    block == null -> L.t(" I did not see the code to save.", " ما شفت الكود اللي أحفظه.")
+                    path == null -> L.t(" That path is not allowed.", " هالمسار مو مسموح.")
+                    hooks == null -> L.t(" I need your approval in the app to save code.", " أحتاج موافقتك بالتطبيق عشان أحفظ كود.")
+                    else -> { hooks.confirm(L.t("Save this to ", "أحفظ هذا بـ ") + path + " (" + block.lines().size + L.t(" lines)?", " سطر)؟")) { hooks.tool("codesaved", CodeProject.save(fs, CodeSaf.revs(ctx), path, block)) }; "" }
+                }
                 continue
             }
             if (hooks != null && ((level == ASK_ALWAYS && name in controls) ||
@@ -98,7 +112,7 @@ object Actions {
         "music" to "media", "media" to "media", "discord" to "control", "volume" to "media", "health" to "device", "wol" to "device",
         "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "reminders" to "alerts", "unremind" to "alerts", "focus" to "alerts",
         "flash" to "device", "undo" to "device", "nav" to "device", "search" to "device", "copy" to "device",
-        "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "tool" to "lookup", "browse" to "apps", "playing" to "lookup")
+        "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "tool" to "lookup", "code" to "lookup", "codesave" to "apps", "codeundo" to "apps", "browse" to "apps", "playing" to "lookup")
 
     // Returns extra text to add to her reply when something went wrong.
     private fun execute(ctx: Context, prefs: Prefs, name: String, arg: String, hooks: Hooks?): String {
@@ -139,12 +153,14 @@ object Actions {
                 "game" -> start(ctx, Intent(ctx, GamesActivity::class.java).putExtra("game", arg.lowercase()))
                 "remind" -> if (!Reminders.add(ctx, arg)) return L.t(" I couldn't read that time.", " ما فهمت الوقت.")
                 "reminders" -> { val z = java.time.ZoneId.systemDefault(); val now = java.time.LocalDateTime.now()
-                    return "\n" + RemindTime.listLine(Reminders.upcoming(ctx).map { java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.first), z) to it.second }, now, L.ar) }
+                    val items = Reminders.upcoming(ctx).map { java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.first), z) to it.second }
+                    return "\n" + (if (arg == "left") RemindTime.leftLine(items, now, L.ar) else RemindTime.listLine(items, now, L.ar)) }
                 "unremind" -> { val n = Reminders.cancel(ctx, arg); return if (n > 0) L.t(" Cancelled $n.", " ألغيت $n.") else L.t(" I couldn't find that reminder.", " ما لقيت هالتذكير.") }
                 "remember" -> prefs.addNote(arg)
                 "do" -> hooks?.startJob(arg)
                 "look" -> hooks?.look(arg)
-                "weather", "wiki", "web", "read", "brief", "playing", "tool" -> hooks?.tool(name, arg)
+                "weather", "wiki", "web", "read", "brief", "playing", "tool", "code" -> hooks?.tool(name, arg)
+                "codeundo" -> { val fs = CodeSaf.open(ctx, prefs) ?: return L.t(" Coding mode is off.", " وضع البرمجة طافي."); return " " + CodeProject.undo(fs, CodeSaf.revs(ctx)) }
                 "browse" -> hooks?.browse(arg)
                 "flash" -> {
                     val on = !arg.lowercase().startsWith("off")

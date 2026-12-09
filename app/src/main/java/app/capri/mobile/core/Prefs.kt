@@ -42,6 +42,7 @@ object Providers {
 }
 
 class Prefs(ctx: Context) {
+    val filesDir: java.io.File = ctx.applicationContext.filesDir
     private val p = ctx.getSharedPreferences("capri", Context.MODE_PRIVATE)
 
     // A value saved under the wrong type (an old build, a pasted backup) must never crash her: fall back to the default.
@@ -96,7 +97,7 @@ class Prefs(ctx: Context) {
         val o = org.json.JSONObject()
         val secret = Regex("^(k\\d+|voiceKey|sttKey|hfToken)$")
         for ((k, v) in p.all) {
-            if (k == "history" || (!includeSecrets && secret.matches(k))) continue
+            if (k == "history" || (k.startsWith("char:") && k.endsWith(":history")) || (!includeSecrets && secret.matches(k))) continue
             if (secret.matches(k) && v is String) o.put(k, Secret.dec(v))
             else if (v is Boolean || v is Int || v is String || v is Long) o.put(k, v)
         }

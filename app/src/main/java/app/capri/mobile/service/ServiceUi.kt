@@ -254,6 +254,7 @@ internal fun CapriService.setup() {
     h.postDelayed(blinkTask, 4000)
     h.postDelayed(autoModeTask, 30_000L)
     h.postDelayed(wanderTask, 8_000L)
+    h.postDelayed(glitchTask, 12_000L)
     h.postDelayed(unstickTask, 2000)
     h.postDelayed(wakeTask, 3000)
     h.postDelayed(musicTask, 5000)

@@ -41,4 +41,17 @@ class RemindTimeTest {
         assertEquals("You have no reminders.", RemindTime.listLine(emptyList(), now, false))
         assertTrue(RemindTime.listLine(listOf(now.plusDays(1) to "call Mum"), now, false).contains("tomorrow 10:00 call Mum"))
     }
+
+    @Test fun leftQuestionsAreRecognised() {
+        for (q in listOf("how much time is left", "How long until my reminder?", "when is my next reminder", "time left on my timer", "كم باقي", "كم باقي على المؤقت", "قد ايش باقي على التذكير"))
+            assertTrue(q, RemindTime.isLeft(q))
+        for (q in listOf("remind me in 10 minutes to call mum", "what time is it", "كم الساعة")) assertFalse(q, RemindTime.isLeft(q))
+    }
+    @Test fun leftLineSaysHowLong() {
+        val now = java.time.LocalDateTime.of(2026, 12, 8, 10, 0)
+        val items = listOf(now.plusMinutes(95) to "call mum", now.plusMinutes(10) to "tea")
+        assertEquals("10 min left until: tea.", RemindTime.leftLine(items, now, false))
+        assertEquals("باقي 1 ساعة و35 دقيقة على: call mum.", RemindTime.leftLine(listOf(items[0]), now, true))
+        assertEquals("You have no reminders.", RemindTime.leftLine(emptyList(), now, false))
+    }
 }

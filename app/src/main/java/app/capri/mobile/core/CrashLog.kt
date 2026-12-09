@@ -15,7 +15,7 @@ class CapriApp : Application() {
         super.onCreate()
         CrashLog.install(this)
         try { Night.useFrom(Prefs(this))
-        try { CompanionStore.applyWake(this, Prefs(this)) } catch (e: Throwable) { Swallow.note(e) } } catch (e: Throwable) { Swallow.note(e) }
+        try { CharacterSetup.ensureBuiltIn(this, Prefs(this)); CompanionStore.applyWake(this, Prefs(this)) } catch (e: Throwable) { Swallow.note(e) } } catch (e: Throwable) { Swallow.note(e) }
     }
 }
 

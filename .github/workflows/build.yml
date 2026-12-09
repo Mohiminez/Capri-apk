@@ -35,6 +35,10 @@ jobs:
       - name: Remove stale copies of moved files
         run: bash tools/clean_stale.sh
 
+      # the list of interface strings the phone translates into other languages stays in step with the code
+      - name: Refresh the interface string list
+        run: python3 tools/gen_strings.py
+
       - name: Unit tests (a failing test stops the release)
         run: gradle testDebugUnitTest --no-daemon
 

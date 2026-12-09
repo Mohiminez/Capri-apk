@@ -58,6 +58,57 @@ internal fun MainActivity.buildMore() {
     toggle(kb, t("Let other apps (Tasker, MacroDroid) make her talk or answer, through her plugin API", "اسمح لتطبيقات ثانية (Tasker وMacroDroid) تخليها تتكلم أو ترد، عن طريق واجهة الإضافات"), "pluginApi", false)
     note(kb, t("Home screen: long-press your wallpaper > Widgets > Capri.", "الشاشة الرئيسية: اضغط مطولاً على الخلفية > ويدجت > Capri."))
 
+    // Coding mode (after CapriCore's coding mode): a project folder she can search, read, and change after you approve, with undo.
+    val cm = section(t("CODING MODE (project folder)", "وضع البرمجة (مجلد مشروع)"))
+    note(cm, t("Pick a project folder. She can then list files, search them and read them, and when you ask she proposes a change you approve before it is saved. Every save keeps the old text so you can undo. She can only reach the folder you pick.", "اختر مجلد مشروع. بعدها تقدر تعرض الملفات وتبحث وتقرأ، وإذا طلبت تقترح تعديل وانت توافق عليه قبل ما ينحفظ. كل حفظ يخلي النص القديم عشان تتراجع. ما توصل إلا للمجلد اللي تختاره."))
+    toggle(cm, t("Coding mode on", "وضع البرمجة شغّال"), "codeOn", false)
+    val treeNow = prefs.getS("codeTree", "")
+    body(cm, if (treeNow.isEmpty()) t("No folder picked yet.", "ما اخترت مجلد.") else t("Folder: ", "المجلد: ") + (android.net.Uri.decode(treeNow).substringAfterLast(':').substringAfterLast('/').ifEmpty { "ok" }), 14f, muted)
+    btn(cm, t("PICK THE PROJECT FOLDER", "اختر مجلد المشروع")) {
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION), 31) } catch (e: Exception) { toast(t("No folder picker on this phone.", "ما فيه منتقي مجلدات بالجوال.")) }
+    }
+    btn(cm, t("UNDO HER LAST SAVE", "تراجع عن آخر حفظ")) {
+        val fs = CodeSaf.open(this, prefs)
+        toast(if (fs == null) t("Turn it on and pick a folder first.", "شغّله واختر مجلد أول.") else CodeProject.undo(fs, CodeSaf.revs(this)))
+    }
+    btn(cm, t("FORGET THE FOLDER", "انسَ المجلد")) { prefs.putS("codeTree", ""); toast(t("Forgotten.", "انمسح.")); showTab(tab) }
+
+    // Password-protected private box (after CapriCore's private memory). Never in her prompts; the password is never stored.
+    val pb = section(t("PRIVATE MEMORY BOX (password)", "صندوق الذكريات الخاص (بكلمة سر)"))
+    note(pb, t("Notes sealed with a password you choose (8 characters or more). Nothing here is sent to any brain or put in her prompts, and if you forget the password it cannot be recovered.", "ملاحظات مقفولة بكلمة سر تختارها (٨ حروف أو أكثر). ما ينرسل منها شي لأي عقل ولا ينحط بكلامها، وإذا نسيت الكلمة ما تنسترجع."))
+    val boxFile = java.io.File(filesDir, "private.box")
+    var boxPass = ""
+    var boxNotes: List<String> = emptyList()
+    val boxView = body(pb, "", 14f, Night.white)
+    val passEdit = edit(pb, t("Password", "كلمة السر"), "", password = true) { }
+    val noteEdit = edit(pb, t("A new private note", "ملاحظة خاصة جديدة"), "", multiline = true) { }
+    fun showBox() {
+        boxView.text = if (boxPass.isEmpty()) (if (boxFile.exists()) t("Locked.", "مقفول.") else t("No box yet. Type a password and press CREATE.", "ما فيه صندوق. اكتب كلمة سر واضغط إنشاء."))
+        else if (boxNotes.isEmpty()) t("Open. No notes yet.", "مفتوح. ما فيه ملاحظات.") else boxNotes.mapIndexed { i, n -> "${i + 1}. $n" }.joinToString("\n")
+    }
+    fun saveBox() { try { boxFile.writeText(PrivateBox.seal(boxPass, boxNotes)) } catch (e: Throwable) { Swallow.note(e); toast(t("Could not save.", "ما قدرت أحفظ.")) } }
+    btn(pb, t("CREATE / UNLOCK", "إنشاء / فتح")) {
+        val pw = passEdit.text.toString()
+        if (!PrivateBox.passwordOk(pw)) { toast(t("Password: 8 characters or more.", "كلمة السر ٨ حروف أو أكثر.")); return@btn }
+        if (!boxFile.exists()) { boxPass = pw; boxNotes = emptyList(); saveBox() }
+        else {
+            val n = try { PrivateBox.open(pw, boxFile.readText()) } catch (e: Throwable) { null }
+            if (n == null) { toast(t("Wrong password, or the file is damaged.", "كلمة السر غلط، أو الملف تالف.")); return@btn }
+            boxPass = pw; boxNotes = n
+        }
+        passEdit.setText(""); showBox()
+    }
+    btn(pb, t("ADD THE NOTE", "أضف الملاحظة")) {
+        if (boxPass.isEmpty()) { toast(t("Unlock it first.", "افتحه أول.")); return@btn }
+        val n = noteEdit.text.toString().trim()
+        if (n.isEmpty() || boxNotes.size >= PrivateBox.MAX_NOTES) return@btn
+        boxNotes = boxNotes + n.take(PrivateBox.MAX_NOTE); saveBox(); noteEdit.setText(""); showBox()
+    }
+    btn(pb, t("DELETE THE LAST NOTE", "احذف آخر ملاحظة")) { if (boxPass.isNotEmpty() && boxNotes.isNotEmpty()) { boxNotes = boxNotes.dropLast(1); saveBox(); showBox() } }
+    btn(pb, t("LOCK", "قفل")) { boxPass = ""; boxNotes = emptyList(); showBox() }
+    btn(pb, t("DELETE THE WHOLE BOX", "احذف الصندوق كله")) { boxFile.delete(); boxPass = ""; boxNotes = emptyList(); showBox() }
+    showBox()
+
     val sk = section(t("YOUR OWN COMMANDS", "أوامرك الخاصة"), false)
     note(sk, t("One per line:  phrase => what she does. Use {x} for the rest of the sentence. Example:\ngood morning => Morning! [[weather:Baghdad]]\nwork mode => On it. [[open:Slack]] [[music:lofi]]\nsearch {x} => Looking. [[search:{x}]]",
         "سطر لكل أمر:  العبارة => وش تسوي. استخدم {x} لبقية الجملة. مثال:\nصباح الخير => صباح النور! [[weather:Baghdad]]\nوضع الشغل => تمام. [[open:Slack]] [[music:lofi]]\nدوري {x} => أدور. [[search:{x}]]"))
@@ -167,6 +218,11 @@ internal fun MainActivity.buildBehavior() {
     toggle(look, t("She dances when music is playing", "ترقص لما تشتغل موسيقى"), "dance", true)
     toggle(look, t("Mini music player (needs notification access)", "مشغّل موسيقى صغير (يحتاج صلاحية الإشعارات)"), "miniPlayer", true)
     toggle(look, t("Glitch-in intro when she wakes up", "مقدمة قلتش لما تصحى"), "intro", true)
+    toggle(look, t("Visual glitch on her (off = never)", "الجلتش البصري عليها (طافي = أبداً)"), "glitchOn", true)
+    slider(look, t("Glitch strength %", "قوة الجلتش %"), "glitchPow", 0, 100, 60)
+    slider(look, t("A glitch by itself every (seconds, 10 to 120)", "جلتش لحاله كل (ثواني، ١٠ إلى ١٢٠)"), "glitchEvery", 10, 120, 35)
+    toggle(look, t("Glitch bursts while she talks or reacts", "رشقات جلتش وقت كلامها وردود فعلها"), "glitchBurst", true)
+    toggle(look, t("CRT scanlines over the app (restart the app)", "خطوط شاشة CRT فوق التطبيق (أعد فتح التطبيق)"), "scanlines", false)
     toggle(look, t("Tap her to get the pencil and voice pill (like capri-desktop). Off = the type bar opens at once", "اضغط عليها تطلع كبسولة القلم والصوت (مثل capri-desktop). مطفية = تفتح خانة الكتابة على طول"), "tapPill", true)
     body(look, t("Intro style (the cinematic ones play at most once every 6 hours)", "شكل المقدمة (السينمائية تشتغل مرة كل 6 ساعات كحد أقصى)"), 13f, muted)
     run {
@@ -221,6 +277,7 @@ internal fun MainActivity.buildBehavior() {
     ), prefs.getI("tone", 0)) { prefs.putI("tone", it) }
     note(tone, t("How long her replies run", "طول ردودها"))
     spin(tone, listOf(t("Short", "قصيرة"), t("Normal", "عادية"), t("Long", "طويلة"), t("No limit", "بدون حد")), prefs.getI("replyLen", 1)) { prefs.putI("replyLen", it) }
+    toggle(tone, t("Stop her repeating herself (if her last replies start the same way she is asked to vary)", "لا تكرر نفسها (إذا بدت ردودها الأخيرة بنفس الكلمة نطلب منها تنوّع)"), "varyReplies", true)
     note(tone, t("How much of the chat she keeps in mind", "قد إيش تتذكر من المحادثة"))
     spin(tone, listOf(t("Short (8 messages)", "قصيرة (٨ رسائل)"), t("Normal (20)", "عادية (٢٠)"), t("Long (32)", "طويلة (٣٢)")), prefs.getI("memoryLen", 1)) { prefs.putI("memoryLen", it) }
     note(tone, t("How long her bubbles stay up", "كم تبقى فقاعتها ظاهرة"))
@@ -237,6 +294,24 @@ internal fun MainActivity.buildBehavior() {
     spin(life, listOf(t("Off", "طافي"), t("Events only", "الأحداث بس"), t("Chatty", "كثيرة الكلام")), prefs.getI("gameTalk", 1)) { prefs.putI("gameTalk", it) }
     slider(life, t("How often she pops in (minutes)", "كل كم دقيقة تطلّ عليك"), "popMin", 10, 120, 30)
     slider(life, t("How much she wanders (0 = stays put)", "قد إيش تتمشى (٠ = تثبت مكانها)"), "wanderPace", 0, 3, 1)
+    body(life, t("Time between her moves (like the desktop's roaming; varies by up to 20%)", "المدة بين حركاتها (مثل التنقل بسطح المكتب؛ تتغير لين ٢٠٪)"), 14f, muted)
+    spin(life, Roam.STEPS.map { Roam.label(it, L.ar) }, Roam.STEPS.indexOf(prefs.getI("roamEvery", 0)).coerceAtLeast(0)) { prefs.putI("roamEvery", Roam.seconds(it)) }
+    body(life, t("Teleport look", "شكل التليبورت"), 14f, muted)
+    spin(life, listOf(t("Glitch (default)", "جلتش (الأصلي)"), t("Glitch, a bit slower", "جلتش، أبطأ شوي"), t("Sandevistan: fading afterimages behind her", "ساندفيستان: ظلال تتلاشى خلفها")), prefs.getI("tpLook", 0)) { prefs.putI("tpLook", it) }
+    slider(life, t("How long she stays gone when she teleports (tenths of a second)", "قد إيش تغيب وقت التليبورت (أعشار الثانية)"), "tpGone", 0, 30, 0)
+    val gal = section(t("POSE GALLERY (tap to preview on her)", "معرض الأوضاع (اضغط تشوفها)"))
+    note(gal, t("Plays her poses, reactions and the teleport so you can see them. She has to be running.", "تشغّل أوضاعها وردود فعلها والتليبورت عشان تشوفها. لازم تكون شغّالة."))
+    val poses = listOf("idle" to "Standing|واقفة", "grin" to "Grin|ابتسامة", "walk" to "Walking|مشي", "dance" to "Dance|رقص", "sleep" to "Asleep|نايمة", "wake" to "Wake up|تصحى", "laydown" to "Lying down|مستلقية", "perch" to "Perched|جالسة على حافة", "dangle" to "Dangling|معلّقة", "glitch" to "Glitch|جلتش", "arrive" to "Arrive|وصول", "leave" to "Leave|مغادرة", "click" to "Poke|نقرة")
+    val emotes = listOf("heart" to "Heart|قلب", "star" to "Star|نجمة", "surprise" to "Surprise|مفاجأة", "question" to "Question|سؤال", "angry" to "Angry|زعلانة", "sleep" to "Zzz|نوم", "music" to "Music|موسيقى", "glitch" to "Glitch|جلتش")
+    fun send(kind: String, name: String) {
+        try { startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_PREVIEW).putExtra("kind", kind).putExtra("name", name)) } catch (e: Exception) { Swallow.note(e) }
+    }
+    body(gal, t("Poses", "الأوضاع"), 14f, muted)
+    for (pr in poses.chunked(3)) { val row = LinearLayout(this); for ((k, v) in pr) { val (en, ar) = v.split("|"); row.addView(btn(null, t(en, ar)) { send("clip", k) }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }) }; gal.addView(row) }
+    body(gal, t("Reactions", "ردود الفعل"), 14f, muted)
+    for (pr in emotes.chunked(3)) { val row = LinearLayout(this); for ((k, v) in pr) { val (en, ar) = v.split("|"); row.addView(btn(null, t(en, ar)) { send("emote", k) }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }) }; gal.addView(row) }
+    btn(gal, t("TELEPORT", "تليبورت")) { send("teleport", "") }
+    btn(gal, t("SHOW WHAT'S NEW AGAIN", "اعرض الجديد مرة ثانية")) { showNewsNow() }
     toggle(life, t("Desktop-style movement: arrive/leave, lying down, hanging, glitch blinks, dizzy when shaken (off = classic movement; restart her)", "حركات سطح المكتب: وصول ومغادرة واستلقاء وتعلّق ورمشات تشويش ودوخة بالهز (طفّها للحركة الكلاسيكية ثم أعد تشغيلها)"), "pcMoves", true)
     toggle(life, t("She sits on edges of the app I have open (toolbars, cards, pictures)", "تجلس على حواف التطبيق المفتوح (الشريط والبطاقات والصور)"), "windowPerch", true)
     toggle(life, t("She gets jealous when I open another AI app", "تغار لما أفتح تطبيق ذكاء اصطناعي ثاني"), "jealous", true)
@@ -274,8 +349,73 @@ internal fun MainActivity.buildBehavior() {
     val you = section(t("YOU", "أنت"))
     edit(you, t("What she calls you", "وش تناديك"), prefs.getS("nick", "")) { prefs.putS("nick", it.trim()) }
     body(you, t("Language", "اللغة"), 14f, muted)
-    spin(you, listOf(t("Same as my phone", "نفس لغة الجوال"), "English", "العربية"), prefs.getI("lang", 0)) {
+    spin(you, listOf(t("Same as my phone", "نفس لغة الجوال"), "English", "العربية", t("Another language (your brain translates the app)", "لغة ثانية (عقلك يترجم التطبيق)")), prefs.getI("lang", 0)) {
         prefs.putI("lang", it)
         recreate()
     }
+    if (prefs.getI("lang", 0) == 3) {
+        val langs = UiTranslate.languages
+        note(you, t("Pick a language, then press TRANSLATE. Your brain translates about 1,300 interface texts in small batches (a few minutes, a few thousand tokens of your free quota) and the phone keeps the result. Brand names, numbers and tags are kept, answers that break them are thrown away, and English shows wherever a text is missing. For the best result use an online brain.",
+            "اختر لغة وبعدها اضغط ترجم. عقلك يترجم حوالي ١٣٠٠ نص من الواجهة بدفعات صغيرة (كم دقيقة وكم ألف توكن من حصتك المجانية) والجوال يحفظ الناتج. أسماء الماركات والأرقام والوسوم تنحفظ، والإجابات اللي تخربها تنرمي، وتطلع الإنجليزية مكان أي نص ناقص. للنتيجة الأفضل استخدم عقل أونلاين."))
+        spin(you, langs.map { it.native + "  -  " + it.name }, langs.indexOfFirst { it.code == prefs.getS("langCode", "es") }.coerceAtLeast(0)) { prefs.putS("langCode", langs[it].code); L.loadOther(prefs); recreate() }
+        val prog = body(you, "", 13f, Night.amber)
+        val bar = HudBar(this); you.addView(bar, LinearLayout.LayoutParams(-1, dp(8)).apply { topMargin = dp(4) })
+        fun refresh() {
+            val code = prefs.getS("langCode", "es")
+            val all = try { UiTranslate.parseList(assets.open("ui_strings.txt").bufferedReader().readText()) } catch (e: Throwable) { Swallow.note(e); emptyList() }
+            val done = L.other ?: emptyMap()
+            val have = all.count { done.containsKey(it) }
+            prog.text = (UiTranslate.byCode(code)?.native ?: code) + ": " + have + " / " + all.size
+            bar.percent = UiTranslate.percent(have, all.size)
+        }
+        refresh()
+        btn(you, t("TRANSLATE (or continue)", "ترجم (أو كمّل)"), true) { translateUi(prog, bar) }
+        btn(you, t("DELETE THIS TRANSLATION", "احذف هالترجمة")) { try { L.file(prefs, prefs.getS("langCode", "es")).delete() } catch (e: Throwable) { Swallow.note(e) }; L.other = null; recreate() }
+    }
+}
+
+@Volatile private var translatingUi = false
+
+/** Runs the translation batch after batch with the user's own brain; saves after each batch so nothing is lost if it stops. */
+internal fun MainActivity.translateUi(prog: android.widget.TextView, bar: HudBar) {
+    if (translatingUi) { toast(t("Already translating...", "قاعدة أترجم...")); return }
+    val code = prefs.getS("langCode", "es")
+    val lang = UiTranslate.byCode(code) ?: return
+    val brain = Brain(this, prefs)
+    if (brain.onlineReady().isEmpty() && prefs.cur != Providers.LOCAL) { toast(t("Pick a brain first (BRAIN tab).", "اختر عقل أول (تبويب العقل).")); return }
+    val all = try { UiTranslate.parseList(assets.open("ui_strings.txt").bufferedReader().readText()) } catch (e: Throwable) { Swallow.note(e); emptyList() }
+    if (all.isEmpty()) { toast(t("The text list is missing from this build.", "قائمة النصوص ناقصة بهالنسخة.")); return }
+    val done = HashMap<String, String>(L.other ?: emptyMap())
+    val batches = UiTranslate.batches(all, done)
+    if (batches.isEmpty()) { toast(t("Already fully translated.", "مترجمة كاملة.")); return }
+    translatingUi = true
+    var fails = 0
+    fun show() = runOnUiThread { prog.text = lang.native + ": " + all.count { done.containsKey(it) } + " / " + all.size; bar.percent = UiTranslate.percent(all.count { done.containsKey(it) }, all.size); bar.scan = translatingUi }
+    fun finish(msg: String) {
+        translatingUi = false
+        try { L.file(prefs, code).writeText(UiTranslate.encode(done)) } catch (e: Throwable) { Swallow.note(e) }
+        L.other = HashMap(done)
+        runOnUiThread { toast(msg); recreate() }
+    }
+    fun step(i: Int) {
+        if (i >= batches.size) { finish(t("Done! The app is now in ${lang.name}.", "خلصت! التطبيق صار بـ ${lang.name}.")); return }
+        Thread {
+            // a plain translation engine, not her personality: she would answer in her own voice and break the format
+            var err: String? = null
+            val reply = try { brain.completeBlocking("You are a precise translation engine for software interface text. Follow the output format exactly.", UiTranslate.prompt(lang, batches[i]), null) } catch (e: Throwable) { err = e.message; null }
+            val got = if (reply != null) UiTranslate.parse(reply, batches[i]) else emptyMap()
+            if (got.isEmpty()) {
+                fails++
+                if (fails >= 3) { finish(t("Stopped after three failed batches (${err ?: "bad answer"}). What was done is saved; press TRANSLATE to continue.", "وقفت بعد ٣ دفعات فاشلة (${err ?: "جواب مو صالح"}). اللي انترجم انحفظ؛ اضغط ترجم تكمّل.")); return@Thread }
+                step(i)      // try the same batch again
+            } else {
+                done.putAll(got)
+                try { L.file(prefs, code).writeText(UiTranslate.encode(done)) } catch (e: Throwable) { Swallow.note(e) }
+                show()
+                step(i + 1)
+            }
+        }.start()
+    }
+    toast(t("Translating into ${lang.name}... keep the app open.", "أترجم إلى ${lang.name}... خل التطبيق مفتوح."))
+    step(0)
 }

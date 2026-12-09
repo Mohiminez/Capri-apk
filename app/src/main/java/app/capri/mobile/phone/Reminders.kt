@@ -169,6 +169,7 @@ object ReminderAsk {
     fun match(raw: String, now: Long = System.currentTimeMillis()): String? {
         val r = digits(raw.trim().trimEnd('.', '!', '؟', '?'))
         if (RemindTime.isList(r)) return "[[reminders:list]]"
+        if (RemindTime.isLeft(r)) return "[[reminders:left]]"
         RemindTime.cancelWhat(r)?.let { return "[[unremind:${it.replace("]", ")")}]]" }
         RemindTime.parse(r, java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), java.time.ZoneId.systemDefault()))?.let {
             return L.t("Got it. I'll remind you.", "تمام، بذكّرك.") + " [[remind:${RemindTime.tag(it)}]]"

@@ -201,6 +201,19 @@ object RemindTime {
     private val listRe = Regex("^(?:capri[, ]+)?(?:what(?: are| is| do i have)?|which) (?:my |the )?(?:reminders|alarms)(?: do i have| are there| have i got)?(?: on)?$|^(?:what s|whats) (?:on )?my reminders$|^(?:list|show|read)(?: me)?(?: my| all my| the)? reminders$|^do i have any reminders$|^(?:شنو|وش|شو|ايش) (?:هي )?تذكيراتي$|^(?:شنو|وش|شو) عندي تذكيرات$|^(?:اعرض|اعرضي|وريني|ورّيني) (?:لي )?تذكيراتي$")
     fun isList(raw: String) = listRe.matches(norm(raw))
 
+    // "how much time is left" / "when is my next reminder", in English and Arabic (CapriCore fails these; ours is plain rules)
+    private val leftRe = Regex("^(?:capri[, ]+)?(?:how (?:much )?(?:time|long)(?: is| are)?(?: there)?(?: left| remaining| until| till| before)(?: on| for| until| till| before)?(?: my| the)?(?: next)?(?: reminder| timer| alarm)?s?|how long (?:until|till|before) (?:my|the) (?:next )?(?:reminder|timer|alarm)|when (?:is|s) (?:my|the) next (?:reminder|timer|alarm)|time (?:left|remaining)(?: on| for)?(?: my| the)?(?: reminder| timer| alarm)?)$|^(?:كابري[, ]+)?(?:كم|قد ايش|قد إيش|قديش|شكثر) (?:باقي|بقى|ضل|متبقي)(?: على| ل| لين)?(?: ال)?(?:تذكير|تذكيري|مؤقت|مؤقتي|منبه|المنبه|التنبيه|الموقت)?$|^(?:كابري[, ]+)?(?:متى|وقت) (?:تذكيري|التذكير|المؤقت|المنبه) (?:الجاي|القادم|الجاية)$")
+    fun isLeft(raw: String) = leftRe.matches(norm(raw))
+
+    /** The next reminder and how long is left on it. */
+    fun leftLine(items: List<Pair<LocalDateTime, String>>, now: LocalDateTime, ar: Boolean): String {
+        val next = items.minByOrNull { it.first } ?: return if (ar) "ما عندك تذكيرات." else "You have no reminders."
+        val mins = java.time.Duration.between(now, next.first).toMinutes().coerceAtLeast(0)
+        val h = mins / 60; val m = mins % 60
+        val span = if (ar) (if (h > 0) "$h ساعة و$m دقيقة" else "$m دقيقة") else (if (h > 0) "$h h $m min" else "$m min")
+        return if (ar) "باقي $span على: ${next.second}." else "$span left until: ${next.second}."
+    }
+
     private val cancelRe = Regex("^(?:capri[, ]+)?(?:please )?(?:cancel|remove|delete|forget|clear)(?: the| my)? (.+?) reminders?$|^(?:capri[, ]+)?(?:please )?(?:cancel|remove|delete|clear) (all)(?: my| of my)? reminders$|^(?:الغي|الغي لي|الغيلي|احذف|شيل|امسح) (?:تذكير|تذكيري) (.+)$|^(?:الغي|احذف|شيل|امسح) (كل) (?:ال)?تذكيرات$")
     /** The words of the reminder to cancel, "*" for all of them, or null. */
     fun cancelWhat(raw: String): String? {

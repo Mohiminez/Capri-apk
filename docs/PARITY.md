@@ -30,9 +30,10 @@ Status: **Have** = built in, **Partial** = there but simpler, **PC-only** = need
 | CTX meter | no | yes | Have (estimate) |
 | User tools | no | yes (scripts) | Partial: web tools as one-line definitions, no scripts on a phone |
 | Recorded workflows / computer control | no | yes (beta) | Have for safe actions: record, save and replay by voice; jobs via the job agent |
+| Screen observation / follow videos and gameplay | Along | yes | Have: change detection, scene memory with freshness, quiet gap, less-of-that; cloud or on-phone brain instead of a local vision model |
 | Chat attachments | no | yes | Have: pictures and text files |
 | Chess arrow style | no | yes | Have: route, line, head, colour, thickness, glow |
-| 50+ interface languages | partial | yes | No: English and Arabic |
+| 50+ interface languages | partial | yes | Have in a different way: English and Arabic by hand, 43 more translated on the phone by your own brain (quality depends on the brain; no hand review) |
 | Character artwork, icon | own | CapriCore artwork has separate rights | Not copied |
 
 Everything marked Have is covered by unit tests except what needs a real phone (overlay, microphone, Stockfish on-device).

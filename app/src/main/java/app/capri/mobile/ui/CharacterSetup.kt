@@ -1,0 +1,29 @@
+package app.capri.mobile
+
+/** The Android side of [Characters]: seeding Johnny and making the choice stick. */
+object CharacterSetup {
+    /** Installs the built-in second character once (it can be removed like any other pack). */
+    fun ensureBuiltIn(ctx: android.content.Context, prefs: Prefs) {
+        if (!Characters.JOHNNY_READY || prefs.getB("johnnySeeded", false)) return
+        try {
+            val json = Companions.json("Johnny", listOf("Johnny", "Silverhand"), Characters.JOHNNY_GREETINGS, 0, 0.95)
+            val text = Characters.JOHNNY_TEXT
+            val p = Companions.parse(json, text.replace("{name}", "Johnny"))
+            CompanionStore.save(ctx, p, json, text.replace("{name}", "Johnny"))
+            prefs.putB("johnnySeeded", true)
+        } catch (e: Throwable) { Swallow.note(e) }
+    }
+
+    fun store(p: Prefs) = object : Characters.Store {
+        override fun get(key: String) = p.getS(key, "")
+        override fun put(key: String, value: String) = p.putS(key, value)
+    }
+
+    /** The one place the choice changes, so the saved data always follows it. */
+    fun wear(ctx: android.content.Context, p: Prefs, id: String) {
+        Characters.switchTo(store(p), p.getS("companion", ""), id)
+        CompanionStore.applyWake(ctx, p)
+        // the look may differ per character: ask the running service to rebuild her
+        if (CapriService.running) try { ctx.startForegroundService(android.content.Intent(ctx, CapriService::class.java).setAction(CapriService.ACT_HUSK)) } catch (e: Throwable) { Swallow.note(e) }
+    }
+}

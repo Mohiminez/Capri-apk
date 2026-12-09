@@ -121,6 +121,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             3 -> sb.append("\nTone: wilder and cheekier than usual, with more chaotic energy, but never cruel and never crossing your safety rules.")
         }
         Limits.replyHint(prefs.getI("replyLen", 1)).let { if (it.isNotEmpty()) sb.append("\n").append(it) }
+        if (prefs.getB("varyReplies", true)) sb.append(DialogueStyle.note(history.filter { it.role == "assistant" }.map { it.text }))
         if (prefs.getB("deep", false)) sb.append("\nDeep thinking is on: for anything with several steps, maths, code, planning or a decision, reason it through carefully first, check your work, then give the answer clearly. Stay short unless they ask for detail.")
         val nick = prefs.getS("nick", "")
         if (nick.isNotBlank()) sb.append("\nThe user wants to be called ").append(nick).append(".")
@@ -130,6 +131,8 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             val notes = Memory.recall(prefs.getS("notes", ""), query, 1500).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
             if (notes.isNotBlank()) sb.append("\nWhat you remember about them:\n").append(notes)
             sb.append(WebTools.promptLine(WebTools.parse(prefs.getS("webTools", ""))))
+        if (prefs.getB("codeOn", false) && prefs.getS("codeTree", "").isNotEmpty())
+            sb.append("\nCoding mode is on with a project folder: [[code:tree]] lists the files, [[code:find|text]] searches names and source, [[code:read|path]] (or [[code:read|path|line]]) reads a file, and you then answer from the result. To change a file, show the whole new file in one fenced code block and end with [[codesave:path]]; they approve it before it is saved. [[codeundo:]] puts the last save back. Never change anything they did not ask for.")
             sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
             sb.append("\nFor them it is ").append(SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date()))
                 .append(". Only bring up the time if they ask.")

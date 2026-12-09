@@ -249,6 +249,17 @@ fun neonWrap(ctx: android.content.Context, content: android.view.View): android.
     over.isClickable = false
     over.isFocusable = false
     f.addView(over, android.widget.FrameLayout.LayoutParams(-1, -1))
+    try {
+        if (Prefs(ctx).getB("scanlines", false) && UiKit.motionOk(ctx)) {
+            val d = ctx.resources.displayMetrics.density
+            val sl = object : android.view.View(ctx) {
+                private val ln = Paint().apply { color = Color.argb(26, 0, 0, 0); strokeWidth = maxOf(1f, d) }
+                override fun onDraw(c: Canvas) { var y = 0f; while (y < height) { c.drawLine(0f, y, width.toFloat(), y, ln); y += 3f * d } }
+            }
+            sl.isClickable = false; sl.isFocusable = false
+            f.addView(sl, android.widget.FrameLayout.LayoutParams(-1, -1))
+        }
+    } catch (e: Exception) { Swallow.note(e) }
     return f
 }
 

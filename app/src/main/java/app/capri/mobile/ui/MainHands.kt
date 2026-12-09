@@ -92,6 +92,12 @@ internal fun MainActivity.buildHands() {
     note(w, t("Game mode (Home tab) makes her comment only while a game is open. Online brains receive what is on your screen when she looks; password fields are never read. The offline model keeps everything on the phone.",
         "وضع اللعب (في الرئيسية) يخليها تعلّق فقط وقت ما تكون لعبة مفتوحة. المزوّدات الأونلاين تستلم اللي على شاشتك لما تشوف، وحقول كلمات المرور ما تنقرأ أبداً. الموديل المحلي يبقي كل شي على جوالك."))
 
+    body(w, t("WATCH ALONG (say: watch this with me)", "تفرّج معي (قول: تفرج معي)"), 14f, muted)
+    slider(w, t("How often she looks (seconds)", "كل كم ثانية تطالع"), "alongEvery", 10, 300, Along.LOOK_SECONDS)
+    slider(w, t("Least time between her comments (seconds)", "أقل وقت بين تعليقاتها (ثواني)"), "alongGap", 10, 600, Along.GAP_SECONDS)
+    slider(w, t("Stops by itself after (minutes)", "توقف لحالها بعد (دقايق)"), "alongMinutes", 5, 180, Along.MAX_MINUTES)
+    note(w, t("She skips the brain when the screen did not change, keeps quiet for 10 seconds after you talk, and remembers what she saw so you can ask about it. Say: less of that, to stop a kind of comment.", "تتخطى العقل إذا الشاشة ما تغيرت، وتسكت ١٠ ثواني بعد ما تحچي، وتتذكر اللي شافته عشان تسألها عنه. قول: قللي من هالنوع، توقف نوع تعليق."))
+
     val tr = section(t("TRANSLATE STORY GAMES", "ترجمة ألعاب القصص"))
     note(tr, t("Say \"translate\" while you play. She reads the story on the screen and shows only the new lines, as \"Name: translation\".", "قل \"ترجم\" وأنت تلعب. تقرأ القصة من الشاشة وتعرض الجديد بس: \"الاسم: الترجمة\"."))
     tr.addView(tagLine("// BASICS", Night.alpha(Night.pink, 220)).apply { setPadding(0, dp(14), 0, dp(2)) })

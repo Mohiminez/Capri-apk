@@ -173,7 +173,7 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 
 <!-- AUTO:facts -->
 - Latest build: **0.8** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **573**
+- Animation clips: **30**; unit tests: **623**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
@@ -217,6 +217,8 @@ Other source files (generated):
 | `Care.kt` | - |
 | `ChairEmote.kt` | Her secret chair emote from the desktop (drawings by Qewiw): she sweeps into a chair, turns to you, and fad... |
 | `Chaos.kt` | A harmless fake glitch over the whole screen for a moment: scanlines, colour bars and a "hacked" note. It n... |
+| `CharacterSetup.kt` | - |
+| `Characters.kt` | - |
 | `ChatActivity.kt` | - |
 | `ChatStore.kt` | - |
 | `ChimePlayer.kt` | - |
@@ -224,6 +226,8 @@ Other source files (generated):
 | `CinemaIntro.kt` | Which start-up intro to play. Pure and unit tested. The two cinematic ones ("peek" and "close") are the ful... |
 | `ClipRecorder.kt` | "Clip my games", from the desktop: she keeps recording the last half minute of your screen, and "clip that"... |
 | `Coach.kt` | - |
+| `CodeProject.kt` | - |
+| `CodeSaf.kt` | - |
 | `ContextWindow.kt` | - |
 | `CrashLog.kt` | - |
 | `Crisis.kt` | - |
@@ -232,6 +236,7 @@ Other source files (generated):
 | `Daily.kt` | - |
 | `Dash.kt` | - |
 | `Diag.kt` | A setup report you can paste to someone when something doesn't work. Never includes keys, tokens, notes or... |
+| `DialogueStyle.kt` | - |
 | `DiscordCtl.kt` | - |
 | `DocText.kt` | Plain text out of the files you give her: text, markdown, csv, json, .html pages and Word (.docx) documents. |
 | `Dsp.kt` | Small audio helpers. pitchShift raises (or lowers) the voice WITHOUT changing how fast it talks. |
@@ -245,6 +250,7 @@ Other source files (generated):
 | `Fx.kt` | - |
 | `FxMath.kt` | - |
 | `Gifs.kt` | - |
+| `GlitchMath.kt` | - |
 | `HudBar.kt` | - |
 | `Husk.kt` | "Husk mode" from the desktop: she becomes the body of Claude Code while it works. A coding agent (Claude Co... |
 | `ImageTranslateActivity.kt` | - |
@@ -279,12 +285,14 @@ Other source files (generated):
 | `PlayMemory.kt` | - |
 | `Prayer.kt` | - |
 | `Prefs.kt` | - |
+| `PrivateBox.kt` | - |
 | `ProviderHealth.kt` | Remembers which brains failed lately, so one busy or broken provider doesn't cost every message a long wait... |
 | `Recolor.kt` | "Her colors": remaps her hair, accents, eyes, edges and body to colours you pick. Ported from the desktop's... |
 | `Reflex.kt` | The fast half of her game playing. A model is too slow to steer a game (seconds per look), so, like the new... |
 | `RemindTime.kt` | - |
 | `Reminders.kt` | - |
 | `Review.kt` | - |
+| `Roam.kt` | Desktop-style roaming schedule (CapriCore 1.3: "time between moves", 30 s to 30 min, pauses vary by up to 2... |
 | `SafeMode.kt` | - |
 | `ScamCheck.kt` | A local scam / phishing check for text you share to Capri or paste ("هل هذي رسالة نصب؟", "is this a scam?"). |
 | `ServiceChess.kt` | The chess self-check |
@@ -313,9 +321,11 @@ Other source files (generated):
 | `TranslateExtras.kt` | - |
 | `UiKit.kt` | - |
 | `UiMath.kt` | - |
+| `UiTranslate.kt` | - |
 | `Undo.kt` | - |
 | `Updater.kt` | Asks GitHub whether a newer release exists. Only reads public data; nothing about you is sent. |
 | `Util.kt` | coerceIn() throws when the range is empty (a tiny screen, a view that isn't measured yet). These two never... |
+| `VoiceFollowUp.kt` | - |
 | `VoiceGain.kt` | Her voice volume goes from 20 to 200 percent (CapriCore 1.2.2 added a boost up to 200%). Up to 100 it is th... |
 | `VoicePreset.kt` | - |
 | `WakeOnLan.kt` | Wake-on-LAN: "wake my PC" sends the magic packet (6 x FF, then the MAC 16 times) to the whole network, so a... |

@@ -255,4 +255,5 @@ internal fun MainActivity.buildVoice() {
         }
     }
     toggle(e, t("Conversation mode: she listens again after answering, until you say bye", "وضع المحادثة: بعد ما تجاوب تسمعك مرة ثانية، لين تقول «باي»"), "convo", false)
+    toggle(e, t("...but only listen again when she asked me something (like the desktop follow-up)", "...بس تسمع مرة ثانية إذا سألتني سؤال (مثل المتابعة بالديسكتوب)"), "convoQuestionsOnly", false)
 }
