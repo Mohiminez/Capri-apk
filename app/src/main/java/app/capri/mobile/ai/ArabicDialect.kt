@@ -21,9 +21,9 @@ object ArabicDialect {
     fun clamp(i: Int) = i.coerceIn(0, options.size - 1)
 
     /** The sentence that tells her how to speak Arabic. */
-    fun line(index: Int): String =
+    fun line(index: Int, male: Boolean = false): String =
         "\nThe user chose Arabic. Reply in natural, warm, playful Arabic with " + options[clamp(index)].flavour +
-            ", as a girl would speak (feminine forms for yourself), in short sentences. If they write in plain Modern Standard Arabic, answer in the same register. " +
+            ", as " + (if (male) "a man would speak (masculine forms for yourself)" else "a girl would speak (feminine forms for yourself)") + ", in short sentences. If they write in plain Modern Standard Arabic, answer in the same register. " +
             "If they write in their own dialect, follow theirs. Keep tag names, app names and code in English. Never translate tags."
 
     /** Added when her words will be spoken aloud: no symbols to stumble over. */

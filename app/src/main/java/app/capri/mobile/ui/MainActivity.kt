@@ -841,7 +841,7 @@ class MainActivity : Activity() {
         row.addView(frame, LinearLayout.LayoutParams(dp(104), dp(162)))
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(14), 0, dp(2), 0)
-        col.addView(tagLine("ARASAKA // CONSTRUCT: CAPRI", Night.alpha(Night.rose, 235)))
+        col.addView(tagLine("ARASAKA // CONSTRUCT: " + (CompanionStore.worn(this, prefs)?.name ?: "Capri").uppercase(), Night.alpha(Night.rose, 235)))
         val hi = TextView(this); hi.text = Dash.greeting(hour, L.ar); hi.typeface = tfBold; hi.textSize = 26f; hi.setTextColor(Night.white); hi.setPadding(0, dp(4), 0, 0)
         col.addView(hi)
         val dl = TextView(this); dl.text = Dash.dateLine(today, L.ar); dl.typeface = tfBody; dl.textSize = 14f; dl.setTextColor(Night.white)
@@ -1737,11 +1737,22 @@ class MainActivity : Activity() {
         note(box, t("Each character keeps its own chat and notes: what you tell one, the others never read. Switching saves the one you leave and brings back the one you pick.", "كل شخصية تحتفظ بمحادثتها وملاحظاتها: اللي تقوله لوحدة ما تقرأه الثانية. التبديل يحفظ اللي تتركها ويرجع اللي تختارها."))
         if (!Characters.JOHNNY_READY) body(box, t("COMING SOON: Johnny, a second character with his own personality. Being finished.", "قريباً: جوني، شخصية ثانية بشخصيتها. قيد التجهيز."), 14f, Night.rose)
         note(box, t("Each character also keeps its own voice (pitch, speed, effects, chosen voices): change them while you wear him and they stay his. Johnny starts lower and slower; pick any voice you own or are licensed to use in the Voice tab.", "كل شخصية تحتفظ بصوتها بعد (النبرة والسرعة والمؤثرات والأصوات المختارة): غيّرها وهو لابسته وتبقى له. جوني يبدأ بصوت أخشن وأبطأ؛ واختار أي صوت تملكه أو مرخّص لك في تبويب الصوت."))
-        if (wornPack != null) body(box, t("CAPRI (default)", "كابري (الأساسية)"), 14f, Night.white)
-        note(box, if (wornPack == null) t("Now: Capri herself.", "الحين: كابري نفسها.") else t("Now: ", "الحين: ") + wornPack.name)
-        if (wornPack?.id == Characters.JOHNNY_ID) btn(box, t("OPEN JOHNNY IN 3D", "افتح جوني ثلاثي الأبعاد"), true) { startActivity(Intent(this, Johnny3DActivity::class.java)) }
-        if (wornPack != null) btn(box, t("BACK TO CAPRI", "ارجع كابري")) { CharacterSetup.wear(this, prefs, ""); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
-        for (p in CompanionStore.installed(this)) {
+        val johnnyFace = try { android.graphics.BitmapFactory.decodeStream(assets.open("looks/johnny/portrait.webp")) } catch (e: Throwable) { null }
+        characterCard(box, "Capri", t("The original. Warm, playful, yours.", "الأساسية. دافية ومرحة وإلج."), null, wornPack == null) {
+            if (wornPack != null) { CharacterSetup.wear(this, prefs, ""); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
+        }
+        if (Characters.JOHNNY_READY) characterCard(box, "Johnny", t("Loud, blunt, loyal. Has his own voice and a 3D body.", "صاخب وصريح ووفي. له صوته وجسمه ثلاثي الأبعاد."), johnnyFace, wornPack?.id == Characters.JOHNNY_ID) {
+            if (wornPack?.id != Characters.JOHNNY_ID) { CharacterSetup.wear(this, prefs, Characters.JOHNNY_ID); toast(t("Johnny is here instead of Capri.", "جوني هنا بدل كابري.")); showTab(tab) }
+        }
+        if (wornPack?.id == Characters.JOHNNY_ID) {
+            btn(box, t("OPEN JOHNNY IN 3D", "افتح جوني ثلاثي الأبعاد"), true) { startActivity(Intent(this, Johnny3DActivity::class.java)) }
+            note(box, t("3D detail (Medium looks best; Low is for older phones) and smoothness", "دقة الثلاثي الأبعاد (المتوسطة أحسن؛ المنخفضة للجوالات القديمة) والسلاسة"))
+            spin(box, listOf(t("Low", "منخفضة"), t("Medium", "متوسطة")), if (prefs.getS("j3dQuality", "medium") == "low") 0 else 1) { prefs.putS("j3dQuality", if (it == 0) "low" else "medium") }
+            val fpsList = listOf(12, 24, 30)
+            spin(box, fpsList.map { "$it FPS" }, fpsList.indexOf(prefs.getI("j3dFps", 24)).coerceAtLeast(0)) { prefs.putI("j3dFps", fpsList[it]) }
+            toggle(box, t("Sunglasses on", "النظارة لابسها"), "j3dGlasses", true)
+        }
+        for (p in CompanionStore.installed(this).filter { it.id != Characters.JOHNNY_ID || !Characters.JOHNNY_READY }) {
             body(box, p.name + (if (p.about.isNotEmpty()) " \u2014 " + p.about else ""), 14f, Night.white)
             if (wornPack?.id != p.id) btn(box, t("WEAR ", "البس ") + p.name) {
                 CharacterSetup.wear(this, prefs, p.id)
@@ -1760,6 +1771,29 @@ class MainActivity : Activity() {
             }
         }
         btn(box, t("MAKE A COMPANION", "سوّ رفيق"), true) { companionMaker() }
+    }
+
+    /** A character as a card: picture, name, a line about it, and a clear WORN / WEAR mark (like the PC version's character list). */
+    private fun characterCard(box: LinearLayout, name: String, about: String, portrait: android.graphics.Bitmap?, worn: Boolean, wear: () -> Unit) {
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(dp(10), dp(10), dp(10), dp(10))
+        row.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Night.alpha(Night.ground, 235)); setStroke(dp(if (worn) 2 else 1), Night.alpha(if (worn) Night.cyan else Night.rose, if (worn) 255 else 120)); cornerRadius = dp(10).toFloat()
+        }
+        val face = android.widget.ImageView(this)
+        face.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+        if (portrait != null) face.setImageBitmap(portrait) else face.setBackgroundColor(Night.alpha(Night.rose, 90))
+        row.addView(face, LinearLayout.LayoutParams(dp(64), dp(64)))
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(12), 0, dp(8), 0)
+        val n = TextView(this); n.text = name.uppercase(); n.typeface = tfBold; n.textSize = 17f; n.setTextColor(Night.white)
+        val a = TextView(this); a.text = about; a.textSize = 12f; a.setTextColor(Night.alpha(Night.white, 190))
+        col.addView(n); col.addView(a)
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val mark = TextView(this); mark.text = if (worn) t("WORN", "لابسها") else t("WEAR", "البس"); mark.typeface = tfBold; mark.textSize = 12f
+        mark.setTextColor(if (worn) Night.cyan else Night.white); mark.setPadding(dp(10), dp(8), dp(10), dp(8))
+        row.addView(mark)
+        row.setOnClickListener { wear() }
+        box.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(6), 0, dp(6)) })
     }
 
     internal fun exportCompanion(p: Companions.Pack) {

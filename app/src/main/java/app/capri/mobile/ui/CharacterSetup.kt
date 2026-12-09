@@ -37,7 +37,7 @@ object CharacterSetup {
         } catch (e: Throwable) { Swallow.note(e) }
         SpriteBank.clear()   // his own pictures (or hers again) replace the cached sheets
         CompanionStore.applyWake(ctx, p)
-        // the look may differ per character: ask the running service to rebuild her
-        if (CapriService.running) try { ctx.startForegroundService(android.content.Intent(ctx, CapriService::class.java).setAction(CapriService.ACT_HUSK)) } catch (e: Throwable) { Swallow.note(e) }
+        // the running service re-reads this character's chat and pictures and lets it say hello
+        if (CapriService.running) try { ctx.startForegroundService(android.content.Intent(ctx, CapriService::class.java).setAction(CapriService.ACT_CHARACTER)) } catch (e: Throwable) { Swallow.note(e) }
     }
 }

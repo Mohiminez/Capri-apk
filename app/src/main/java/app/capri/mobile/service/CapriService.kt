@@ -66,6 +66,7 @@ class CapriService : Service(), Actions.Hooks {
         const val ACT_MODE = "app.capri.mobile.MODE"
         const val ACT_CHESS = "app.capri.mobile.CHESS"
         const val ACT_HUSK = "app.capri.mobile.HUSK"
+        const val ACT_CHARACTER = "app.capri.mobile.CHARACTER"   // another character was put on: re-read its chat, its pictures, and let it say hello
         const val ACT_GAME = "app.capri.mobile.GAME"
         const val ACT_PREVIEW = "app.capri.mobile.PREVIEW"   // the pose gallery: play a clip, an emote or a teleport on her
         @Volatile var lastReply = ""   // the last thing she said, so the Home card can show it
@@ -220,6 +221,15 @@ class CapriService : Service(), Actions.Hooks {
         if (intent?.action == ACT_TEST) h.postDelayed({ hands("test") }, 900)
         if (intent?.action == ACT_CHESS) { val cm = intent.getStringExtra("mode") ?: "auto"; h.postDelayed({ if (hidden) toggleHidden(); if (cm == "check") chessCheck() else chessPilot(cm) }, if (cm == "check") 7000L else 700L) }
         if (intent?.action == ACT_HUSK) applyHusk()
+        if (intent?.action == ACT_CHARACTER) h.post {
+            try {
+                brain.reload()
+                SpriteBank.clear(); sprite?.reload()
+                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                val pack = CompanionStore.worn(this, prefs)
+                say(Companions.greet(pack, hour) ?: if (pack == null) L.t("Capri's back.", "رجعت كابري.") else L.t("${pack.name} here.", "${pack.name} هنا."))
+            } catch (e: Throwable) { Swallow.note(e) }
+        }
         if (intent?.action == ACT_PREVIEW) {
             val kind = intent.getStringExtra("kind") ?: ""; val nm = intent.getStringExtra("name") ?: ""
             h.postDelayed({

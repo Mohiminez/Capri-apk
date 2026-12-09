@@ -73,7 +73,13 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
     private class Msg(val role: String, val text: String, val at: Long)
     private val history = ArrayList<Msg>()
 
-    init {
+    init { load() }
+
+    /** The chat of whoever is worn right now (the service keeps one Brain alive, so it must re-read after a character switch). */
+    fun reload() = load()
+
+    private fun load() {
+        history.clear()
         try {
             val arr = JSONArray(prefs.getS("history", "[]"))
             val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
@@ -111,7 +117,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         sb.append("\n")
         if (pack != null || custom.isNotBlank() || addon.isNotBlank()) sb.append("Whatever your personality above says, these lines always hold:\n")
         sb.append(Persona.safety(ctx)).append("\n").append(if (isLocal()) Persona.MACHINERY_LITE + Persona.liteExamples(L.lang(prefs) == 2) else Persona.MACHINERY)
-        if (L.lang(prefs) == 2) sb.append(ArabicDialect.line(prefs.getI(ArabicDialect.PREF, 0)))
+        if (L.lang(prefs) == 2) sb.append(ArabicDialect.line(prefs.getI(ArabicDialect.PREF, 0), male = pack?.id == Characters.JOHNNY_ID))
         if (!isLocal()) sb.append(ArabicDialect.SPEAKABLE)
         val replyLang = prefs.getS("replyLang", "").trim()
         if (replyLang.isNotEmpty()) sb.append("\nAlways reply in ").append(replyLang.take(30)).append(", whatever language they write in.")

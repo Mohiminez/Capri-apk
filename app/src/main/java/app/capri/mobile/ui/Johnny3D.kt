@@ -29,7 +29,7 @@ object Johnny3D {
         val p = urlPath.substringBefore('?').substringBefore('#')
         if (!p.startsWith("/") || p.contains("..") || p.contains("\\") || p.contains("%")) return null
         val rel = p.removePrefix("/")
-        val ok = rel == "viewer.html" || (rel.startsWith("js/") && rel.endsWith(".mjs")) || (rel.startsWith("model/low/") && rel.count { it == '/' } == 2)
+        val ok = rel == "viewer.html" || (rel.startsWith("js/") && rel.endsWith(".mjs")) || ((rel.startsWith("model/low/") || rel.startsWith("model/medium/")) && rel.count { it == '/' } == 2)
         return if (ok && rel.none { it.isISOControl() }) "$ROOT/$rel" else null
     }
 

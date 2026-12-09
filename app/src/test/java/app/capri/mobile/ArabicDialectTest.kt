@@ -13,3 +13,11 @@ class ArabicDialectTest {
     @Test fun everyOptionHasBothLabelsAndAFlavour() = ArabicDialect.options.forEach { assertTrue(it.en.isNotBlank() && it.ar.isNotBlank() && it.flavour.isNotBlank()) }
     @Test fun speakableLineMentionsAddresses() = assertTrue(ArabicDialect.SPEAKABLE.contains("web addresses"))
 }
+
+class ArabicDialectMaleTest {
+    @Test fun maleCharactersSpeakMasculine() {
+        assertTrue(ArabicDialect.line(1, male = true).contains("masculine forms for yourself"))
+        assertFalse(ArabicDialect.line(1, male = true).contains("feminine"))
+    }
+    @Test fun defaultStaysFeminine() = assertTrue(ArabicDialect.line(0).contains("feminine forms for yourself"))
+}
