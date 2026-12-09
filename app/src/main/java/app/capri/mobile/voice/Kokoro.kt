@@ -229,6 +229,6 @@ object Kokoro {
         val pitch = (prefs.getI("ttsPitch", 100) / 100f).coerceIn(0.6f, 1.6f)
         val raw = piece(ctx, text, voice, (speed / pitch).coerceIn(0.4f, 2.5f), hd) ?: return null
         val fx = effects(Dsp.layers(raw, prefs.getI("voiceLayers", 0)), prefs.getI("voiceRobot", 0), prefs.getI("voiceGlitch", 0))
-        return Chunk(toPcm(fx), (24000 * pitch).toInt())
+        return Chunk(toPcm(VoiceFx.process(fx, 24000, VoiceFx.byKey(prefs.getS(VoiceFx.PREF, "clean")))), (24000 * pitch).toInt())
     }
 }

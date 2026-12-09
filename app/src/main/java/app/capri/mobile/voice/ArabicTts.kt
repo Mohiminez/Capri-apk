@@ -103,6 +103,6 @@ object ArabicTts {
         val lift = (prefs.getI("arPitch", 130) / 100f).coerceIn(0.8f, 1.6f)
         val shifted = Dsp.pitchShift(raw, lift)
         val fx = Kokoro.effects(Dsp.layers(shifted, prefs.getI("voiceLayers", 0)), prefs.getI("voiceRobot", 0), prefs.getI("voiceGlitch", 0))
-        return Kokoro.Chunk(Kokoro.toPcm(fx), (16000 * pitch * speed).toInt())
+        return Kokoro.Chunk(Kokoro.toPcm(VoiceFx.process(fx, 16000, VoiceFx.byKey(prefs.getS(VoiceFx.PREF, "clean")))), (16000 * pitch * speed).toInt())
     }
 }

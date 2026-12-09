@@ -1736,6 +1736,7 @@ class MainActivity : Activity() {
         val wornPack = CompanionStore.worn(this, prefs)
         note(box, t("Each character keeps its own chat and notes: what you tell one, the others never read. Switching saves the one you leave and brings back the one you pick.", "كل شخصية تحتفظ بمحادثتها وملاحظاتها: اللي تقوله لوحدة ما تقرأه الثانية. التبديل يحفظ اللي تتركها ويرجع اللي تختارها."))
         if (!Characters.JOHNNY_READY) body(box, t("COMING SOON: Johnny, a second character with his own personality. Being finished.", "قريباً: جوني، شخصية ثانية بشخصيتها. قيد التجهيز."), 14f, Night.rose)
+        note(box, t("Each character also keeps its own voice (pitch, speed, effects, chosen voices): change them while you wear him and they stay his. Johnny starts lower and slower; pick any voice you own or are licensed to use in the Voice tab.", "كل شخصية تحتفظ بصوتها بعد (النبرة والسرعة والمؤثرات والأصوات المختارة): غيّرها وهو لابسته وتبقى له. جوني يبدأ بصوت أخشن وأبطأ؛ واختار أي صوت تملكه أو مرخّص لك في تبويب الصوت."))
         if (wornPack != null) body(box, t("CAPRI (default)", "كابري (الأساسية)"), 14f, Night.white)
         note(box, if (wornPack == null) t("Now: Capri herself.", "الحين: كابري نفسها.") else t("Now: ", "الحين: ") + wornPack.name)
         if (wornPack != null) btn(box, t("BACK TO CAPRI", "ارجع كابري")) { CharacterSetup.wear(this, prefs, ""); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }

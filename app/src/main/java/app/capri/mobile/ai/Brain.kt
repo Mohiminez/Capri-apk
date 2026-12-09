@@ -111,7 +111,8 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
         sb.append("\n")
         if (pack != null || custom.isNotBlank() || addon.isNotBlank()) sb.append("Whatever your personality above says, these lines always hold:\n")
         sb.append(Persona.safety(ctx)).append("\n").append(if (isLocal()) Persona.MACHINERY_LITE + Persona.liteExamples(L.lang(prefs) == 2) else Persona.MACHINERY)
-        if (L.lang(prefs) == 2) sb.append("\nThe user chose Arabic. Reply in natural, warm, playful Arabic with a light Gulf flavour, as a girl would speak (feminine forms for yourself), in short sentences. If they write in plain Modern Standard Arabic, answer in the same register. Keep tag names, app names and code in English. Never translate tags.")
+        if (L.lang(prefs) == 2) sb.append(ArabicDialect.line(prefs.getI(ArabicDialect.PREF, 0)))
+        if (!isLocal()) sb.append(ArabicDialect.SPEAKABLE)
         val replyLang = prefs.getS("replyLang", "").trim()
         if (replyLang.isNotEmpty()) sb.append("\nAlways reply in ").append(replyLang.take(30)).append(", whatever language they write in.")
         when (prefs.getI("tone", 0)) {
@@ -121,7 +122,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             3 -> sb.append("\nTone: wilder and cheekier than usual, with more chaotic energy, but never cruel and never crossing your safety rules.")
         }
         Limits.replyHint(prefs.getI("replyLen", 1)).let { if (it.isNotEmpty()) sb.append("\n").append(it) }
-        if (prefs.getB("varyReplies", true)) sb.append(DialogueStyle.note(history.filter { it.role == "assistant" }.map { it.text }))
+        if (prefs.getB("varyReplies", true) && !prefs.getB(FreshContext.PREF, false)) sb.append(DialogueStyle.note(history.filter { it.role == "assistant" }.map { it.text }))
         if (prefs.getB("deep", false)) sb.append("\nDeep thinking is on: for anything with several steps, maths, code, planning or a decision, reason it through carefully first, check your work, then give the answer clearly. Stay short unless they ask for detail.")
         val nick = prefs.getS("nick", "")
         if (nick.isNotBlank()) sb.append("\nThe user wants to be called ").append(nick).append(".")
@@ -162,11 +163,13 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             return
         }
         if (!hidden) history.add(Msg("user", text, System.currentTimeMillis()))
-        val pool = (if (hidden) history.toList() else history.dropLast(1)).map { ContextWindow.M(it.role, it.text) }
+        // fresh context mode: every question starts from an empty conversation (the chat on screen is kept)
+        val fresh = prefs.getB(FreshContext.PREF, false)
+        val pool = FreshContext.history(fresh, (if (hidden) history.toList() else history.dropLast(1)).map { ContextWindow.M(it.role, it.text) })
         val win = ContextWindow.split(pool, Limits.memory(prefs.getI("memoryLen", 1), isLocal()), if (isLocal()) 3000 else 24000)
         val past = win.recent.map { Msg(it.role, it.text, 0L) }
         // what fell out of the window is not forgotten: a short recap rides along (online brains only; the phone model has a small window)
-        val recap = if (hidden || isLocal()) "" else ContextWindow.digest(win.older).let { if (it.isEmpty()) "" else "\n\n$it" }
+        val recap = if (hidden || isLocal() || fresh) "" else ContextWindow.digest(win.older).let { if (it.isEmpty()) "" else "\n\n$it" }
         Thread {
             try {
                 val stamp = longArrayOf(0L)

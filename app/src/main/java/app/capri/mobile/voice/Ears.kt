@@ -96,7 +96,7 @@ object Ears {
         }
         field("model", model)
         field("response_format", "json")
-        val lang = when (L.lang(prefs)) { 1 -> "en"; 2 -> "ar"; else -> "" }
+        val lang = SpeechLang.whisperCode(prefs.getS(SpeechLang.PREF, ""), when (L.lang(prefs)) { 1 -> "en"; 2 -> "ar"; else -> "" })
         if (lang.isNotEmpty()) field("language", lang)
         body.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n".toByteArray())
         body.write(wav)

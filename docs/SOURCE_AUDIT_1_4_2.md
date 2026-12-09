@@ -11,5 +11,8 @@ Windows helpers (native helper, escape stop, window observer, audio endpoints, v
 ## Left out on purpose
 Johnny Silverhand's picture and voice, the character portraits and the Cyberpunk lore pack (a third party's art and game content), ChatGPT subscription sign-in (terms of service), and any copy of the desktop app's pictures or icon. Johnny's text personality is written and parked behind `Characters.JOHNNY_READY`.
 
+## Added after a second pass (0.8.1)
+Fresh context mode, a listening language separate from the app language, a voice reply cache, and a voice profile per character (Johnny is now on). Johnny's picture and the actor's or voice actress's real voices are still not copied.
+
 ## Still open
 Nothing known. (Coding mode on a picked project folder is done, untested on a device; a per-character look is done: skins and custom look follow the chosen character.)

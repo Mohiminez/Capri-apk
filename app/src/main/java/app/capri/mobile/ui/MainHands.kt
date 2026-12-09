@@ -75,6 +75,7 @@ internal fun MainActivity.buildHands() {
     toggle(tools, t("Torch, maps, search and clipboard", "الكشاف والخرائط والبحث والحافظة"), "tool_device", true)
     toggle(tools, t("She searches the web by herself when she's not sure (reads results and the top page)", "تبحث بالنت لحالها لما ما تكون متأكدة (تقرأ النتائج وأول صفحة)"), "tool_web", true)
     toggle(tools, t("Deep thinking: she reasons harder on maths, code and decisions (slower, uses more of your key)", "تفكير عميق: تفكر أكثر بالحسابات والكود والقرارات (أبطأ وتستهلك مفتاحك أكثر)"), "deep", false)
+    toggle(tools, t("Fresh context: every question starts from an empty conversation (no old answers leak in; the chat on screen stays)", "سياق نظيف: كل سؤال يبدأ من الصفر (ما تتداخل الأجوبة القديمة؛ المحادثة على الشاشة تبقى)"), FreshContext.PREF, false)
     edit(tools, t("City for her daily briefing (say \"briefing\")", "مدينة ملخص اليوم (قل \"ملخص اليوم\")"), prefs.getS("briefCity", "")) { prefs.putS("briefCity", it) }
     toggle(tools, t("Weather, Wikipedia and what's playing", "الطقس وويكيبيديا والأغنية الحالية"), "tool_lookup", true)
     btn(tools, t("TEST HER HANDS", "اختبار اليدين"), true) {

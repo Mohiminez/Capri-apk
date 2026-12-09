@@ -45,7 +45,7 @@ object Actions {
     const val ASK_ALWAYS = 3
 
     // Lookups that only read public info: allowed even in Lockdown.
-    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw", "reminders", "code")
+    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw", "reminders", "code", "fresh")
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
@@ -61,6 +61,8 @@ object Actions {
             val name = m.name
             val arg = m.arg
             // she never starts flipping your videos because a reply said so: only your own words can
+            // a reply can never flip the fresh-context setting: only your own words can
+            if (name == "fresh" && !userInitiated) continue
             if ((name == "scrollforme" || name == "along" || name == "translate") && !arg.lowercase().startsWith("off") && !arg.lowercase().startsWith("auto-remove") && !userInitiated) continue
             if (level == LOCKDOWN && name !in readOnly) {
                 extra = L.t(" (Lockdown is on, so I can't touch your phone.)", " (وضع الإغلاق الكامل شغّال، فما أقدر ألمس جوالك.)")
@@ -127,6 +129,7 @@ object Actions {
                 "discord" -> { val bad = discord(ctx, arg); if (bad.isNotEmpty()) return bad }
                 "health" -> return "\n" + phoneHealth(ctx)
                 "wol" -> return wake(ctx, prefs)
+                "fresh" -> prefs.putB(FreshContext.PREF, arg.trim().lowercase() == "on")
                 "stopwatch" -> {
                     val o = StopwatchTalk.run(arg.trim(), prefs.getL("swStart", 0L), System.currentTimeMillis(), L.ar)
                     prefs.putL("swStart", o.startedAt)
@@ -483,6 +486,11 @@ object QuickAsks {
         // days until a date, weekday of a date, time in another city, password, splitting a bill: also instant and offline
         Daily.answer(r, L.ar)?.let { return it }
         Lists.parse(r)?.let { return L.t("On it. ", "ابشر. ") + "[[list:${Lists.tag(it)}]]" }
+        // "fresh context on / off", "شغلي سياق نظيف": every question starts from an empty conversation
+        FreshContext.command(r)?.let { on ->
+            return if (on) L.t("Fresh context is on: every question starts clean. [[fresh:on]]", "تمام، كل سؤال يبدأ نظيف من الصفر. [[fresh:on]]")
+            else L.t("Fresh context is off: I remember our chat again. [[fresh:off]]", "تمام، رجعت أتذكر محادثتنا. [[fresh:off]]")
+        }
         // "play X on Anghami / Spotify / Deezer / YouTube Music", "شغل X على انغامي"
         MusicApps.parse(r)?.let { return L.t("On it. ", "ابشر. ") + MusicApps.tag(it) }
         DiscordCtl.parse(r)?.let { return L.t("On it. ", "ابشر. ") + DiscordCtl.tag(it) }

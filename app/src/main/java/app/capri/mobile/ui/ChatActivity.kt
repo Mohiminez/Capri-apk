@@ -62,6 +62,7 @@ class ChatActivity : Activity() {
         titles.addView(ctxLine)
         titles.addView(ctxBar, LinearLayout.LayoutParams(dp(150), dp(6)).apply { topMargin = dp(3) })
         head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(small(L.t("FIND", "ابحث")) { findDialog() })
         head.addView(small(L.t("SHARE", "شارك")) { share() })
         head.addView(small(L.t("CLEAR", "امسح")) { confirmClear() })
         root.addView(head, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
@@ -113,6 +114,16 @@ class ChatActivity : Activity() {
         return b
     }
 
+    private var findQ = ""
+
+    private fun findDialog() {
+        val box = EditText(this); box.setText(findQ); box.setSingleLine(true); box.setTextColor(Night.white); box.typeface = tfBody
+        box.hint = L.t("Search this chat", "ابحث بالمحادثة")
+        darkDialog(android.app.AlertDialog.Builder(this).setView(box)
+            .setPositiveButton(L.t("FIND", "ابحث")) { _, _ -> findQ = box.text.toString().trim(); render() }
+            .setNegativeButton(L.t("Cancel", "إلغاء"), null).create())
+    }
+
     private fun hello() {
         val line = L.t("Hey choom. Type anything. I'm right here.", "هلا ويّاك. اكتب أي شي. أنا هنا.")
         msgs = ChatStore.add(msgs, ChatStore.Msg(false, line, System.currentTimeMillis()))
@@ -123,7 +134,9 @@ class ChatActivity : Activity() {
         col.removeAllViews()
         var prev: Long? = null
         val off = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
-        for (m in msgs) {
+        val shown = ChatSearch.filter(msgs, { it.text }, findQ)
+        if (findQ.isNotBlank()) day(L.t("${shown.size} found for \"$findQ\" (FIND again to change, empty to clear)", "${shown.size} نتيجة لـ \"$findQ\" (اضغط ابحث لتغيّر، أو فاضي لتمسح)"))
+        for (m in shown) {
             if (ChatStore.newDay(prev, m.at, off)) day(ChatStore.dayLabel(m.at, System.currentTimeMillis(), L.ar, off))
             col.addView(bubble(m.mine, m.text, m.at))
             prev = m.at

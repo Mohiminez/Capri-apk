@@ -141,7 +141,7 @@ internal fun CapriService.startListening(dictate: Boolean = false) {
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, L.locale(prefs).toLanguageTag()))
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, SpeechLang.resolve(prefs.getS(SpeechLang.PREF, ""), L.locale(prefs).toLanguageTag())))
     } catch (e: Throwable) {
         CrashLog.record(this, e, "start listening")
         missed(Listen.CLIENT)
@@ -196,7 +196,7 @@ internal fun CapriService.startWake() {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, wakeOffline)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, L.locale(prefs).toLanguageTag()))
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, SpeechLang.resolve(prefs.getS(SpeechLang.PREF, ""), L.locale(prefs).toLanguageTag())))
     } catch (e: Throwable) {
         wakeFails = minOf(wakeFails + 1, 8)
         wakeNextAt = System.currentTimeMillis() + 3000L

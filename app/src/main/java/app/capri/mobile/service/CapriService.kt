@@ -1575,6 +1575,8 @@ class CapriService : Service(), Actions.Hooks {
                 }
                 null -> {}
             }
+            // "say that again": repeat her last reply (a cloud voice plays it from the reply cache, free)
+            if (lastReply.isNotBlank() && RepeatAsk.matches(text)) { say(lastReply); return }
             Workflow.handle(text, prefs.getS("skills", ""), L.ar) { prefs.putS("skills", it) }?.let { say(it, false); return }
             QuickAsks.faithOn = Faith.on(prefs)
             val quick = Skills.match(prefs.getS("skills", ""), text) ?: QuickAsks.match(text)

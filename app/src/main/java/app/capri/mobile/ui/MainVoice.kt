@@ -124,7 +124,6 @@ internal fun MainActivity.buildVoice() {
             }
         }
     }
-    toggle(k, t("Full quality model (310 MB instead of 88 MB)", "الموديل الكامل (310 ميجا بدل 88)"), "kokoroHd", false) { kokoroState() }
     toggle(k, t("Full quality model (310 MB instead of 88 MB)", "الموديل الكامل (310 ميجا بدل 88)"), "kokoroHd", false) { kokoroState(); quickState() }
     btn(k, t("PICK A KOKORO VOICE", "اختر صوت Kokoro")) {
         val list = Kokoro.voices(this)
@@ -177,6 +176,8 @@ internal fun MainActivity.buildVoice() {
             toast(t("Voice look set: ", "تم ضبط الصوت: ") + (if (L.ar) pr.ar else pr.en)); showTab(tab)
         }
     }
+    note(fx, t("Voice effects from the PC version (on the voices made on the phone: Kokoro and Arabic; cloud voices stay as they are)", "مؤثرات الصوت من نسخة البيسي (على الأصوات اللي تتصنع بالجوال: Kokoro والعربي؛ الأصوات السحابية تبقى مثل ما هي)"))
+    spin(fx, VoiceFx.presets.map { if (L.ar) it.ar else it.en }, VoiceFx.indexOf(prefs.getS(VoiceFx.PREF, "clean"))) { prefs.putS(VoiceFx.PREF, VoiceFx.presets[it].key) }
     slider(fx, t("Volume % (above 100 boosts her up to 200%)", "مستوى الصوت % (فوق 100 يرفعها لين 200%)"), "ttsVolume", VoiceGain.MIN, VoiceGain.MAX, 100)
     slider(fx, t("Speed %", "السرعة %"), "ttsSpeed", 60, 160, 100)
     slider(fx, t("Pitch %", "حدّة الصوت %"), "ttsPitch", 60, 160, 100)
@@ -199,6 +200,9 @@ internal fun MainActivity.buildVoice() {
 
     // ---- 6. cloud voices ----
     val c = section(t("CLOUD VOICES (OPTIONAL, NEED A KEY)", "أصوات سحابية (اختياري، تحتاج مفتاح)"), false)
+    note(c, t("Remember her last replies so a repeated line plays at once, free (kept in memory only)", "تحفظ آخر ردودها الصوتية عشان الجملة المكررة تشتغل فوراً ومجاناً (بالذاكرة فقط)"))
+    val rcSizes = listOf(0, 4, 8, 16)
+    spin(c, listOf(t("Off", "مقفل"), "4", "8", "16"), rcSizes.indexOf(prefs.getI("replyCache", ReplyCache.DEFAULT)).coerceAtLeast(0)) { prefs.putI("replyCache", rcSizes[it]); if (it == 0) Voice.clearReplies() }
     note(c, t("Groq's Orpheus is free and has a Saudi Arabic voice. Gemini is free with your Gemini key. ElevenLabs and OpenAI are paid. Groq asks you to accept the Orpheus terms once at console.groq.com.",
         "Groq Orpheus مجاني وفيه صوت سعودي. Gemini مجاني بمفتاحك. ElevenLabs وOpenAI مدفوعين. Groq يطلب منك الموافقة على شروط Orpheus مرة وحدة من console.groq.com."))
     edit(c, t("Voice key (empty = use the brain key)", "مفتاح الصوت (فاضي = يستخدم مفتاح العقل)"), prefs.getSecret("voiceKey"), password = true) { prefs.putSecret("voiceKey", it) }
@@ -245,6 +249,8 @@ internal fun MainActivity.buildVoice() {
     slider(e, t("Wake word listens for this many minutes after you last touched or talked to her (0 = always; the green mic dot only shows while she listens)", "كلمة النداء تسمع كم دقيقة بعد آخر مرة لمستها أو حكيت وياها (0 = دايماً؛ النقطة الخضراء للمايك تطلع بس وقت ما تسمع)"), "wakeIdleMin", 0, 30, 3)
     note(e, t("Examples: \"Capri, open WhatsApp\", \"hey Capri\" then wait for her \"yes?\". Works best with the phone recogniser.", "أمثلة: \"كابري افتحي واتساب\"، \"اهلا كابري\" وانتظر ترد \"نعم؟\". تشتغل أحسن مع تعرّف الجوال."))
     spin(e, listOf(t("Phone recogniser", "تعرّف الجوال"), t("Her own ears (Whisper)", "أذنها الخاصة (Whisper)")), prefs.getI("sttEngine", 0)) { prefs.putI("sttEngine", it) }
+    note(e, t("Language she listens in (separate from the app language)", "لغة السماع (مستقلة عن لغة التطبيق)"))
+    spin(e, SpeechLang.options.map { if (L.ar) it.ar else it.en }, SpeechLang.indexOf(prefs.getS(SpeechLang.PREF, ""))) { prefs.putS(SpeechLang.PREF, SpeechLang.tagAt(it)) }
     edit(e, t("Ears key (empty = Groq key, then brain key)", "مفتاح الأذن (فاضي = مفتاح Groq ثم مفتاح العقل)"), prefs.getSecret("sttKey"), password = true) { prefs.putSecret("sttKey", it) }
     sttUrlE = edit(e, t("Ears server URL (empty = Groq)", "عنوان سيرفر الأذن (فاضي = Groq)"), prefs.getS("sttUrl", "")) { prefs.putS("sttUrl", it.trim()) }
     sttModelE = edit(e, t("Ears model (empty = whisper-large-v3-turbo)", "موديل الأذن (فاضي = whisper-large-v3-turbo)"), prefs.getS("sttModel", "")) { prefs.putS("sttModel", it.trim()) }

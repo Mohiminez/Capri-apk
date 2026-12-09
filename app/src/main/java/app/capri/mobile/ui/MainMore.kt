@@ -275,6 +275,8 @@ internal fun MainActivity.buildBehavior() {
         MainActivity.Opt(t("WILD", "جامح"), t("Cheekier, never cruel", "أجرأ وأكثر فوضى، بدون قسوة")),
         MainActivity.Opt(t("ROMANTIC", "رومانسي"), t("Warmer and flirty, tasteful", "أدفأ وأقرب، بذوق"))
     ), prefs.getI("tone", 0)) { prefs.putI("tone", it) }
+    note(tone, t("Her Arabic dialect (when the app is in Arabic)", "لهجتها بالعربي (لما التطبيق عربي)"))
+    spin(tone, ArabicDialect.options.map { if (L.ar) it.ar else it.en }, ArabicDialect.clamp(prefs.getI(ArabicDialect.PREF, 0))) { prefs.putI(ArabicDialect.PREF, it) }
     note(tone, t("How long her replies run", "طول ردودها"))
     spin(tone, listOf(t("Short", "قصيرة"), t("Normal", "عادية"), t("Long", "طويلة"), t("No limit", "بدون حد")), prefs.getI("replyLen", 1)) { prefs.putI("replyLen", it) }
     toggle(tone, t("Stop her repeating herself (if her last replies start the same way she is asked to vary)", "لا تكرر نفسها (إذا بدت ردودها الأخيرة بنفس الكلمة نطلب منها تنوّع)"), "varyReplies", true)

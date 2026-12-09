@@ -21,7 +21,20 @@ object CharacterSetup {
 
     /** The one place the choice changes, so the saved data always follows it. */
     fun wear(ctx: android.content.Context, p: Prefs, id: String) {
-        Characters.switchTo(store(p), p.getS("companion", ""), id)
+        val from = p.getS("companion", "")
+        Characters.switchTo(store(p), from, id)
+        // her voice follows the character too: pitch, speed, effects and the chosen voices
+        try {
+            val live = object : Characters.Live {
+                override fun read(k: String): String? = p.raw(k)?.toString()
+                override fun write(k: String, v: String?) {
+                    if (v == null) p.remove(k)
+                    else if (k in Characters.VOICE_INTS) v.toIntOrNull()?.let { p.putI(k, it) } else p.putS(k, v)
+                }
+            }
+            Characters.switchVoice(live, store(p), from, id, Characters.voiceDefaults(id, try { Kokoro.voices(ctx) } catch (e: Throwable) { emptyList() }))
+            Characters.switchLook(live, store(p), from, id, Characters.lookDefaults(id))
+        } catch (e: Throwable) { Swallow.note(e) }
         CompanionStore.applyWake(ctx, p)
         // the look may differ per character: ask the running service to rebuild her
         if (CapriService.running) try { ctx.startForegroundService(android.content.Intent(ctx, CapriService::class.java).setAction(CapriService.ACT_HUSK)) } catch (e: Throwable) { Swallow.note(e) }

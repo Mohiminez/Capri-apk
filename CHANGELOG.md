@@ -2,6 +2,21 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
+## 0.8.1 (second character with his own voice, fresh context, listening language, voice cache)
+
+- Johnny is on (Characters.JOHNNY_READY = true): a built-in second character, text personality only. HER > Characters > WEAR Johnny.
+- Each character keeps its own voice (Characters.switchVoice): pitch, speed, effects (layers/robot/glitch) and the chosen Kokoro/Arabic/cloud voices are saved when you switch away and come back when you wear him again. Johnny starts lower and slower, with a male Kokoro voice if one is downloaded, and Capri's cloud voice does not leak into him. No real person's voice is copied: pick any cloud voice you own or are licensed to use.
+- Fresh context mode (FreshContext, HANDS tab; say "fresh context on/off" or "شغلي سياق نظيف"): every question starts from an empty conversation. A reply can never flip it, only you.
+- Listening language of its own (SpeechLang, VOICE > HER EARS, 17 choices): for the phone recogniser and for Whisper, separate from the app language.
+- Voice reply cache (ReplyCache, VOICE > CLOUD VOICES): the last 4/8/16 cloud replies stay in memory so a repeated line plays at once and free.
+- "Say that again" / "كرري" / "عيدي اللي قلتيه" (RepeatAsk): repeats her last reply locally; a cloud voice plays it from the cache.
+- Voice effects from the PC version (VoiceFx, VOICE > EFFECTS): Clean, Subtle cybernetic, Radio link, Holographic room, Synthetic, with the same preset values (band filter, drive, ring-modulated timbre, echo, room, limiter). Works on the phone-made voices (Kokoro, Arabic); cloud MP3 voices are left as they are. Saved per character. The PC version's own Capri voice is a model trained on a voice actress's recordings whose rights the PC project says are not cleared, and its weights are not in the source, so it is not copied.
+- Her Arabic dialect (ArabicDialect, MORE > tone): Gulf (as before), Iraqi, Saudi, Egyptian, Levantine or simple Modern Standard. Her words are also told to be speakable (times, numbers and addresses written the way you would say them).
+- Johnny has his own look: silver hair, red accents, cold blue eyes, a black jacket, through the existing Recolor slots, saved per character (the picture's shape stays the app's own). It shows the next time she starts.
+- Chat search (ChatSearch, chat screen > FIND): every word must be in the message, any order, Arabic spellings meet (أ إ آ، ى ي، ة ه) and small marks are ignored.
+- Fixed: the Kokoro "Full quality model" switch was added twice in the Voice tab.
+- Compile check against android.jar: 0 errors. New and related unit tests pass (CharacterVoiceTest, CharactersTest, FreshContextTest, SpeechLangTest, ReplyCacheTest). Not run on a phone.
+
 ## 0.8 (CapriCore on the phone)
 
 - Themes: Blackwall, Amethyst, Overdrive, Cyberpunk 2077 and a custom hue, made from Night City by ThemeMath (pure, tested).

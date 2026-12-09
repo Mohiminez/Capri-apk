@@ -122,16 +122,30 @@ object Voice {
         return oneVoiceEngine(cur, gemKey, el, oa, fi) ?: cur
     }
 
+    // The last few cloud replies stay in memory so a repeated line plays at once, free (ReplyCache, pref replyCache = how many, 0 = off).
+    private val replies = ReplyCache()
+
+    /** Forget the remembered sounds (the Voice tab calls this when the voice changes or the switch goes off). */
+    fun clearReplies() = replies.clear()
+
+    private fun cached(prefs: Prefs, engine: Int, text: String, make: () -> ByteArray): ByteArray {
+        replies.setLimit(prefs.getI("replyCache", ReplyCache.DEFAULT))
+        val sig = listOf("voiceModel", "voiceName", "voiceId", "fishId", "voiceUrl").joinToString("|") { prefs.getS(it, "") }
+        val key = ReplyCache.key(engine, sig, text)
+        replies.get(key)?.let { return it }
+        return make().also { replies.put(key, it) }
+    }
+
     fun speak(ctx: Context, prefs: Prefs, text: String, onStart: () -> Unit): String? {
         stop()
         prefsRef = prefs
         val my = gen
         return try {
             when (effectiveEngine(prefs)) {
-                GEMINI -> playPcm(gemini(prefs, text), 24000, my, onStart)
-                ELEVEN -> playMp3(ctx, eleven(prefs, text), my, onStart)
-                OPENAI -> playMp3(ctx, openai(prefs, text), my, onStart)
-                FISH -> playMp3(ctx, fish(prefs, text), my, onStart)
+                GEMINI -> playPcm(cached(prefs, GEMINI, text) { gemini(prefs, text) }, 24000, my, onStart)
+                ELEVEN -> playMp3(ctx, cached(prefs, ELEVEN, text) { eleven(prefs, text) }, my, onStart)
+                OPENAI -> playMp3(ctx, cached(prefs, OPENAI, text) { openai(prefs, text) }, my, onStart)
+                FISH -> playMp3(ctx, cached(prefs, FISH, text) { fish(prefs, text) }, my, onStart)
                 ARABIC -> {
                     // Arabic text: her offline Arabic voice (or the one chosen for Arabic); anything else: the phone voice
                     if (!KokoroText.mostlyArabic(text)) return "phone"
