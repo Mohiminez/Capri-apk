@@ -35,16 +35,45 @@ object CustomLook {
         return out.toByteArray()
     }
 
-    private fun dir(ctx: Context) = File(ctx.filesDir, DIR)
+    // A character that ships its own pictures (Johnny): while he is worn his sheets, bundled in assets/looks/<id>, are her look.
+    private val BUILTIN = setOf(Characters.JOHNNY_ID)
+    @Volatile private var unpacked = ""
 
-    fun active(ctx: Context): Boolean = Prefs(ctx).getB("lookOn", false) && File(dir(ctx), "look.json").exists()
+    private fun builtin(ctx: Context): String? {
+        val id = Prefs(ctx).getS("companion", "")
+        return if (id in BUILTIN) id else null
+    }
+
+    private fun builtinDir(ctx: Context, id: String): File {
+        val d = File(ctx.filesDir, "look_$id")
+        if (unpacked != id || !File(d, "idle.png").exists()) {
+            try {
+                d.mkdirs()
+                for (n in ctx.assets.list("looks/$id") ?: emptyArray()) {
+                    val out = File(d, n)
+                    if (!out.exists()) ctx.assets.open("looks/$id/$n").use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                }
+                unpacked = id
+            } catch (e: Throwable) { Swallow.note(e) }
+        }
+        return d
+    }
+
+    private fun dir(ctx: Context): File = builtin(ctx)?.let { builtinDir(ctx, it) } ?: File(ctx.filesDir, DIR)
+
+    fun active(ctx: Context): Boolean {
+        builtin(ctx)?.let { return File(builtinDir(ctx, it), "idle.png").exists() }
+        return Prefs(ctx).getB("lookOn", false) && File(dir(ctx), "look.json").exists()
+    }
 
     fun name(ctx: Context): String = try { JSONObject(File(dir(ctx), "look.json").readText()).optString("name", "") } catch (e: Exception) { "" }
 
     // The sheet for one of her animations, or null when this look has nothing for it (then the mouth overlay is simply skipped).
     fun file(ctx: Context, anim: String): File? {
         val s = map[anim] ?: return null
-        return File(dir(ctx), "$s.png").takeIf { it.exists() }
+        val d = dir(ctx)
+        // a built-in character has fewer sheets than a full look: anything missing shows his standing picture
+        return File(d, "$s.png").takeIf { it.exists() } ?: if (builtin(ctx) != null) File(d, "idle.png").takeIf { it.exists() } else null
     }
 
     fun info(ctx: Context, anim: String): JSONObject? {

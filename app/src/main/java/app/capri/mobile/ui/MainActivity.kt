@@ -1731,14 +1731,15 @@ class MainActivity : Activity() {
 
     internal fun companions(parent: LinearLayout) {
         val box = section(t("CHARACTERS", "الشخصيات"))
-        note(box, t("A companion is a different character to talk to: its own name, personality, greetings and wake names. Her safety lines still apply, and a pack is data only. On the phone her picture stays Capri. Packs made on the PC (.capri-companion) work here too.",
-            "الرفيق شخصية ثانية تحكي وياها: اسمها وشخصيتها وتحياتها وأسماء النداء. خطوط الأمان تبقى شغالة والحزمة بيانات فقط. على الجوال شكلها يبقى كابري. حزم البيسي (.capri-companion) تشتغل هنا بعد."))
+        note(box, t("A companion is a different character to talk to: its own name, personality, greetings and wake names. Her safety lines still apply, and a pack is data only. On the phone her picture is Capri, or Johnny in 3D when you wear him. Packs made on the PC (.capri-companion) work here too.",
+            "الرفيق شخصية ثانية تحكي وياها: اسمها وشخصيتها وتحياتها وأسماء النداء. خطوط الأمان تبقى شغالة والحزمة بيانات فقط. على الجوال شكلها كابري، أو جوني ثلاثي الأبعاد لما تلبسه. حزم البيسي (.capri-companion) تشتغل هنا بعد."))
         val wornPack = CompanionStore.worn(this, prefs)
         note(box, t("Each character keeps its own chat and notes: what you tell one, the others never read. Switching saves the one you leave and brings back the one you pick.", "كل شخصية تحتفظ بمحادثتها وملاحظاتها: اللي تقوله لوحدة ما تقرأه الثانية. التبديل يحفظ اللي تتركها ويرجع اللي تختارها."))
         if (!Characters.JOHNNY_READY) body(box, t("COMING SOON: Johnny, a second character with his own personality. Being finished.", "قريباً: جوني، شخصية ثانية بشخصيتها. قيد التجهيز."), 14f, Night.rose)
         note(box, t("Each character also keeps its own voice (pitch, speed, effects, chosen voices): change them while you wear him and they stay his. Johnny starts lower and slower; pick any voice you own or are licensed to use in the Voice tab.", "كل شخصية تحتفظ بصوتها بعد (النبرة والسرعة والمؤثرات والأصوات المختارة): غيّرها وهو لابسته وتبقى له. جوني يبدأ بصوت أخشن وأبطأ؛ واختار أي صوت تملكه أو مرخّص لك في تبويب الصوت."))
         if (wornPack != null) body(box, t("CAPRI (default)", "كابري (الأساسية)"), 14f, Night.white)
         note(box, if (wornPack == null) t("Now: Capri herself.", "الحين: كابري نفسها.") else t("Now: ", "الحين: ") + wornPack.name)
+        if (wornPack?.id == Characters.JOHNNY_ID) btn(box, t("OPEN JOHNNY IN 3D", "افتح جوني ثلاثي الأبعاد"), true) { startActivity(Intent(this, Johnny3DActivity::class.java)) }
         if (wornPack != null) btn(box, t("BACK TO CAPRI", "ارجع كابري")) { CharacterSetup.wear(this, prefs, ""); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
         for (p in CompanionStore.installed(this)) {
             body(box, p.name + (if (p.about.isNotEmpty()) " \u2014 " + p.about else ""), 14f, Night.white)

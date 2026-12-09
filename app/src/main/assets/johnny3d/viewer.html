@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Johnny 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  #host{position:absolute;inset:0;touch-action:none}
+  #host .character-mesh{position:absolute;inset:0;width:100%;height:100%}
+</style></head>
+<body><div id="host"></div>
+<script type="module">
+// Johnny's 3D viewer: the PC version's own renderer (CharacterMesh), run inside the phone's WebView.
+// The app talks to it through window.capri (setMouth, setAmbient, gesture) and hears back through window.CapriHost if present.
+// older phone WebViews miss a few newer built-ins the renderer uses
+Promise.withResolvers ??= function () { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+AbortSignal.prototype.throwIfAborted ??= function () { if (this.aborted) throw this.reason; };
+const { CharacterMesh } = await import('/js/character-mesh.mjs');
+const { meshOptionsKey } = await import('/js/character-mesh-options.mjs');
+
+const q = new URLSearchParams(location.search);
+const software = q.get('software') === '1';
+const quality = ['low', 'medium', 'high'].includes(q.get('quality')) ? q.get('quality') : 'low';
+try { localStorage.setItem(meshOptionsKey, JSON.stringify({ quality, fps: Number(q.get('fps')) || 24, glasses: true })); } catch {}
+
+const state = { mouth: 0, mode: 'idle', ambient: true, visible: true };
+const tell = (what, extra) => { try { window.CapriHost?.event(what, extra ? String(extra) : ''); } catch {} };
+
+const host = document.getElementById('host');
+const mesh = new CharacterMesh(
+  host,
+  () => ({ visible: state.visible && !document.hidden, mode: state.mode, ambient: state.ambient, mouth: state.mouth }),
+  () => tell('failed'),
+  { software, independentOrbit: true, onFirstFrame: () => tell('ready') },
+);
+mesh.initialized?.then(() => tell('loaded')).catch(() => tell('failed'));
+
+window.capri = {
+  setMouth: (v) => { state.mouth = Math.max(0, Math.min(1, Number(v) || 0)); },
+  setMode: (m) => { state.mode = ['idle', 'talk', 'listen', 'think'].includes(m) ? m : 'idle'; },
+  setAmbient: (on) => { state.ambient = !!on; },
+  setVisible: (on) => { state.visible = !!on; mesh.setSuspended?.(!on); },
+  gesture: (name) => mesh.playGesture?.(String(name)),
+  dispose: () => mesh.dispose(),
+  info: () => JSON.stringify({ ...mesh.canvas.dataset, clips: Object.keys(mesh.model?.clips ?? {}) }),
+};
+</script></body></html>
