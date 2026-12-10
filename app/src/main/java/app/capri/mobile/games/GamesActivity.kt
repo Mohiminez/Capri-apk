@@ -160,7 +160,7 @@ class GamesActivity : Activity() {
         return b
     }
 
-    private fun say(en: String, ar: String) { says.text = "CAPRI: " + t(en, ar) }
+    private fun say(en: String, ar: String) { says.text = WornName.of(this).uppercase() + ": " + t(en, ar) }
     private fun score() { status.text = t("You $wins   Draw $draws   Capri $losses", "أنت $wins   تعادل $draws   كابري $losses") }
 
     private fun newGame() {

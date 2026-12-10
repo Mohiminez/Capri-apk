@@ -85,8 +85,7 @@ class Johnny3DActivity : Activity() {
         root.addView(top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins((10 * dp).toInt(), (28 * dp).toInt(), 0, 0) })
         root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(root)
-        val pf = Prefs(this)
-        wv.loadUrl(Johnny3D.START + "?quality=" + (if (pf.getS("j3dQuality", "medium") == "low") "low" else "medium") + "&fps=" + pf.getI("j3dFps", 24) + "&glasses=" + (if (pf.getB("j3dGlasses", true)) "1" else "0"))
+        wv.loadUrl(Johnny3D.url(Prefs(this)))
     }
 
     override fun onResume() { super.onResume(); alive = true; web?.onResume(); web?.evaluateJavascript("capri.setVisible&&capri.setVisible(true)", null); ui.post(pump) }

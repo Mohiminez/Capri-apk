@@ -863,7 +863,7 @@ class MainActivity : Activity() {
             val on = CapriService.running
             status.text = if (on) t("\u25CF On your screen", "\u25CF على شاشتك") else t("\u25CB Asleep", "\u25CB نايمة")
             status.setTextColor(if (on) Night.cyan else Night.white)
-            startBtn.text = if (on) t("STOP CAPRI", "إيقاف كابري") else t("WAKE HER UP", "صحّيها")
+            startBtn.text = if (on) t("STOP " + WornName.of(this).uppercase(), "إيقاف " + WornName.ar(this)) else t("WAKE HER UP", "صحّيها")
             val c = prefs.getI("charm", 0)
             charmLabel.text = t("Bond: ", "العلاقة: ") + Charm.label(c)
             pb.percent = Charm.progress(c)
@@ -1133,7 +1133,7 @@ class MainActivity : Activity() {
         val bands = listOf(
             "BRAIN" to { Providers.all[prefs.cur].name.substringBefore(" (") + " / " + prefs.model(prefs.cur).substringAfterLast('/').take(22) },
             "VOICE" to { if (prefs.getB("oneVoice", false)) "ONE VOICE" else listOf("PHONE", "GEMINI", "ELEVEN", "OPENAI", "KOKORO", "ARABIC", "FISH").getOrElse(prefs.getI("ttsEngine", 0)) { "PHONE" } },
-            "CAPRI" to { Modes.current(prefs).en.take(18).uppercase() + "  //  " + Charm.label(prefs.getI("charm", 0)).uppercase() + "  //  SEC " + prefs.getI("security", 1) })
+            WornName.of(this).uppercase() to { Modes.current(prefs).en.take(18).uppercase() + "  //  " + Charm.label(prefs.getI("charm", 0)).uppercase() + "  //  SEC " + prefs.getI("security", 1) })
         for ((k, v) in bands) {
             val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.setPadding(0, dp(3), 0, dp(3))
             val kt = TextView(this); kt.text = k; kt.typeface = tfMono; kt.textSize = 12f; kt.setTextColor(accent); kt.setPadding(0, 0, dp(14), 0)
@@ -1751,6 +1751,9 @@ class MainActivity : Activity() {
             val fpsList = listOf(12, 24, 30)
             spin(box, fpsList.map { "$it FPS" }, fpsList.indexOf(prefs.getI("j3dFps", 24)).coerceAtLeast(0)) { prefs.putI("j3dFps", fpsList[it]) }
             toggle(box, t("Sunglasses on", "النظارة لابسها"), "j3dGlasses", true)
+            toggle(box, t("Floating Johnny is the 3D body (off = the flat picture)", "جوني العايم يكون الجسم الثلاثي الأبعاد (إذا طافي: الصورة المسطحة)"), "j3dFloat", true) {
+                try { if (CapriService.running) startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_CHARACTER).putExtra("hello", false)) } catch (e: Throwable) { Swallow.note(e) }
+            }
         }
         for (p in CompanionStore.installed(this).filter { it.id != Characters.JOHNNY_ID || !Characters.JOHNNY_READY }) {
             body(box, p.name + (if (p.about.isNotEmpty()) " \u2014 " + p.about else ""), 14f, Night.white)

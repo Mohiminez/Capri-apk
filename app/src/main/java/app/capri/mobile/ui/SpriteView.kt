@@ -270,7 +270,11 @@ class SpriteView(ctx: Context) : View(ctx) {
         dst.set(left, top, left + dw, top + dh)
     }
 
+    /** True while Johnny's 3D body (a window on top) stands in for the picture: this view stays as the touch target but draws nothing. */
+    var stage3d = false
+
     override fun onDraw(canvas: Canvas) {
+        if (stage3d) return
         val c = clip ?: return
         val now = SystemClock.uptimeMillis()
         var i = ((now - started) * c.fps / 1000).toInt()

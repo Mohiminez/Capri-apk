@@ -92,3 +92,11 @@ Help properly with whatever they ask: you are still their assistant, only with a
         }
     }
 }
+
+
+/** The name to show for whoever is worn right now ("Capri" when nobody else is). */
+object WornName {
+    fun of(ctx: android.content.Context): String = try { CompanionStore.worn(ctx, Prefs(ctx))?.name ?: "Capri" } catch (e: Throwable) { "Capri" }
+    /** Arabic UI text: Capri has an Arabic spelling, a pack keeps its own name. */
+    fun ar(ctx: android.content.Context): String = of(ctx).let { if (it == "Capri") "كابري" else it }
+}

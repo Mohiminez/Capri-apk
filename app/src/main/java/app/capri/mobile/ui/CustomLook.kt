@@ -49,6 +49,10 @@ object CustomLook {
         if (unpacked != id || !File(d, "idle.png").exists()) {
             try {
                 d.mkdirs()
+                // an update ships new pictures: drop what an older version unpacked
+                val stamp = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime.toString() } catch (e: Throwable) { "0" }
+                val mark = File(d, ".stamp")
+                if (!mark.exists() || mark.readText() != stamp) { d.listFiles()?.forEach { it.delete() }; mark.writeText(stamp) }
                 for (n in ctx.assets.list("looks/$id") ?: emptyArray()) {
                     val out = File(d, n)
                     if (!out.exists()) ctx.assets.open("looks/$id/$n").use { i -> out.outputStream().use { o -> i.copyTo(o) } }

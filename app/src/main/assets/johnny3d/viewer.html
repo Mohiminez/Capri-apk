@@ -5,6 +5,8 @@
   html,body{margin:0;height:100%;background:transparent;overflow:hidden}
   #host{position:absolute;inset:0;touch-action:none}
   #host .character-mesh{position:absolute;left:50%;top:52%;width:min(170vw,150vh);height:min(170vw,150vh);transform:translate(-50%,-50%)}
+  /* floating on the phone's screen: the character fills the window's height */
+  body.overlay #host .character-mesh{left:50%;top:-12vh;width:121vh;height:121vh;transform:translateX(-50%)}
 </style></head>
 <body><div id="host"></div>
 <script type="module">
@@ -17,6 +19,7 @@ const { CharacterMesh } = await import('/js/character-mesh.mjs');
 const { meshOptionsKey } = await import('/js/character-mesh-options.mjs');
 
 const q = new URLSearchParams(location.search);
+if (q.get('overlay') === '1') document.body.classList.add('overlay');
 const software = q.get('software') === '1';
 const quality = ['low', 'medium', 'high'].includes(q.get('quality')) ? q.get('quality') : 'low';
 try { localStorage.setItem(meshOptionsKey, JSON.stringify({ quality, fps: Number(q.get('fps')) || 24, glasses: q.get('glasses') !== '0' })); } catch {}

@@ -87,6 +87,7 @@ class CapriService : Service(), Actions.Hooks {
     internal val h = SafeHandler(Looper.getMainLooper()) { e -> CrashLog.record(this, e, "service task") }
 
     internal var sprite: SpriteView? = null
+    internal val stage by lazy { Stage3D(this) }
     internal lateinit var spriteLp: WindowManager.LayoutParams
     internal var bubble: LinearLayout? = null
     internal lateinit var bubbleLp: WindowManager.LayoutParams
@@ -214,6 +215,7 @@ class CapriService : Service(), Actions.Hooks {
                 return START_NOT_STICKY
             }
         }
+        h.post { try { stage.refresh() } catch (e: Throwable) { Swallow.note(e) } }
         if (intent?.action == ACT_TALK) h.postDelayed({ if (hidden) toggleHidden(); convoActive = prefs.getB("convo", false); startListening() }, 300)
         if (intent?.action == ACT_TYPE) h.postDelayed({ if (hidden) toggleHidden(); showPanel() }, 300)
         if (intent?.action == ACT_HIDE) toggleHidden()
@@ -221,15 +223,17 @@ class CapriService : Service(), Actions.Hooks {
         if (intent?.action == ACT_TEST) h.postDelayed({ hands("test") }, 900)
         if (intent?.action == ACT_CHESS) { val cm = intent.getStringExtra("mode") ?: "auto"; h.postDelayed({ if (hidden) toggleHidden(); if (cm == "check") chessCheck() else chessPilot(cm) }, if (cm == "check") 7000L else 700L) }
         if (intent?.action == ACT_HUSK) applyHusk()
-        if (intent?.action == ACT_CHARACTER) h.post {
+        if (intent?.action == ACT_CHARACTER) { val hello = intent.getBooleanExtra("hello", true); h.post {
             try {
                 brain.reload()
                 SpriteBank.clear(); sprite?.reload()
+                stage.refresh()
+                if (!hello) return@post
                 val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
                 val pack = CompanionStore.worn(this, prefs)
                 say(Companions.greet(pack, hour) ?: if (pack == null) L.t("Capri's back.", "رجعت كابري.") else L.t("${pack.name} here.", "${pack.name} هنا."))
             } catch (e: Throwable) { Swallow.note(e) }
-        }
+        } }
         if (intent?.action == ACT_PREVIEW) {
             val kind = intent.getStringExtra("kind") ?: ""; val nm = intent.getStringExtra("name") ?: ""
             h.postDelayed({
@@ -303,6 +307,7 @@ class CapriService : Service(), Actions.Hooks {
         Voice.stop()
         try { if (panelShown) wm.removeView(panel) } catch (e: Exception) { Swallow.note(e) }
         try { if (bubbleShown) wm.removeView(bubble) } catch (e: Exception) { Swallow.note(e) }
+        try { stage.hide() } catch (e: Throwable) { Swallow.note(e) }
         try { sprite?.let { wm.removeView(it) } } catch (e: Exception) { Swallow.note(e) }
         tts?.shutdown()
         try { tone?.release() } catch (e: Exception) { Swallow.note(e) }
@@ -1349,7 +1354,7 @@ class CapriService : Service(), Actions.Hooks {
     // The styled text of the box: red bold "CAPRI:" label, the page, and the cursor. Used both to draw and to measure,
     // so the box is always sized for exactly what is shown (a label in bold or a cursor glyph can change the line height).
     internal fun bubbleSpan(page: String, pos: Int, showCaret: Boolean, typing: Boolean): android.text.SpannableStringBuilder {
-        val speaker = "CAPRI: "
+        val speaker = WornName.of(this).uppercase() + ": "
         val full = speaker + page + " "
         val sb = android.text.SpannableStringBuilder(full)
         sb.setSpan(ForegroundColorSpan(Night.sRed), 0, speaker.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
