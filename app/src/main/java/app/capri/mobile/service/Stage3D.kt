@@ -3,6 +3,7 @@ package app.capri.mobile
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.os.PowerManager
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
@@ -12,21 +13,32 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.WindowManager
+import kotlin.math.abs
 
 /**
  * Johnny's 3D body as the floating character: a transparent window with the 3D page, put right on top of her usual window and
- * moved and resized with it every frame. Her usual window stays underneath as the touch target (drag, tap) and draws nothing,
- * so everything that moves her (walking, dragging, perching) moves him. His mouth and pose follow her voice and thinking.
- * If the phone's WebView cannot do it the picture simply stays.
+ * moved and resized with it every frame. Her usual window stays underneath as the touch target (drag, tap) and draws nothing.
+ *
+ * - Until his first frame is drawn the usual picture stays, so he never disappears while loading; if loading fails or takes too
+ *   long the picture simply stays.
+ * - He turns to face the way he moves, sits on the edge when she perches, sits on the floor when she sleeps, and reacts when tapped.
+ * - His mouth follows her voice; he takes his thinking pose while she thinks.
+ * - Nothing is drawn while the screen is off, she is hidden, or the phone is locked.
  */
 class Stage3D(private val svc: CapriService) {
     private var web: WebView? = null
     private var lp: WindowManager.LayoutParams? = null
     private var running = false
+    private var ready = false
     private var mode = ""
     private var mouth = -1f
+    private var seat = ""
+    private var yaw = 99f
     private var shown = true
     private var broken = false
+    private var lastX = 0
+    private var lastMove = 0L
+    private var heading = 0
     private val choreo = Choreographer.getInstance()
 
     val active get() = web != null
@@ -56,7 +68,12 @@ class Stage3D(private val svc: CapriService) {
             w.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false }
             w.isClickable = false; w.isFocusable = false
             w.addJavascriptInterface(object {
-                @JavascriptInterface fun event(what: String, extra: String) { if (what == "failed") svc.h.post { fail() } }
+                @JavascriptInterface fun event(what: String, extra: String) {
+                    when (what) {
+                        "failed" -> svc.h.post { fail() }
+                        "ready" -> svc.h.post { if (web === w) { ready = true; svc.sprite?.let { it.stage3d = true; it.invalidate() } } }
+                    }
+                }
             }, "CapriHost")
             w.webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
@@ -70,11 +87,12 @@ class Stage3D(private val svc: CapriService) {
             p.x = sl.x; p.y = sl.y
             svc.wm.addView(w, p)
             web = w; lp = p
+            ready = false; mode = ""; mouth = -1f; seat = ""; yaw = 99f; shown = true; lastX = sl.x; heading = 0
             w.loadUrl(Johnny3D.url(svc.prefs, overlay = true))
-            svc.sprite?.stage3d = true
-            svc.sprite?.invalidate()
-            running = true; mode = ""; mouth = -1f; shown = true
+            running = true
             choreo.postFrameCallback(tick)
+            // if he has not appeared in 25 seconds, keep the picture and give up for this run
+            svc.h.postDelayed({ if (web === w && !ready) fail() }, 25_000L)
         } catch (e: Throwable) {
             CrashLog.record(svc, e, "Johnny in 3D")
             fail()
@@ -88,11 +106,19 @@ class Stage3D(private val svc: CapriService) {
             try { svc.wm.removeView(w) } catch (e: Throwable) { Swallow.note(e) }
             try { w.evaluateJavascript("capri.dispose&&capri.dispose()", null); w.destroy() } catch (e: Throwable) { Swallow.note(e) }
         }
-        web = null; lp = null
+        web = null; lp = null; ready = false
         svc.sprite?.let { it.stage3d = false; it.invalidate() }
     }
 
     private fun fail() { broken = true; hide() }
+
+    /** She was tapped or poked: he reacts with a gesture. */
+    fun react() {
+        val w = web ?: return
+        if (!ready) return
+        val g = listOf("shrug", "point", "fingerSnap", "bow").random()
+        w.evaluateJavascript("capri.gesture('$g')", null)
+    }
 
     private fun follow() {
         val w = web ?: return
@@ -102,18 +128,32 @@ class Stage3D(private val svc: CapriService) {
             p.x = sl.x; p.y = sl.y; p.width = sl.width; p.height = sl.height
             try { svc.wm.updateViewLayout(w, p) } catch (e: Throwable) { Swallow.note(e) }
         }
-        val visible = !svc.hidden && svc.sprite?.visibility == View.VISIBLE
+        if (!ready) return
+        val pm = svc.getSystemService(PowerManager::class.java)
+        val visible = !svc.hidden && svc.sprite?.visibility == View.VISIBLE && (pm?.isInteractive ?: true)
         if (visible != shown) {
             shown = visible
             w.visibility = if (visible) View.VISIBLE else View.INVISIBLE
             w.evaluateJavascript("capri.setVisible(${visible})", null)
         }
         if (!visible) return
+
+        // which way is he going? (turn only after real movement, and come back to face you a moment after he stops)
+        val now = android.os.SystemClock.uptimeMillis()
+        val dx = sl.x - lastX
+        lastX = sl.x
+        if (abs(dx) >= 2) { heading = if (dx > 0) 1 else -1; lastMove = now }
+        val face = if (now - lastMove < 450) heading * 0.8f else 0f
+        if (abs(face - yaw) > 0.01f) { yaw = face; w.evaluateJavascript("capri.setYaw($face)", null) }
+
+        val sit = when { svc.asleep -> "sit-floor"; svc.perched -> "sit-edge"; else -> "" }
+        if (sit != seat) { seat = sit; w.evaluateJavascript("capri.setSeated('$sit')", null) }
+
         val lv = Voice.level
         val talking = lv > 0.03f
         val m = when { talking -> "talk"; svc.thinking -> "think"; else -> "idle" }
         val mo = if (talking) lv.coerceAtMost(1f) else 0f
-        if (m != mode || kotlin.math.abs(mo - mouth) > 0.04f) {
+        if (m != mode || abs(mo - mouth) > 0.04f) {
             mode = m; mouth = mo
             w.evaluateJavascript("capri.setMouth($mo);capri.setMode('$m')", null)
         }

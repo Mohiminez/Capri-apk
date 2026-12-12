@@ -1168,6 +1168,7 @@ class CapriService : Service(), Actions.Hooks {
     }
 
     internal fun tapped() {
+        try { stage.react() } catch (e: Throwable) { Swallow.note(e) }
         if (exploring) { exploreAway(false); return }
         if (crowd.isNotEmpty()) {
             clearClones()

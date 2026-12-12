@@ -45,7 +45,11 @@ object Johnny3D {
     /** The page address with the saved quality, smoothness and glasses (and the floating-window layout when [overlay]). */
     fun url(prefs: Prefs, overlay: Boolean = false): String =
         START + "?quality=" + (if (prefs.getS("j3dQuality", "medium") == "low") "low" else "medium") + "&fps=" + prefs.getI("j3dFps", 24) +
-            "&glasses=" + (if (prefs.getB("j3dGlasses", true)) "1" else "0") + (if (overlay) "&overlay=1" else "")
+            "&glasses=" + (if (prefs.getB("j3dGlasses", true)) "1" else "0") + "&lighting=" + lighting(prefs.getI("j3dLight", 1)) +
+            (if (prefs.getB("j3dGuitar", false)) "&guitar=1" else "") + (if (overlay) "&overlay=1" else "")
+
+    val LIGHTS = listOf("studio", "neon", "sunset", "moonlight")
+    fun lighting(i: Int) = LIGHTS[i.coerceIn(0, LIGHTS.size - 1)]
 
     /** Anything that is not ours gets an empty refusal instead of reaching the internet. */
     fun refusal() = WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))

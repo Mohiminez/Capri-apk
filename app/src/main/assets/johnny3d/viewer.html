@@ -22,15 +22,21 @@ const q = new URLSearchParams(location.search);
 if (q.get('overlay') === '1') document.body.classList.add('overlay');
 const software = q.get('software') === '1';
 const quality = ['low', 'medium', 'high'].includes(q.get('quality')) ? q.get('quality') : 'low';
-try { localStorage.setItem(meshOptionsKey, JSON.stringify({ quality, fps: Number(q.get('fps')) || 24, glasses: q.get('glasses') !== '0' })); } catch {}
+const lightingPreset = ['studio', 'neon', 'sunset', 'moonlight'].includes(q.get('lighting')) ? q.get('lighting') : 'neon';
+try { localStorage.setItem(meshOptionsKey, JSON.stringify({ quality, fps: Number(q.get('fps')) || 24, glasses: q.get('glasses') !== '0', guitar: q.get('guitar') === '1', lightingPreset })); } catch {}
 
-const state = { mouth: 0, mode: 'idle', ambient: true, visible: true };
+const state = { mouth: 0, mode: 'idle', ambient: true, visible: true, seated: false, yaw: 0, yawNow: 0, pokeAt: 0 };
 const tell = (what, extra) => { try { window.CapriHost?.event(what, extra ? String(extra) : ''); } catch {} };
 
 const host = document.getElementById('host');
+const sceneNow = () => ({
+  visible: state.visible && !document.hidden, mode: state.mode, ambient: state.ambient, mouth: state.mouth, seated: state.seated || false,
+  // turning to face the way he walks, eased so it never snaps (the tap reaction hook takes a turn amount)
+  tapReaction: { turn: () => (state.yawNow += (state.yaw - state.yawNow) * 0.14) },
+});
 const mesh = new CharacterMesh(
   host,
-  () => ({ visible: state.visible && !document.hidden, mode: state.mode, ambient: state.ambient, mouth: state.mouth }),
+  sceneNow,
   () => tell('failed'),
   { software, independentOrbit: true, onFirstFrame: () => tell('ready') },
 );
@@ -39,6 +45,8 @@ mesh.initialized?.then(() => tell('loaded')).catch(() => tell('failed'));
 window.capri = {
   setMouth: (v) => { state.mouth = Math.max(0, Math.min(1, Number(v) || 0)); },
   setMode: (m) => { state.mode = ['idle', 'talk', 'listen', 'think'].includes(m) ? m : 'idle'; },
+  setSeated: (s) => { state.seated = s === 'sit-floor' || s === 'sit-edge' ? s : false; },
+  setYaw: (v) => { state.yaw = Math.max(-1, Math.min(1, Number(v) || 0)); },
   setAmbient: (on) => { state.ambient = !!on; },
   setVisible: (on) => { state.visible = !!on; mesh.setSuspended?.(!on); },
   gesture: (name) => mesh.playGesture?.(String(name)),

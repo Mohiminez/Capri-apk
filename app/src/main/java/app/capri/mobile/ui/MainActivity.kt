@@ -1751,6 +1751,9 @@ class MainActivity : Activity() {
             val fpsList = listOf(12, 24, 30)
             spin(box, fpsList.map { "$it FPS" }, fpsList.indexOf(prefs.getI("j3dFps", 24)).coerceAtLeast(0)) { prefs.putI("j3dFps", fpsList[it]) }
             toggle(box, t("Sunglasses on", "النظارة لابسها"), "j3dGlasses", true)
+            toggle(box, t("He plays guitar while idle", "يعزف جيتار وهو واقف"), "j3dGuitar", false)
+            note(box, t("Lighting", "الإضاءة"))
+            spin(box, listOf(t("Studio", "استوديو"), t("Neon (matches the app)", "نيون (يناسب التطبيق)"), t("Sunset", "غروب"), t("Moonlight", "ضوء القمر")), prefs.getI("j3dLight", 1)) { prefs.putI("j3dLight", it) }
             toggle(box, t("Floating Johnny is the 3D body (off = the flat picture)", "جوني العايم يكون الجسم الثلاثي الأبعاد (إذا طافي: الصورة المسطحة)"), "j3dFloat", true) {
                 try { if (CapriService.running) startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_CHARACTER).putExtra("hello", false)) } catch (e: Throwable) { Swallow.note(e) }
             }
