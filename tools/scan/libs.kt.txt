@@ -21,6 +21,7 @@ class OrtSession : AutoCloseable {
     class Result : AutoCloseable, Iterable<Map.Entry<String, OnnxValue>> { operator fun get(i: Int): OnnxValue = OnnxTensor(); override fun close() {}
         override fun iterator(): Iterator<Map.Entry<String, OnnxValue>> = emptyMap<String, OnnxValue>().entries.iterator() }
     val inputNames: Set<String> = emptySet()
+    val outputNames: Set<String> = emptySet()
     val inputInfo: Map<String, NodeInfo> = emptyMap()
     fun run(inputs: Map<String, OnnxTensor>): Result = Result()
     override fun close() {}

@@ -150,8 +150,7 @@ class CapriTile : TileService() {
             startForegroundService(Intent(this, CapriService::class.java))
         } else {
             try {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                openAndCollapse(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 1)
             } catch (e: Exception) { Swallow.note(e) }
         }
         refresh()
@@ -229,12 +228,18 @@ class KeyActivity : android.app.Activity() {
     }
 }
 
+// Android 14 refuses the plain-Intent form (it throws), so a tile has to hand over a PendingIntent there.
+private fun TileService.openAndCollapse(i: Intent, request: Int) {
+    if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(android.app.PendingIntent.getActivity(this, request, i,
+        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+    else @Suppress("DEPRECATION") startActivityAndCollapse(i)
+}
+
 abstract class KeyTile(private val key: String, private val label: String) : TileService() {
     override fun onStartListening() { qsTile?.let { it.state = Tile.STATE_INACTIVE; it.label = label; it.updateTile() } }
     override fun onClick() {
         try {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(Intent(this, KeyActivity::class.java).putExtra("key", key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            openAndCollapse(Intent(this, KeyActivity::class.java).putExtra("key", key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), key.hashCode())
         } catch (e: Exception) { Swallow.note(e) }
     }
 }
@@ -252,8 +257,7 @@ class TranslateTile : TileService() {
     override fun onStartListening() = refresh()
     override fun onClick() {
         try {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(Intent(this, KeyActivity::class.java).putExtra("key", "translate").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            openAndCollapse(Intent(this, KeyActivity::class.java).putExtra("key", "translate").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "translate".hashCode())
         } catch (e: Exception) { Swallow.note(e) }
     }
 }

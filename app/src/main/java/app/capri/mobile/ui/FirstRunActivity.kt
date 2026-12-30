@@ -95,7 +95,7 @@ class FirstRunActivity : Activity() {
         nav.addView(nextBtn, LinearLayout.LayoutParams(0, -2, 2f))
         col.addView(nav, LinearLayout.LayoutParams(-1, -2))
         root.addView(col, FrameLayout.LayoutParams(-1, -1))
-        setContentView(root)
+        setContentView(GlassScreen.wrap(this, root))
         show()
     }
 

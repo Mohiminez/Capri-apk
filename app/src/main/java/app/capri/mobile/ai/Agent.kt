@@ -75,7 +75,7 @@ class Agent(
             if (trail.isNotEmpty() && screen.hashCode() == lastHash && !trail.last().contains("didn't change")) trail[trail.size - 1] = trail.last() + " (the screen didn't change, try something else)"
             lastHash = screen.hashCode()
             val image = if (prefs.getB("vision", false) && !brain.isLocal()) acc.shotBlocking() else null
-            val user = "Goal: $goal\n" + (if (plan.isNotBlank()) "Approved plan (a guide, the goal still decides what is allowed):\n$plan\n" else "") + "Steps so far:\n" + (if (trail.isEmpty()) "(none)" else trail.takeLast(8).joinToString("\n")) + "\n\nCurrent screen:\n$screen"
+            val user = "Goal: $goal\n" + (if (image == null && acc.secureBlank) "This window is text only (it blocks pictures).\n" else "") + (if (plan.isNotBlank()) "Approved plan (a guide, the goal still decides what is allowed):\n$plan\n" else "") + "Steps so far:\n" + (if (trail.isEmpty()) "(none)" else trail.takeLast(8).joinToString("\n")) + "\n\nCurrent screen:\n$screen"
             val out = brain.completeBlocking(system, user, image)
             val j = parse(out)
             if (j == null) {

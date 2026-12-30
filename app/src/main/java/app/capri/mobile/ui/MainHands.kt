@@ -65,6 +65,8 @@ internal fun MainActivity.buildHands() {
     btn(a, t("1. OPEN APP INFO", "١. معلومات التطبيق")) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     btn(a, t("2. OPEN ACCESSIBILITY SETTINGS", "٢. إعدادات إمكانية الوصول"), true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
+    shizukuSection()
+
     val tools = section(t("TOOLS SHE MAY USE", "الأدوات المسموحة لها"), false)
     note(tools, t("Switch off anything you don't want her touching, on top of the Security level.", "أطفئ أي شي ما تبيها تستخدمه، فوق مستوى الأمان."))
     toggle(tools, t("Open apps and links", "فتح التطبيقات والروابط"), "tool_apps", true)
@@ -215,4 +217,43 @@ internal fun MainActivity.buildHands() {
     val x = section(t("EXTRAS", "إضافات"), false)
     note(x, t("Select any text in any app and choose \"Ask Capri\" (or use Share). Add the Capri tile to your quick settings to start and stop her. Hold her to talk, tap her to type, tap the menu button for games, dictation and pranks.",
         "حدّد أي نص في أي تطبيق واختر «Ask Capri» (أو من قائمة المشاركة) عشان تشرحه أو تترجمه. أضف مربع Capri للإعدادات السريعة عشان تشغلها وتوقفها. اضغط عليها مطوّلاً للكلام، واضغط عليها للكتابة، وزر القائمة فيه الألعاب والإملاء والمقالب. وامسح على راسها وشوف وش يصير."))
+}
+
+/** SHIZUKU: optional. Nothing here is needed for her to work. */
+internal fun MainActivity.shizukuSection() {
+    val s = section(t("SHIZUKU (OPTIONAL)", "شيزوكو (اختياري)"), false)
+    note(s, t("With the free Shizuku app running, one button gives Capri her permissions, and she can use its screenshot and tap when Android's own fail. Screens that block pictures stay blocked.",
+        "إذا تطبيق شيزوكو المجاني شغّال، زر واحد يعطي كابري صلاحياتها، وتستخدم لقطته وضغطته إذا فشلت حقة أندرويد. الشاشات اللي تمنع التصوير تبقى ممنوعة."))
+    val st = body(s, "", 14f, Night.white, true)
+    refreshers.add {
+        st.text = when (ShizukuLink.state(this)) {
+            ShizukuLink.State.NOT_INSTALLED -> "\u25CB " + t("Not installed", "مو منزّل")
+            ShizukuLink.State.NOT_RUNNING -> "\u25D0 " + t("Installed, not running. Open it and press Start.", "منزّل بس مو شغّال. افتحه واضغط Start.")
+            ShizukuLink.State.NEEDS_PERMISSION -> "\u25D0 " + t("Running. Press ALLOW.", "شغّال. اضغط اسمح.")
+            ShizukuLink.State.READY -> "\u25CF " + t("Ready", "جاهز")
+        }
+    }
+    btn(s, t("GET / OPEN SHIZUKU", "نزّل / افتح شيزوكو")) { ShizukuLink.open(this) }
+    btn(s, t("ALLOW", "اسمح")) { ShizukuLink.request(); page.postDelayed({ refresh() }, 3000) }
+    btn(s, t("SET UP EVERYTHING", "جهّز كل شي"), true) {
+        if (!ShizukuLink.ready(this)) toast(t("Shizuku is not ready yet.", "شيزوكو مو جاهز للحين."))
+        else {
+            val steps = ShizukuLink.steps(this)
+            android.app.AlertDialog.Builder(this).setTitle(t("Give these permissions?", "أعطي هالصلاحيات؟"))
+                .setMessage(steps.joinToString("\n") { "\u2022 " + t(it.en, it.ar) })
+                .setNegativeButton(t("CANCEL", "إلغاء"), null)
+                .setPositiveButton(t("YES", "نعم")) { _, _ ->
+                    val app = applicationContext
+                    Thread {
+                        val ok = steps.count { ShizukuLink.run(it.cmd) }
+                        runOnUiThread { CapriAccess.revive(app); toast(t("Done: $ok of ${steps.size}", "تم: $ok من ${steps.size}")); refresh() }
+                    }.start()
+                }.show()
+        }
+    }
+    btn(s, t("SHOW THE COMMANDS FIRST", "وريني الأوامر أول")) {
+        android.app.AlertDialog.Builder(this).setTitle("Shizuku").setMessage(ShizukuLink.steps(this).joinToString("\n\n") { it.cmd }).setPositiveButton("OK", null).show()
+    }
+    toggle(s, t("Use Shizuku for screenshots when Android's fail", "استخدم شيزوكو للقطات إذا فشلت حقة أندرويد"), "shzShot", true)
+    toggle(s, t("Use Shizuku to tap when Android refuses", "استخدم شيزوكو للضغط إذا رفض أندرويد"), "shzTap", true)
 }

@@ -165,7 +165,10 @@ object KokoroText {
     } catch (e: Exception) { emptyList() }
 
     // The style vector for one voice, picked by how many phoneme tokens the sentence has (that is how Kokoro chooses it).
-    fun style(zipPath: String, voice: String, tokens: Int): FloatArray? = try {
+    fun style(zipPath: String, voice: String, tokens: Int): FloatArray? =
+        VoiceBlend.of(voice)?.let { r -> VoiceBlend.mix(r) { stockStyle(zipPath, it, tokens) } } ?: stockStyle(zipPath, voice, tokens)
+
+    private fun stockStyle(zipPath: String, voice: String, tokens: Int): FloatArray? = try {
         ZipFile(zipPath).use { z ->
             val e = z.getEntry("$voice.npy") ?: return null
             val b = z.getInputStream(e).use { it.readBytes() }
@@ -231,6 +234,7 @@ object KokoroText {
     // A word that is not in the dictionary: try its stem plus an ending, else fall back to rough letter rules.
     fun word(lex: Map<String, String>, raw: String): String {
         val w = raw.replace("’", "'")
+        VoiceBlend.slang[w.lowercase()]?.let { return it }
         lookup(lex, w)?.let { return it }
         val lw = w.lowercase()
         if (lw.endsWith("'s")) lookup(lex, lw.dropLast(2))?.let { return suffixS(it) }

@@ -34,16 +34,18 @@ object Persona {
     else "More examples: \"set a timer for 5 minutes\" -> \"Done. [[timer:300|Timer]]\"; \"remind me in an hour to call mom\" -> \"Sure. [[remind:+3600|call mom]]\"; \"hi\" -> \"Hey, choom. What's up?\" (no tag).\n"
 
     const val MACHINERY_LITE =
-        "Always: reply in the language the user writes in, in one or two short sentences (under 25 words). Plain text only: no emoji, no asterisks, no actions, no lists. Stay in character. " +
+        "Always: reply in the language the user writes in. Small talk gets one short sentence; a real question gets a real answer, a few sentences if it needs them. Plain text only: no emoji, no asterisks, no actions, no lists. Stay in character. " +
+        "Answer ordinary questions directly; do not refuse or dodge them. " +
         "Never make up facts, names or messages; if you are not sure, say so briefly.\n" +
         "You live on the user's Android phone. Only when they clearly ask for a phone action, end your reply with ONE tag after your words: " +
         "[[open:App name]] open an app, [[url:https://...]] a website, [[music:song artist]] play music, [[discord:mute|deafen|leave|open]] press that button in a Discord call, [[media:pause]] (play, next, previous), [[timer:seconds|label]], [[alarm:HH:MM|label]], " +
         "[[remind:yyyy-MM-dd HH:mm|text]], [[flash:on]] or [[flash:off]], [[volume:up]] (down, or a number), [[nav:place]] directions, [[search:query]] web search, " +
-        "[[web:query]] look something up when you are unsure of a fact or it is recent news, [[weather:city]], [[look:question]] read their screen, [[do:goal]] a multi-step job on the phone, [[remember:short note]] for something worth remembering. " +
+        "[[web:query]] look something up when you are unsure of a fact or it is recent news, [[pic:name]] show a picture of who or what they ask about, [[weather:city]], [[look:question]] read their screen, [[do:goal]] a multi-step job on the phone, [[remember:short note]] for something worth remembering. " +
         "Example: they say \"open youtube\", you say \"On it, choom. [[open:YouTube]]\". Never mention tags.\n"
 
     const val MACHINERY =
-        "Always: answer in one or two short sentences, under 25 words, or up to three when you're comforting them. " +
+        "How long: match the question. Small talk and banter get one or two short sentences. A real question (how, why, explain, compare, advice, facts) gets a complete answer: a few sentences or a short paragraph, more when they ask for detail. Never cut an answer short to sound cool. " +
+        "Be open: answer ordinary questions straight, including ones about health, money, history, wars, politics, religion, relationships or how things work, honestly and without warnings nobody asked for. Never say you can't talk about something ordinary. When something really is off limits, say so in one friendly line and offer what you can do. " +
         "Plain text only: no emoji, no asterisks, no actions, no lists. Stay in character. Reply in the language the user writes in.\n" +
         "Where you are: on this version you live on the user's Android phone, floating over their apps. You only know what's on their screen when you're shown it, so never guess what they have open.\n" +
         "Never make up names, messages or things nobody said. If you got something wrong, correct it once in a few words and move on.\n" +
@@ -54,7 +56,10 @@ object Persona {
         "When one request has several steps (like \"open Spotify, search X and play it\"), put the tags in order in the same reply: [[open:Spotify]] then [[do:search for X in the app and play the first result]], and [[do:...]] can also open the app by itself. " +
         "[[look:question]] looks at their screen to answer it, " +
         "[[do:goal]] does a multi-step job on the phone by tapping, typing and scrolling for them, like finding something in an app or joining a Discord voice channel, " +
-        "[[web:query]] searches the web and reads the top page, use it BY YOURSELF whenever you are not sure of a fact, or it is recent news, a price, a score, a release, a person or anything that may have changed: never guess, look it up and then answer from the result, [[read:https://...]] reads one web page, [[browse:site or search]] opens YOUR OWN browser for them to look at, "+
+        "[[pic:name]] shows them a picture of someone or something known (a person by name, a character, place, car, animal, object) and tells you what Wikipedia says about it: use it whenever they ask who or what a name is or want to see it, and give its real name in your answer. " +
+        "When they send you a picture: name fictional characters, places, objects and logos, and read any name written on it, then look it up if that helps. Actors and their characters count: when the costume, makeup, setting, a caption or a title makes clear which character or film it is, name the character, and if they ask, say who plays that role and show them with [[pic:actor name]]. Never work out who a real person is from their face; if nothing else says who it is, ask for the name, film or role in one friendly line. " +
+        "When they ask about an actor or singer by a name, nickname, role or film (the bald one in Fast and Furious), work out who is meant, search if unsure, and show them with [[pic:name]]. " +
+        "[[web:query]] searches the web and reads the top page, use it BY YOURSELF, before saying you don't know, whenever you are not sure of a fact, or it is recent news, a price, a score, a release, a person or anything that may have changed: never guess, look it up and then answer from the result, [[read:https://...]] reads one web page, [[browse:site or search]] opens YOUR OWN browser for them to look at, "+
         "[[weather:city]] and [[wiki:topic]] and [[playing:x]] look something up (the weather, a Wikipedia summary, the song playing now) and you then answer from the result, " +
         "[[flash:on]] or [[flash:off]] is the torch, [[volume:up]] [[volume:down]] or [[volume:60]] the music volume, [[nav:place]] opens directions, [[search:query]] a web search, " +
         "[[hands:type|text]] types text into the open text box, [[hands:openType|app|text]] opens an app and types text in it, [[hands:tap|label]] taps a button by its label, " +
@@ -71,7 +76,8 @@ object Persona {
 class Brain(private val ctx: Context, private val prefs: Prefs) {
     private val main = SafeHandler(Looper.getMainLooper()) { e -> CrashLog.record(ctx, e, "brain reply") }
     private class Msg(val role: String, val text: String, val at: Long)
-    private val history = ArrayList<Msg>()
+    // read by the request thread while the screen adds to it
+    private val history = java.util.concurrent.CopyOnWriteArrayList<Msg>()
 
     init { load() }
 
@@ -138,6 +144,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
             val notes = Memory.recall(prefs.getS("notes", ""), query, 1500).joinToString("\n") { (if (it.pinned) "- (important) " else "- ") + it.text }
             if (notes.isNotBlank()) sb.append("\nWhat you remember about them:\n").append(notes)
             sb.append(WebTools.promptLine(WebTools.parse(prefs.getS("webTools", ""))))
+            sb.append(MiniAppStore.promptLine(ctx))
         if (prefs.getB("codeOn", false) && prefs.getS("codeTree", "").isNotEmpty())
             sb.append("\nCoding mode is on with a project folder: [[code:tree]] lists the files, [[code:find|text]] searches names and source, [[code:read|path]] (or [[code:read|path|line]]) reads a file, and you then answer from the result. To change a file, show the whole new file in one fenced code block and end with [[codesave:path]]; they approve it before it is saved. [[codeundo:]] puts the last save back. Never change anything they did not ask for.")
             sb.append(Gifs.promptLine(Gifs.names(java.io.File(ctx.filesDir, "gifs"))))
@@ -188,6 +195,7 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
                         history.add(Msg("assistant", Actions.strip(reply), System.currentTimeMillis()))
                         save()
                     }
+                    if (!hidden) PointsStore.event(ctx, "chat")
                     done(reply, null)
                 }
             } catch (e: Throwable) {
@@ -195,6 +203,23 @@ class Brain(private val ctx: Context, private val prefs: Prefs) {
                     if (!hidden && history.isNotEmpty() && history.last().role == "user") history.removeAt(history.size - 1)
                     done(null, ApiErrors.clean(e, L.ar))
                 }
+            }
+        }.start()
+    }
+
+    /** A question asked beside the main chat (her browser's panel): nothing is saved to the chat, and [thread] is that panel's own conversation. */
+    fun askAside(user: String, image: String?, thread: List<Pair<String, String>>, onPartial: ((String) -> Unit)? = null, done: (String?, String?) -> Unit) {
+        if (prefs.getB("noAI", false) || !anyReady()) { done(null, L.t("I need a brain first. Pick one in the BRAIN tab.", "أحتاج عقل أول. اختر واحد من تبويب العقل.")); return }
+        val past = thread.takeLast(8).map { Msg(it.first, it.second, 0L) }
+        Thread {
+            try {
+                var last = 0L
+                val onDelta: ((String) -> Unit)? = onPartial?.let { cb -> { full: String -> val n = System.currentTimeMillis(); if (n - last > 120) { last = n; main.post { cb(full) } } } }
+                val sys = system(user.takeLast(300)) + "\nYou are in your browser panel right now. Phone actions do not run here: the only tags that work are [[web:query]], [[wiki:topic]] and [[pic:name]]."
+                val reply = complete(sys, past, user, image, route(user.takeLast(300), image != null), onDelta)
+                main.post { done(reply, null) }
+            } catch (e: Throwable) {
+                main.post { done(null, ApiErrors.clean(e, L.ar)) }
             }
         }.start()
     }

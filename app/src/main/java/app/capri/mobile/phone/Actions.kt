@@ -45,11 +45,11 @@ object Actions {
     const val ASK_ALWAYS = 3
 
     // Lookups that only read public info: allowed even in Lockdown.
-    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw", "reminders", "code", "fresh")
+    private val readOnly = setOf("weather", "health", "wiki", "web", "read", "brief", "playing", "remember", "info", "game", "guide", "security", "mode", "room", "stopwatch", "history", "prayer", "gif", "draw", "reminders", "code", "fresh", "pic")
     // In Guarded these ask first, by showing a bubble you tap to allow.
     private val asksFirst = setOf("do", "look", "url", "dictate", "scrollforme", "watch")
     // In "ask every time" mode even your own direct orders ask first.
-    private val controls = setOf("hands", "do", "look", "url", "open", "dictate", "scrollforme", "chaos", "watch", "along", "translate", "point", "playgame", "browse")
+    private val controls = setOf("hands", "do", "look", "url", "open", "dictate", "scrollforme", "chaos", "watch", "along", "translate", "point", "playgame", "browse", "app")
 
     fun strip(s: String): String = Tags.strip(s)
 
@@ -82,8 +82,10 @@ object Actions {
                 }
                 continue
             }
+            // a mini-app gets handed text, so one a reply asks for on its own is never opened without your tap
+            if (name == "app" && !userInitiated && hooks == null) continue
             if (hooks != null && ((level == ASK_ALWAYS && name in controls) ||
-                    (level == GUARDED && (name in asksFirst || (!userInitiated && name in setOf("playgame", "browse", "open", "remember", "wol")) || ((name == "hands" || name == "point") && !userInitiated))))) {
+                    (level == GUARDED && (name in asksFirst || (!userInitiated && name in setOf("playgame", "browse", "open", "remember", "wol", "app")) || ((name == "hands" || name == "point") && !userInitiated))))) {
                 hooks.confirm(describe(name, arg)) { Workflow.note(name, arg); execute(ctx, prefs, name, arg, hooks) }
                 continue
             }
@@ -104,6 +106,7 @@ object Actions {
         "watch" -> L.t("Can I keep an eye on your screen until: $arg?", "أقدر أراقب شاشتك لين: $arg؟")
         "point" -> L.t("Let me look for \"$arg\" on your screen.", "خلني أدور على \"$arg\" في شاشتك.")
         "url" -> L.t("Open $arg?", "أفتح $arg؟")
+        "app" -> L.t("Open the mini-app and hand it this: $arg", "أفتح التطبيق المصغّر وأعطيه هذا: $arg")
         else -> L.t("Type what you say next into the box you have open?", "أكتب اللي تقوله بعد شوي في الخانة المفتوحة؟")
     }
 
@@ -114,7 +117,7 @@ object Actions {
         "music" to "media", "media" to "media", "discord" to "control", "volume" to "media", "health" to "device", "wol" to "device",
         "timer" to "alerts", "stopwatch" to "alerts", "alarm" to "alerts", "remind" to "alerts", "reminders" to "alerts", "unremind" to "alerts", "focus" to "alerts",
         "flash" to "device", "undo" to "device", "nav" to "device", "search" to "device", "copy" to "device",
-        "weather" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "tool" to "lookup", "code" to "lookup", "codesave" to "apps", "codeundo" to "apps", "browse" to "apps", "playing" to "lookup")
+        "weather" to "lookup", "pic" to "lookup", "wiki" to "lookup", "web" to "lookup", "read" to "lookup", "brief" to "lookup", "tool" to "lookup", "code" to "lookup", "codesave" to "apps", "codeundo" to "apps", "browse" to "apps", "app" to "apps", "playing" to "lookup")
 
     // Returns extra text to add to her reply when something went wrong.
     private fun execute(ctx: Context, prefs: Prefs, name: String, arg: String, hooks: Hooks?): String {
@@ -162,9 +165,10 @@ object Actions {
                 "remember" -> prefs.addNote(arg)
                 "do" -> hooks?.startJob(arg)
                 "look" -> hooks?.look(arg)
-                "weather", "wiki", "web", "read", "brief", "playing", "tool", "code" -> hooks?.tool(name, arg)
+                "weather", "wiki", "web", "read", "brief", "playing", "tool", "code", "pic" -> hooks?.tool(name, arg)
                 "codeundo" -> { val fs = CodeSaf.open(ctx, prefs) ?: return L.t(" Coding mode is off.", " وضع البرمجة طافي."); return " " + CodeProject.undo(fs, CodeSaf.revs(ctx)) }
                 "browse" -> hooks?.browse(arg)
+                "app" -> { val (tool, text) = WebTools.split(arg); if (!MiniAppStore.open(ctx, tool, text)) return L.t(" That mini-app is not on.", " هالتطبيق المصغّر مو مشغّل.") }
                 "flash" -> {
                     val on = !arg.lowercase().startsWith("off")
                     prefs.putS("undoStack", Undo.record(prefs.getS("undoStack", ""), System.currentTimeMillis(), "flash", if (on) "off" else "on"))
@@ -623,6 +627,8 @@ object QuickAsks {
                 Translate.Mode.AUTO_ADD -> L.t("Okay. [[translate:auto-add]]", "تمام. [[translate:auto-add]]")
                 Translate.Mode.AUTO_REMOVE -> "[[translate:auto-remove]]"
                 Translate.Mode.AREA -> "[[translate:area|$lang]]"
+                Translate.Mode.MANGA -> L.t("Here's the button. Open your manga and tap it once: I follow as you scroll. Tap again to pause, hold to close. [[translate:manga|$lang]]", "هذا الزر. افتح المانجا واضغطه مرة: أترجم وياك وأنت تسحب. ضغطة ثانية توقف، ومطوّلة تسكّر. [[translate:manga|$lang]]")
+                Translate.Mode.MANGA_OFF -> "[[translate:manga-off]]"
             }
         }
         Along.parse(t)?.let { on -> return if (on) L.t("Okay, I'll watch it with you. [[along:on]]", "تمام، أتفرج معك. [[along:on]]") else "[[along:off]]" }

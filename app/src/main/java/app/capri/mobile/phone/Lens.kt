@@ -119,7 +119,7 @@ object Lens {
                 val overlap = minOf(prev.r, b.r) - maxOf(prev.l, b.l)
                 val near = Math.abs(prev.l - b.l) <= lineH * 2 || overlap > minOf(prev.w, b.w) / 2
                 val sameSize = b.h <= prev.h * 3 && prev.h <= b.h * 3
-                if (gap in -lineH / 2..(lineH * 13 / 10) && near && sameSize && !endsHard(prev.text)) {
+                if (gap in -lineH / 2..(lineH * 13 / 10) && near && sameSize) {
                     out[out.size - 1] = Block(prev.text + " " + b.text, minOf(prev.l, b.l), prev.t, maxOf(prev.r, b.r), maxOf(prev.b, b.b))
                     continue
                 }
@@ -128,8 +128,6 @@ object Lens {
         }
         return out
     }
-
-    private fun endsHard(t: String) = t.trimEnd().let { it.endsWith(".") || it.endsWith("!") || it.endsWith("?") || it.endsWith("\u3002") || it.endsWith("\u061F") || it.endsWith("\uFF01") } && false
 
     /** The part of the screen to read, as l,t,r,b in pixels: 0 whole screen, 1 bottom half, 2 bottom third, 3 top half, 4 middle band. A smaller area reads faster and ignores the HUD. */
     fun area(idx: Int, w: Int, h: Int): IntArray = when (idx) {

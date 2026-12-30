@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ReviewTest {
     @Test fun gradesByLoss() {
-        assertEquals(Review.Grade.BEST, Review.grade(0)); assertEquals(Review.Grade.GOOD, Review.grade(30)); assertEquals(Review.Grade.INACCURACY, Review.grade(60))
+        assertEquals(Review.Grade.BEST, Review.grade(0)); assertEquals(Review.Grade.EXCELLENT, Review.grade(30)); assertEquals(Review.Grade.GOOD, Review.grade(60))
         assertEquals(Review.Grade.MISTAKE, Review.grade(150)); assertEquals(Review.Grade.BLUNDER, Review.grade(600))
     }
 
@@ -42,5 +42,17 @@ class ReviewTest {
         assertEquals(1, b.mistakes + b.blunders)
         assertEquals(listOf(1, 2), Review.keyMoments(rows).map { it.ply })
         assertEquals("1... a6", Review.moveText(rows[1])); assertEquals("2. Qh5", Review.moveText(rows[2]))
+    }
+
+    @Test fun aSacrificeThatStillMatesIsBrilliant() {
+        val p = Fen.parse("5r1k/6pp/4Q2N/8/8/8/8/6K1 w - - 0 1")!!
+        val move = Chess.legal(p).first { it.toString() == "e6g8" }
+        val reply = Chess.legal(Chess.make(p, move)).first { it.toString() == "f8g8" }
+        assertEquals(true, Review.sacrifice(p, move, 99997, reply))
+        assertEquals(false, Review.sacrifice(p, move, 500, reply))    // no forced mate seen
+        assertEquals(false, Review.sacrifice(p, move, 99997, null))
+        val row = Review.row(0, true, "Qg8+", "Qg8+", 99997, 99996, false, true)
+        assertEquals(Review.Grade.BRILLIANT, row.grade); assertEquals("!!", Review.mark(row.grade))
+        assertEquals(1, Review.side(listOf(row), true).brilliant)
     }
 }

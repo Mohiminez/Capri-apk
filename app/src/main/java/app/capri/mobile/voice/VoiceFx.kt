@@ -28,7 +28,9 @@ object VoiceFx {
         Settings("cybernetic", "Subtle cybernetic", "سايبرنتيك خفيف", 145, 68, 28, 35, 58, 122, 20, 48),
         Settings("radio", "Radio link", "اتصال راديو", 92, 94, 0, 0, 151, 26),
         Settings("holographic", "Holographic room", "غرفة هولوغرام", 48, 60, 160, 125, 16, 0),
-        Settings("synthetic", "Synthetic", "صناعي", 104, 87, 0, 0, 33, 0, 68, 84)
+        Settings("synthetic", "Synthetic", "صناعي", 104, 87, 0, 0, 33, 0, 68, 84),
+        Settings("halo", "Halo (hers)", "هالة (صوتها)", 60, 30, 40, 32, 0, 0, 14, 90),
+        Settings("grit", "Grit (his)", "خشونة (صوته)", 118, 34, 16, 0, 62)
     )
 
     fun byKey(k: String): Settings = presets.firstOrNull { it.key == k } ?: presets[0]

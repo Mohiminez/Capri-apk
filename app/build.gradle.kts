@@ -16,10 +16,14 @@ android {
         // The version lives in the VERSION file at the project root, written MAJOR.MINOR.PATCH like other apps: a big update raises the first
         // number (15 -> 16), a small feature the second (15.1), a fix the third (15.0.1). It is shown without trailing ".0" parts (15, 15.1, 15.0.1).
         // versionCode only has to rise with it, so every build still installs over the last one.
-        val parts = file("../VERSION").readText().trim().split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
+        // Plus signs at the end ("0.8.2++") are part of the shown name only.
+        val raw = file("../VERSION").readText().trim()
+        val plus = raw.substring(raw.trimEnd('+').length)
+        val parts = raw.trimEnd('+').split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
         val (major, minor, patch) = parts
-        versionCode = 2_000_000 + major * 10_000 + minOf(minor, 99) * 100 + minOf(patch, 99)
-        versionName = if (patch != 0) "$major.$minor.$patch" else if (minor != 0) "$major.$minor" else "$major"
+        // the base went up once (2.0m to 2.1m) so a lower shown number still installs over an earlier build
+        versionCode = 2_100_000 + major * 10_000 + minOf(minor, 99) * 100 + minOf(patch, 99)
+        versionName = (if (patch != 0) "$major.$minor.$patch" else if (minor != 0) "$major.$minor" else "$major") + plus
     }
     // One fixed key for every build, so a new APK installs over the old one (a fresh random key each build would say "App not installed").
     signingConfigs {
@@ -74,8 +78,24 @@ android {
     }
 }
 
+// Mihon's helper functions, which extensions call, use context parameters
+kotlin { compilerOptions { freeCompilerArgs.add("-Xcontext-parameters") } }
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    // Mihon extensions are compiled against these; they are only used by the sandbox that runs them
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("com.squareup.okhttp3:okhttp-brotli:5.5.1")
+    implementation("org.jsoup:jsoup:1.24.1")
+    implementation("io.reactivex:rxjava:1.3.8")
+    implementation("uy.kohesive.injekt:injekt-core:1.16.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json-okio:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.9.0")
+    implementation("androidx.preference:preference:1.2.1")
+    // Optional helper: one-tap permission set-up and shell fallbacks when Shizuku is running
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     // On-device models (.litertlm files), Google's LiteRT-LM runtime
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
     // Runs Kokoro (the Windows version's voice) on the phone

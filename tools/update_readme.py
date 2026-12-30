@@ -60,12 +60,14 @@ def music_apps():
 def version():
     # the one version number: the VERSION file, MAJOR.MINOR.PATCH, shown without trailing ".0" parts (15, 15.1, 15.0.1)
     try:
-        parts = (open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip().split(".") + ["0", "0", "0"])[:3]
+        raw = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
+        plus = raw[len(raw.rstrip("+")):]
+        parts = (raw.rstrip("+").split(".") + ["0", "0", "0"])[:3]
     except OSError:
         return "?"
     while len(parts) > 1 and parts[-1] == "0":
         parts.pop()
-    return ".".join(parts)
+    return ".".join(parts) + plus
 
 
 def facts():

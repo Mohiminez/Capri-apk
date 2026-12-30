@@ -65,7 +65,7 @@ internal fun MainActivity.buildVoice() {
                 qbtn.isEnabled = true
                 if (err == null) {
                     prefs.putI("ttsEngine", Voice.KOKORO)
-                    if (prefs.getS("kokoroVoice", "").isBlank()) prefs.putS("kokoroVoice", "af_heart")
+                    if (prefs.getS("kokoroVoice", "").isBlank()) prefs.putS("kokoroVoice", "capri")
                     if (prefs.getI("arVoice", 0) == 0 && prefs.getSecret("voiceKey").isEmpty()) prefs.putI("arVoice", 4)
                     toast(t("Done. English uses Kokoro and Arabic uses the offline voice. Press Test.", "تم. الإنجليزي يستخدم Kokoro والعربي الصوت الأوفلاين. اضغط جرّب."))
                     showTab(2)
@@ -90,7 +90,7 @@ internal fun MainActivity.buildVoice() {
         "أوفلاين = Kokoro والصوت العربي فوق. سحابي = Groq وGemini وElevenLabs وOpenAI بمفتاحك (تحت). صوت الجوال هو الاحتياط الأساسي."))
     spin(o, Voice.engines, prefs.getI("ttsEngine", 0)) {
         prefs.putI("ttsEngine", it)
-        voiceNameE?.setText(prefs.getS(voiceKeyOf(it), if (it == Voice.KOKORO) "af_heart" else ""))
+        voiceNameE?.setText(prefs.getS(voiceKeyOf(it), if (it == Voice.KOKORO) "capri" else ""))
     }
     toggle(o, t("ONE VOICE: speak every language (Arabic, English, ...) in the same voice. Uses your Gemini, ElevenLabs or OpenAI voice for all of them; with an ElevenLabs cloned voice she sounds like the same person in every language",
         "صوت واحد: تحچي كل اللغات (عربي، إنجليزي، ...) بنفس الصوت. تستخدم صوت Gemini أو ElevenLabs أو OpenAI حقك لكلها؛ ومع صوت مستنسخ من ElevenLabs تبقى نفس الشخص بكل لغة"), "oneVoice", false)
@@ -103,7 +103,7 @@ internal fun MainActivity.buildVoice() {
     fun kokoroState() {
         val hd = prefs.getB("kokoroHd", false)
         val ok = Kokoro.ready(this, hd)
-        kst.text = if (ok) "\u25CF " + t("Downloaded. Voice: ", "منزّل. الصوت: ") + prefs.getS("kokoroVoice", "af_heart") else "\u25CB " + t("Not downloaded yet.", "ما نزّلته للحين.")
+        kst.text = if (ok) "\u25CF " + t("Downloaded. Voice: ", "منزّل. الصوت: ") + prefs.getS("kokoroVoice", "capri") else "\u25CB " + t("Not downloaded yet.", "ما نزّلته للحين.")
         kbtn.text = if (ok) t("DELETE THE KOKORO FILES", "احذف ملفات Kokoro") else t("DOWNLOAD THE KOKORO VOICE", "نزّل صوت Kokoro")
     }
     kbtn.setOnClickListener {
@@ -117,7 +117,7 @@ internal fun MainActivity.buildVoice() {
                 kbtn.isEnabled = true
                 if (err == null) {
                     prefs.putI("ttsEngine", Voice.KOKORO)
-                    if (prefs.getS("kokoroVoice", "").isBlank()) prefs.putS("kokoroVoice", "af_heart")
+                    if (prefs.getS("kokoroVoice", "").isBlank()) prefs.putS("kokoroVoice", "capri")
                     toast(t("Done. Kokoro is now her voice. Press Test the voice.", "تم. Kokoro صار صوتها. اضغط «جرّب الصوت»."))
                     showTab(2)
                 } else { kokoroState(); kst.text = t("Failed: ", "فشل: ") + err }
@@ -130,7 +130,7 @@ internal fun MainActivity.buildVoice() {
         if (list.isEmpty()) toast(t("Download the Kokoro voice first.", "نزّل صوت Kokoro أول."))
         else pickDialog(t("Pick a voice", "اختر صوتاً"), list) { prefs.putS("kokoroVoice", list[it]); kokoroState(); toast(list[it]) }
     }
-    note(k, t("af_* and am_* are American women and men, bf_* and bm_* are British.", "af_* و am_* أمريكي نساء ورجال، وbf_* و bm_* بريطاني."))
+    note(k, t("\"capri\" and \"johnny\" are their own mixes of synthetic voices. af_* and am_* are American women and men, bf_* and bm_* are British.", "\"capri\" و \"johnny\" خلطاتهم الخاصة من أصوات صناعية. af_* و am_* أمريكي نساء ورجال، وbf_* و bm_* بريطاني."))
     kokoroState()
 
     // ---- 4. Arabic ----
@@ -177,7 +177,7 @@ internal fun MainActivity.buildVoice() {
         }
     }
     note(fx, t("Voice effects from the PC version (on the voices made on the phone: Kokoro and Arabic; cloud voices stay as they are)", "مؤثرات الصوت من نسخة البيسي (على الأصوات اللي تتصنع بالجوال: Kokoro والعربي؛ الأصوات السحابية تبقى مثل ما هي)"))
-    spin(fx, VoiceFx.presets.map { if (L.ar) it.ar else it.en }, VoiceFx.indexOf(prefs.getS(VoiceFx.PREF, "clean"))) { prefs.putS(VoiceFx.PREF, VoiceFx.presets[it].key) }
+    spin(fx, VoiceFx.presets.map { if (L.ar) it.ar else it.en }, VoiceFx.indexOf(prefs.getS(VoiceFx.PREF, "halo"))) { prefs.putS(VoiceFx.PREF, VoiceFx.presets[it].key) }
     slider(fx, t("Volume % (above 100 boosts her up to 200%)", "مستوى الصوت % (فوق 100 يرفعها لين 200%)"), "ttsVolume", VoiceGain.MIN, VoiceGain.MAX, 100)
     slider(fx, t("Speed %", "السرعة %"), "ttsSpeed", 60, 160, 100)
     slider(fx, t("Pitch %", "حدّة الصوت %"), "ttsPitch", 60, 160, 100)
@@ -207,7 +207,7 @@ internal fun MainActivity.buildVoice() {
         "Groq Orpheus مجاني وفيه صوت سعودي. Gemini مجاني بمفتاحك. ElevenLabs وOpenAI مدفوعين. Groq يطلب منك الموافقة على شروط Orpheus مرة وحدة من console.groq.com."))
     edit(c, t("Voice key (empty = use the brain key)", "مفتاح الصوت (فاضي = يستخدم مفتاح العقل)"), prefs.getSecret("voiceKey"), password = true) { prefs.putSecret("voiceKey", it) }
     voiceNameE = edit(c, t("Voice (ElevenLabs id, Gemini name, or OpenAI/Groq voice)", "الصوت (معرّف ElevenLabs أو اسم صوت Gemini أو صوت OpenAI/Groq)"),
-        prefs.getS(voiceKeyOf(prefs.getI("ttsEngine", 0)), if (prefs.getI("ttsEngine", 0) == Voice.KOKORO) "af_heart" else "")) {
+        prefs.getS(voiceKeyOf(prefs.getI("ttsEngine", 0)), if (prefs.getI("ttsEngine", 0) == Voice.KOKORO) "capri" else "")) {
         prefs.putS(voiceKeyOf(prefs.getI("ttsEngine", 0)), it.trim())
     }
     voiceModelE = edit(c, t("Voice model (optional)", "موديل الصوت (اختياري)"), prefs.getS("voiceModel", "")) { prefs.putS("voiceModel", it.trim()) }

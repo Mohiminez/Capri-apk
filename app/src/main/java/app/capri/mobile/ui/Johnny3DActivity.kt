@@ -51,7 +51,13 @@ class Johnny3DActivity : Activity() {
         super.onCreate(b)
         val dp = resources.displayMetrics.density
         val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#0B0B12")) }
-        val wv = WebView(this)
+        // a phone can be without a working WebView (being updated, or removed): say so instead of crashing
+        val wv = try { WebView(this) } catch (e: Throwable) {
+            Swallow.note(e)
+            Toast.makeText(this, L.t("3D needs Android System WebView. Install or update it in the Play Store.", "الثلاثي الأبعاد يحتاج Android System WebView. ثبّته أو حدّثه من المتجر."), Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         web = wv
         wv.setBackgroundColor(Color.TRANSPARENT)
         wv.settings.apply {
@@ -85,12 +91,18 @@ class Johnny3DActivity : Activity() {
         root.addView(top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins((10 * dp).toInt(), (28 * dp).toInt(), 0, 0) })
         root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(root)
-        wv.loadUrl(Johnny3D.url(Prefs(this)))
+        wv.loadUrl(Johnny3D.url(this, Prefs(this)))
     }
 
-    override fun onResume() { super.onResume(); alive = true; web?.onResume(); web?.evaluateJavascript("capri.setVisible&&capri.setVisible(true)", null); ui.post(pump) }
+    // one Johnny at a time: the floating body steps aside while he is on the stage
+    private fun stage(open: Boolean) {
+        Johnny3D.stageOpen = open
+        if (CapriService.running) try { startService(android.content.Intent(this, CapriService::class.java).setAction(CapriService.ACT_STAGE)) } catch (e: Throwable) { Swallow.note(e) }
+    }
 
-    override fun onPause() { alive = false; ui.removeCallbacksAndMessages(null); web?.evaluateJavascript("capri.setVisible&&capri.setVisible(false)", null); web?.onPause(); super.onPause() }
+    override fun onResume() { super.onResume(); alive = true; stage(true); web?.onResume(); web?.evaluateJavascript("capri.setVisible&&capri.setVisible(true)", null); ui.post(pump) }
+
+    override fun onPause() { alive = false; stage(false); ui.removeCallbacksAndMessages(null); web?.evaluateJavascript("capri.setVisible&&capri.setVisible(false)", null); web?.onPause(); super.onPause() }
 
     override fun onDestroy() {
         alive = false; ui.removeCallbacksAndMessages(null)

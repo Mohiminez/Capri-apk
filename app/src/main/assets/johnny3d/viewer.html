@@ -6,9 +6,19 @@
   #host{position:absolute;inset:0;touch-action:none}
   #host .character-mesh{position:absolute;left:50%;top:52%;width:min(170vw,150vh);height:min(170vw,150vh);transform:translate(-50%,-50%)}
   /* floating on the phone's screen: the character fills the window's height */
-  body.overlay #host .character-mesh{left:50%;top:-12vh;width:121vh;height:121vh;transform:translateX(-50%)}
+  body.overlay #host .character-mesh{left:50%;top:-10.5vh;width:119vh;height:119vh;transform:translateX(-50%)}
+  /* he fades in with his first frame instead of popping */
+  #host .character-mesh{opacity:0;transition:opacity .45s ease}
+  body.ready #host .character-mesh{opacity:1}
+  /* a soft shadow under his feet, and a lit stage behind him when he is not floating */
+  #floor{position:absolute;left:50%;bottom:2.5%;width:min(46vw,34vh);height:min(8vw,6vh);transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,0));pointer-events:none;opacity:0;transition:opacity .45s ease}
+  body.ready #floor{opacity:1}
+  body.overlay #floor{bottom:0;width:62vw;height:5vh}
+  body.seated #floor{display:none}
+  body:not(.overlay){background:radial-gradient(ellipse at 50% 38%,#24182c 0%,#0b0b12 70%)}
 </style></head>
-<body><div id="host"></div>
+<body><div id="floor"></div><div id="host"></div>
 <script type="module">
 // Johnny's 3D viewer: the PC version's own renderer (CharacterMesh), run inside the phone's WebView.
 // The app talks to it through window.capri (setMouth, setAmbient, gesture) and hears back through window.CapriHost if present.
@@ -22,7 +32,7 @@ const q = new URLSearchParams(location.search);
 if (q.get('overlay') === '1') document.body.classList.add('overlay');
 const software = q.get('software') === '1';
 const quality = ['low', 'medium', 'high'].includes(q.get('quality')) ? q.get('quality') : 'low';
-const lightingPreset = ['studio', 'neon', 'sunset', 'moonlight'].includes(q.get('lighting')) ? q.get('lighting') : 'neon';
+const lightingPreset = ['studio', 'cinema', 'neon', 'sunset', 'moonlight'].includes(q.get('lighting')) ? q.get('lighting') : 'cinema';
 try { localStorage.setItem(meshOptionsKey, JSON.stringify({ quality, fps: Number(q.get('fps')) || 24, glasses: q.get('glasses') !== '0', guitar: q.get('guitar') === '1', lightingPreset })); } catch {}
 
 const state = { mouth: 0, mode: 'idle', ambient: true, visible: true, seated: false, yaw: 0, yawNow: 0, pokeAt: 0 };
@@ -38,14 +48,14 @@ const mesh = new CharacterMesh(
   host,
   sceneNow,
   () => tell('failed'),
-  { software, independentOrbit: true, onFirstFrame: () => tell('ready') },
+  { software, independentOrbit: true, onFirstFrame: () => { document.body.classList.add('ready'); tell('ready'); } },
 );
 mesh.initialized?.then(() => tell('loaded')).catch(() => tell('failed'));
 
 window.capri = {
   setMouth: (v) => { state.mouth = Math.max(0, Math.min(1, Number(v) || 0)); },
   setMode: (m) => { state.mode = ['idle', 'talk', 'listen', 'think'].includes(m) ? m : 'idle'; },
-  setSeated: (s) => { state.seated = s === 'sit-floor' || s === 'sit-edge' ? s : false; },
+  setSeated: (s) => { state.seated = s === 'sit-floor' || s === 'sit-edge' ? s : false; document.body.classList.toggle('seated', !!state.seated); },
   setYaw: (v) => { state.yaw = Math.max(-1, Math.min(1, Number(v) || 0)); },
   setAmbient: (on) => { state.ambient = !!on; },
   setVisible: (on) => { state.visible = !!on; mesh.setSuspended?.(!on); },

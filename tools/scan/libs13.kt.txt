@@ -1,0 +1,10 @@
+package rikka.shizuku
+
+class Shizuku {
+    companion object {
+        @JvmStatic fun pingBinder(): Boolean = false
+        @JvmStatic fun isPreV11(): Boolean = false
+        @JvmStatic fun checkSelfPermission(): Int = -1
+        @JvmStatic fun requestPermission(requestCode: Int) {}
+    }
+}

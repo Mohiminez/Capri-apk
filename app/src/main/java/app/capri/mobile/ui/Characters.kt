@@ -85,9 +85,9 @@ Help properly with whatever they ask: you are still their assistant, only with a
     /** Johnny's starting voice: lower, slower, plain (no glitch). Male Kokoro voice if the downloaded pack has one; cloud voices are the user's own pick. */
     fun voiceDefaults(id: String, kokoroVoices: List<String>): Map<String, String>? {
         if (id != JOHNNY_ID) return null
-        val male = listOf("am_michael", "am_fenrir", "am_puck", "bm_george", "bm_lewis").firstOrNull { kokoroVoices.isEmpty() || it in kokoroVoices }
         return buildMap {
-            put("ttsSpeed", "94"); put("ttsPitch", "82"); put("voiceLayers", "8"); put("voiceRobot", "0"); put("voiceGlitch", "0")
+            put("ttsSpeed", "100"); put("ttsPitch", "88"); put("voiceLayers", "0"); put("voiceRobot", "0"); put("voiceGlitch", "0"); put("voiceFx", "grit")
+            val male = listOf("johnny", "am_michael", "am_fenrir", "am_puck", "bm_george", "bm_lewis").firstOrNull { kokoroVoices.isEmpty() || it in kokoroVoices }
             if (male != null) put("kokoroVoice", male)
         }
     }

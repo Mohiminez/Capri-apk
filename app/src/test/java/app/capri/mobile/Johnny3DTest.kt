@@ -16,7 +16,7 @@ class Johnny3DTest {
         assertEquals("johnny3d/js/character-mesh.mjs", Johnny3D.assetPath("/js/character-mesh.mjs?v=2"))
     }
     @Test fun everythingElseIsRefused() {
-        for (bad in listOf("/", "/../AndroidManifest.xml", "/js/../x.mjs", "/js/%2e%2e/x.mjs", "/js/a.txt", "/model/high/character.meshbin", "/model/low/a/b.meshbin", "/personality.txt", "js/a.mjs", "/model/low/x\\y"))
+        for (bad in listOf("/", "/../AndroidManifest.xml", "/js/../x.mjs", "/js/%2e%2e/x.mjs", "/js/a.txt", "/model/huge/character.meshbin", "/model/low/a/b.meshbin", "/personality.txt", "js/a.mjs", "/model/low/x\\y"))
             assertNull(bad, Johnny3D.assetPath(bad))
     }
     @Test fun everyBundledFileIsReachable() {
@@ -26,5 +26,27 @@ class Johnny3DTest {
             val rel = "/" + it.relativeTo(root).path.replace('\\', '/')
             assertEquals(rel, "johnny3d$rel", Johnny3D.assetPath(rel))
         }
+    }
+
+    @Test fun autoQualityAndTheFloatingBody() {
+        assertEquals("high", Johnny3D.quality("auto", 256, false))
+        assertEquals("medium", Johnny3D.quality("auto", 192, false))
+        assertEquals("medium", Johnny3D.quality("auto", 512, true))
+        assertEquals("high", Johnny3D.quality("high", 512, false, overlay = true))
+        assertEquals("medium", Johnny3D.quality("auto", 512, false, overlay = true))
+        assertEquals("low", Johnny3D.quality("low", 512, false, overlay = true))
+    }
+
+    @Test fun aLargerBodyKeepsItsFeetInPlace() {
+        val b = Johnny3D.window(100, 200, 100, 200, 1.7f)
+        assertEquals(400, b[1] + b[3]); assertEquals(150, b[0] + b[2] / 2)
+        assertEquals(listOf(100, 200, 100, 200), Johnny3D.window(100, 200, 100, 200, Johnny3D.size(0)).toList())
+    }
+
+    @Test fun lightsWebViewAndTheBundledModel() {
+        assertEquals("cinema", Johnny3D.lighting(0))
+        assertEquals(true, Johnny3D.webviewOk("80.0.1")); assertEquals(false, Johnny3D.webviewOk("79.9")); assertEquals(false, Johnny3D.webviewOk(null))
+        assertEquals("johnny3d/model/high/character.meshbin", Johnny3D.assetPath("/model/high/character.meshbin"))
+        assertEquals(true, java.io.File("src/main/assets/johnny3d/model/high/character.meshbin").length() > 10_000_000)
     }
 }

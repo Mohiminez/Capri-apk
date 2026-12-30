@@ -2,6 +2,50 @@
 
 Newest first. Older notes were moved here from the README. / الأحدث أولاً؛ الملاحظات القديمة انتقلت من الـREADME لهنا.
 
+## 0.8.2++ (new browser, picture lookups, more open answers, alerts, mini apps)
+
+Not yet run on a phone.
+
+- **Mihon extensions:** add a Mihon extension repository link (Sources > Mihon extensions), install extensions, then browse, search and read from them like any other source. An extension is real code, so it runs in a locked room: an isolated Android process with no permissions, no network and no access to Capri's files. Its only way out is a checked gate to the public web, without your browser's cookies. It must be signed with the repository's key. Limits: extension library 1.6 only; no Cloudflare challenge solving, QuickJS or extension settings screen.
+- **Manga / manhwa / comic translator:** long strips are read in overlapping slices, lines are grouped into bubbles, her brain translates the whole page at once (from the picture when it can see) and keeps names the same across pages, then the old lettering is wiped and the translation written in the bubble. Without a brain the phone translates alone.
+- **Safer manga sources:** addresses from repositories and sites must be on the public web; your router, other devices on the Wi-Fi and the phone itself are refused, on redirects too.
+- **The library works like a reading app:** bottom bar (Library, Updates, History, Browse, More); search, categories, unread filter and order; chapter multi-select, bookmarks, download without translating; update check, history, queue with cancel, backup and restore.
+- **A real reader:** right-to-left, left-to-right or long webtoon scroll, full screen, zoom (paged modes), tap zones, volume keys, page slider, next/previous chapter, translation on or off while reading, save a page or use it as the cover.
+- **Manga library:** give her chapter files (CBZ/ZIP/PDF/pictures) and they become series with a cover, chapters and your place in each; translate a chapter or the whole series in the background; continue, previous and next chapter; new-chapter checks. Find series on MangaDex, follow a series page from her browser, or add a source repository (data only, see docs/manga-sources.md).
+- **Much stronger offline:** an optional bubble finder (11 MB) and a Japanese manga reader (113 MB, vertical and small text) downloaded once from Hugging Face; the phone's own Gemma/Qwen model translates with context when there is no internet; ALL-CAPS lettering is turned into sentences before the fast translator reads it. *Test what works offline* shows what really runs on your phone.
+- **A tidier translator screen:** big cards to start, a settings menu, a library of your last chapters, export as CBZ, and *Correct a translation* (remembered next time).
+- Replies keep their line breaks and lists (tags were being removed together with them).
+- **Following along:** the floating button now follows you (translates again after you scroll, touches pass through). The reader translates the page you are on first, starts while pages are still downloading, keeps translated pages, reopens the last chapter where you stopped, and has *Next chapter* for sites that link one.
+- **Better results:** narrow pages are enlarged before reading, a busy or rate-limited brain is waited for, skipped bubbles are asked for again, the translation is fitted inside the bubble's real shape, and character genders are remembered for Arabic.
+- **Ways in:** share pictures or a CBZ/ZIP/PDF to *Translate with Capri*, the *Manga translator* tile, say *translate manga* for a floating button over any app, or *Translate manga* in her browser's menu (also long-press a picture). This replaces the old picture translator.
+- **Live screen translation** drawn in place is redone by her brain with the whole screen as context, after the instant on-phone version.
+- **Her browser is rebuilt:** tabs, bookmarks, history, find in page, desktop site, text size, search engine choice, ad blocker, downloads, file uploads, full-screen video.
+- **Fixed:** asking her about a page no longer throws you out; she answers in a panel inside the browser. A crashed page no longer takes the app down.
+- **Who or what is that:** she shows a picture and the name from Wikipedia. She names characters, places and objects in pictures, not real people from their face.
+- **Looking things up** now also works in the in-app chat, and she searches by herself when she says she does not know.
+- **Less boxed in:** answers as long as the question needs; ordinary questions are answered without lectures. Sexual content, slurs and help with harm stay off.
+- **Website, topic and stock alerts** (More > Website alerts), checked while she is awake. Stocks need your own Finnhub key.
+- **Mini apps:** the PC's `.capri-app` files, off until you turn them on. Normal web loading is limited to the listed sites; this is **not a hard guarantee** on Android (WebRTC cannot be switched off in a WebView), so only add apps you trust.
+- **POINTS** is a full page with daily, one-time and rewards. Max passes and the care treats from the PC are not here.
+- **Chess:** *Brilliant* for a sacrifice that still forces mate.
+- **Looks:** Black, White and Grey now redraw the Mainframe.
+- **Characters:** see each one before putting it on.
+- **Johnny High** sits and strums wide (poses carried over from Medium).
+- Quit asks first; TELEPORT is now BRING HERE.
+
+## 0.8.2 (Mainframe, her own voice, points, quizzes, blocked screens, lite mode)
+
+Not yet run on a phone.
+
+- The desktop's glass **Mainframe** interface on every screen; the old tabs remain as *Legacy UI*.
+- **Her own voice** and Johnny's (synthetic Kokoro blends from capri-desktop), effects *halo* and *grit*.
+- **Points** (daily missions, titles, gold frame) and **quizzes**.
+- **Blocked screens** are read as text; optional **Shizuku** for screenshots and taps.
+- **Chess:** the game is saved; clock; sounds; grades *excellent* and *missed win* with a line on why.
+- **Lite mode**, error history, "keep this text size?", motion setting, interface sounds.
+- **Johnny:** High model for the full stage, cinema lighting, floating size, idle gestures, listening pose, new portrait.
+- Fixes: freezes on long text, zip size limits, a thread race, missing WebView, more settings in the backup ([docs/AUDIT.md](docs/AUDIT.md)).
+
 ## 0.8.1 (second character with his own voice, fresh context, listening language, voice cache)
 
 - Johnny is on (Characters.JOHNNY_READY = true): a built-in second character, text personality only. HER > Characters > WEAR Johnny.

@@ -14,7 +14,7 @@ object DocText {
                     val z = ZipInputStream(ins)
                     while (true) {
                         val e = z.nextEntry ?: break
-                        if (e.name == "word/document.xml") { val b = z.readBytes(); return docx(String(b, 0, minOf(3_000_000, b.size), Charsets.UTF_8)) }
+                        if (e.name == "word/document.xml") { val b = Zips.readCapped(z, 3_000_000); return docx(String(b, Charsets.UTF_8)) }
                     }
                     null
                 }

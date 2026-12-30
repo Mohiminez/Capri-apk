@@ -286,7 +286,7 @@ class RoomActivity : Activity() {
         b(row2, L.t("STANDBY", "نوم")) { sleep() }
         b(row1, L.t("CAMERA", "الكاميرا")) { toggleCamera() }
         root.addView(row1); root.addView(row2)
-        setContentView(root)
+        setContentView(GlassScreen.wrap(this, root))
         room.lampOn = room.hour !in 7..17
     }
 

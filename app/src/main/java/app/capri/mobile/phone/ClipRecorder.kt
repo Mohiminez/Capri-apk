@@ -206,6 +206,17 @@ class ClipService : Service() {
 class ClipActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        // Android 8 and 9 need the storage permission before the clip can be saved; ask first, record either way
+        if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 93)
+        else askToRecord()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == 93) askToRecord()
+    }
+
+    private fun askToRecord() {
         try {
             val pm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(pm.createScreenCaptureIntent(), 91)

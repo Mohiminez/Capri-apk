@@ -17,5 +17,6 @@ object Tags {
         return parse(s).filter { seen.add(it.name + "\u0000" + it.arg) }.take(MAX_PER_REPLY)
     }
 
-    fun strip(s: String): String = regex.replace(s, "").replace(Regex("\\s+"), " ").trim()
+    // line breaks stay, so lists and paragraphs survive
+    fun strip(s: String): String = regex.replace(s, "").replace(Regex("[ \\t]+"), " ").replace(Regex(" ?\n ?"), "\n").replace(Regex("\n{3,}"), "\n\n").trim()
 }

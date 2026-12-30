@@ -16,8 +16,8 @@ object Updater {
 
     // Is a newer than b? Compares dotted numbers (0.5.12 > 0.5.9).
     fun newer(a: String, b: String): Boolean {
-        val x = a.trimStart('v', 'V').split('.', '-').map { it.toIntOrNull() ?: 0 }
-        val y = b.trimStart('v', 'V').split('.', '-').map { it.toIntOrNull() ?: 0 }
+        val x = a.trimStart('v', 'V').trimEnd('+').split('.', '-').map { it.toIntOrNull() ?: 0 }
+        val y = b.trimStart('v', 'V').trimEnd('+').split('.', '-').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(x.size, y.size)) {
             val p = x.getOrElse(i) { 0 }
             val q = y.getOrElse(i) { 0 }

@@ -264,6 +264,7 @@ internal fun CapriService.setup() {
     h.postDelayed(mischiefTask, 30 * 60_000L)
     h.postDelayed(charmTask, 10 * 60_000L)
     h.postDelayed(queueTask, 45_000L)
+    h.postDelayed(webWatchTask, 90_000L)
     h.postDelayed({
         if (!brainReady()) say(L.t("Hi. Open the Capri app and give me a brain first.", "هلا. افتح تطبيق كابري وأعطني عقل أشتغل فيه أول."), false)
         else ask("(You just booted up on the user's phone. Say hi in one short line.)", true)

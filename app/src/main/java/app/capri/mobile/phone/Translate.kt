@@ -12,7 +12,7 @@ object Translate {
     const val MAX_CHARS = 460
     const val MAX_ASK_CHARS = 1500
 
-    enum class Mode { ON, ONCE, OFF, AUTO_ADD, AUTO_REMOVE, AREA }
+    enum class Mode { ON, ONCE, OFF, AUTO_ADD, AUTO_REMOVE, AREA, MANGA, MANGA_OFF }
     class Cmd(val mode: Mode, val lang: String?)
 
     private fun norm(s: String): String = s.trim().lowercase()
@@ -72,6 +72,8 @@ object Translate {
         arArea.find(t)?.let { m -> return Cmd(Mode.AREA, when (m.groupValues[1]) { "السفلي", "التحتاني", "الاسفل", "تحت" -> "1"; "العلوي", "الفوقاني", "الاعلى", "فوق" -> "3"; else -> "4" }) }
         if (enAutoAdd.matches(t) || arAutoAdd.matches(t)) return Cmd(Mode.AUTO_ADD, langIn(t))
         if (enAutoRemove.matches(t) || arAutoRemove.matches(t)) return Cmd(Mode.AUTO_REMOVE, null)
+        if (mangaOff.matches(t)) return Cmd(Mode.MANGA_OFF, null)
+        if (enManga.matches(t) || arManga.matches(t)) return Cmd(Mode.MANGA, langIn(t))
         if (enOff.matches(t) || arOff.matches(t)) return Cmd(Mode.OFF, null)
         (enOnce.matches(t) || arOnce.matches(t)).let { if (it) return Cmd(Mode.ONCE, langIn(t)) }
         val m = enOn.find(t) ?: arOn.find(t) ?: return null
@@ -80,6 +82,13 @@ object Translate {
     }
 
     private fun langIn(t: String): String? { for ((name, forms) in langs) if (forms.any { Regex("(^| )" + Regex.escape(it) + "( |$)").containsMatchIn(t) }) return name; return null }
+
+    // the floating manga / manhwa button ([norm] already folded the Arabic letters)
+    private val comicEn = "(?:manga|manhwa|manhua|webtoons?|comics?)"
+    private val comicAr = "(?:ال)?(?:مانجا|مانغا|مانهوا|مانها|مانهو|ويبتون|كوميك|كوميكس)"
+    private val enManga = Regex("^(?:capri )?(?:please )?(?:(?:translate|start translating) (?:my |the |this |a )?$comicEn(?: for me)?|(?:open |start |turn on )?(?:the )?$comicEn (?:translator|translation|mode)(?: on)?)$enTarget$")
+    private val arManga = Regex("^(?:يا كابري )?(?:(?:ابي |ابغي |اريد )?(?:ترجم|ترجمي|ترجملي|ترجم لي|ترجمه|مترجم)(?: لي)?(?: (?:هذا|هاي|هذي))? $comicAr|(?:شغل|شغلي|افتح|افتحي) (?:مترجم|ترجمه) $comicAr)$arTarget$")
+    private val mangaOff = Regex("^(?:capri )?(?:please )?(?:stop|close|turn off|quit|end) (?:the )?$comicEn (?:translator|translation|mode|button)$|^(?:وقف|وقفي|اطفي|طفي|سكر|سكري|سد|اغلق) (?:(?:مترجم|ترجمه|زر) $comicAr|زر الترجمه)$")
 
     /** Her default target when you did not name one: your own language. */
     fun defaultTarget(arabicApp: Boolean) = if (arabicApp) "Arabic" else "English"

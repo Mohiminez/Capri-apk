@@ -9,7 +9,7 @@ import android.widget.TextView
 object Fx {
     /** A quick RGB-split style jitter, then settles. */
     fun glitch(v: View, dp: Float, delayMs: Long = 0L, ms: Long = 260L) {
-        if (!UiKit.motionOk(v.context)) return
+        if (!UiKit.glitchOk(v.context)) return
         try {
             val a = ValueAnimator.ofFloat(0f, 1f)
             a.duration = ms; a.startDelay = delayMs

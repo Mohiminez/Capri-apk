@@ -53,7 +53,7 @@ class Stage3D(private val svc: CapriService) {
 
     /** Show or hide him to match who is worn and the setting. */
     fun refresh() {
-        val want = !broken && Characters.JOHNNY_READY && svc.prefs.getB("j3dFloat", true) &&
+        val want = !broken && Characters.JOHNNY_READY && svc.prefs.getB("j3dFloat", true) && !Johnny3D.stageOpen &&
             CompanionStore.worn(svc, svc.prefs)?.id == Characters.JOHNNY_ID && svc.sprite != null
         if (want) show() else hide()
     }
@@ -80,15 +80,16 @@ class Stage3D(private val svc: CapriService) {
                     Johnny3D.response(svc, request.url) ?: Johnny3D.refusal()
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
             }
-            val p = WindowManager.LayoutParams(sl.width, sl.height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            val box = box()
+            val p = WindowManager.LayoutParams(box[2], box[3], WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT)
             p.gravity = Gravity.TOP or Gravity.START
-            p.x = sl.x; p.y = sl.y
+            p.x = box[0]; p.y = box[1]
             svc.wm.addView(w, p)
             web = w; lp = p
             ready = false; mode = ""; mouth = -1f; seat = ""; yaw = 99f; shown = true; lastX = sl.x; heading = 0
-            w.loadUrl(Johnny3D.url(svc.prefs, overlay = true))
+            w.loadUrl(Johnny3D.url(svc, svc.prefs, overlay = true))
             running = true
             choreo.postFrameCallback(tick)
             // if he has not appeared in 25 seconds, keep the picture and give up for this run
@@ -98,6 +99,10 @@ class Stage3D(private val svc: CapriService) {
             fail()
         }
     }
+
+    private fun box(): IntArray = svc.spriteLp.let { Johnny3D.window(it.x, it.y, it.width, it.height, Johnny3D.size(svc.prefs.getI("j3dSize", 0))) }
+
+    private var nextIdle = 0L
 
     fun hide() {
         running = false
@@ -124,8 +129,9 @@ class Stage3D(private val svc: CapriService) {
         val w = web ?: return
         val p = lp ?: return
         val sl = svc.spriteLp
-        if (p.x != sl.x || p.y != sl.y || p.width != sl.width || p.height != sl.height) {
-            p.x = sl.x; p.y = sl.y; p.width = sl.width; p.height = sl.height
+        val (bx, by, bw, bh) = box()
+        if (p.x != bx || p.y != by || p.width != bw || p.height != bh) {
+            p.x = bx; p.y = by; p.width = bw; p.height = bh
             try { svc.wm.updateViewLayout(w, p) } catch (e: Throwable) { Swallow.note(e) }
         }
         if (!ready) return
@@ -151,7 +157,12 @@ class Stage3D(private val svc: CapriService) {
 
         val lv = Voice.level
         val talking = lv > 0.03f
-        val m = when { talking -> "talk"; svc.thinking -> "think"; else -> "idle" }
+        val m = when { talking -> "talk"; svc.cloudListening || svc.recognizer != null -> "listen"; svc.thinking -> "think"; else -> "idle" }
+        if (m != "idle" || sit.isNotEmpty() || nextIdle == 0L) nextIdle = now + (20_000L..50_000L).random()
+        else if (now >= nextIdle) {
+            nextIdle = now + (20_000L..50_000L).random()
+            if (svc.prefs.getB("j3dIdle", true) && !svc.prefs.getB("lowPower", false)) react()
+        }
         val mo = if (talking) lv.coerceAtMost(1f) else 0f
         if (m != mode || abs(mo - mouth) > 0.04f) {
             mode = m; mouth = mo

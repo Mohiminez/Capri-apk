@@ -1,0 +1,3 @@
+The files under eu/kanade/tachiyomi, tachiyomi/ and mihon/ are from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0
+(docs/LICENSE-mihon-apache-2.0.txt), so that Mihon extensions find the classes they were built against. Changes: Compose annotations removed;
+NetworkHelper, AndroidCookieJar and CloudflareInterceptor were rewritten for Capri's sandbox.

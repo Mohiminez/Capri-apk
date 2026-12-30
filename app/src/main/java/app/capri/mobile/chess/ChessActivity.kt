@@ -222,6 +222,24 @@ class ChessActivity : Activity() {
     private var thinking = false
     private var over = false
     private lateinit var talk: ChessTalk
+    private val sounds = ChessSoundPlayer()
+    private var clock = ChessClock(0)
+    private var lastTick = 0L
+    private val ticker = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val passed = now - lastTick; lastTick = now
+            if (!over && !training && clock.on && moves.isNotEmpty()) {
+                if (clock.tick(pos.white, passed)) {
+                    over = true; endReason = "time"; thinking = false; sprite.glitchFx = false; countGame()
+                    refresh(); sound(ChessSounds.Kind.DRAW)
+                } else showMaterial()
+            }
+            ui.postDelayed(this, 250)
+        }
+    }
+    private fun sound(k: ChessSounds.Kind) { if (prefs.getB("chessSounds", true)) sounds.play(k) }
+    private fun moveSound(before: Pos, m: Move) = sound(ChessSounds.kindFor(before, m, pos, Chess.result(pos, keysNow())))
     private var spoken = false
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -263,6 +281,7 @@ class ChessActivity : Activity() {
             (it as TextView).text = if (playerWhite) t("YOU: WHITE", "أنت: الأبيض") else t("YOU: BLACK", "أنت: الأسود")
             newGame()
         }
+        sideChip = side
         head.addView(side)
         root.addView(head)
 
@@ -346,10 +365,50 @@ class ChessActivity : Activity() {
         scroll.isFillViewport = true
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
         scroll.addView(root)
-        setContentView(neonWrap(this, scroll))
+        setContentView(GlassScreen.wrap(this, scroll, legacy = { neonWrap(this, it) }))
 
         sprite.play("idle")
-        newGame()
+        if (!restoreSaved()) newGame()
+    }
+
+    override fun onResume() { super.onResume(); lastTick = android.os.SystemClock.elapsedRealtime(); ui.removeCallbacks(ticker); ui.post(ticker) }
+    override fun onPause() { ui.removeCallbacks(ticker); saveGame(); super.onPause() }
+
+    private fun saveGame() {
+        if (training || !this::prefs.isInitialized) return
+        val played = moves.filterNotNull()
+        prefs.putS("chessSave", if (over || played.isEmpty() || played.size != moves.size) "" else
+            ChessSave.write(history.first(), played, playerWhite, level, clock.control, clock.whiteMs, clock.blackMs))
+    }
+
+    private fun restoreSaved(): Boolean {
+        val g = ChessSave.read(prefs.getS("chessSave", "")) ?: return false
+        if (g.moves.isEmpty()) return false
+        playerWhite = g.playerWhite; level = g.level
+        clock = ChessClock(g.clock).also { it.whiteMs = g.whiteMs; it.blackMs = g.blackMs }
+        history.clear(); moves.clear(); redo.clear()
+        var cur = g.start
+        for (m in g.moves) { history.add(cur); moves.add(m); cur = Chess.make(cur, m) }
+        pos = cur; over = false; endReason = "playing"; thinking = false
+        board.flipped = !playerWhite; board.last = moves.lastOrNull()
+        sideChip?.text = if (playerWhite) t("YOU: WHITE", "أنت: الأبيض") else t("YOU: BLACK", "أنت: الأسود")
+        refresh()
+        say("We were in the middle of this one.", "كنا بنص هاللعبة.")
+        if (finished(false)) return true
+        if (pos.white != playerWhite) aiMove() else think()
+        return true
+    }
+
+    private var sideChip: TextView? = null
+    private var counted = false
+
+    /** points for a game played to its end, once; a few opening moves do not make a game */
+    private fun countGame() {
+        if (counted || training || moves.size < 4) return
+        counted = true
+        PointsStore.event(this, "game")
+        val won = (endReason == "mate" || endReason == "time") && pos.white != playerWhite
+        if (won) PointsStore.event(this, "win")
     }
 
     private fun weight() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3), dp(6), dp(3), 0) }
@@ -411,7 +470,7 @@ class ChessActivity : Activity() {
     private fun moreMenu() {
         val names = listOf(voiceLabel(), t("COMMENTS", "التعليقات"), autoLabel(), boardLabel(), t("FLIP THE BOARD", "اقلب الرقعة"), t("COPY THE GAME (PGN)", "انسخ اللعبة (PGN)"), "FEN", t("RESIGN", "استسلام"), t("OFFER A DRAW", "اعرض تعادل"))
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(t("More", "المزيد"))
-            .setItems(names.toTypedArray()) { _, i ->
+            .setItems((names + listOf(soundLabel(), clockLabel())).toTypedArray()) { _, i ->
                 when (i) {
                     0 -> { spoken = !spoken; prefs.putB("chessVoice", spoken) }
                     1 -> talkDialog()
@@ -421,15 +480,26 @@ class ChessActivity : Activity() {
                     5 -> copyPgn()
                     6 -> fenDialog()
                     7 -> resign()
-                    else -> offerDraw()
+                    8 -> offerDraw()
+                    9 -> prefs.putB("chessSounds", !prefs.getB("chessSounds", true))
+                    else -> clockDialog()
                 }
             }.show()
     }
 
     // the game as text, so it can go to a chess site or a friend
+    private fun soundLabel() = t("SOUNDS: ", "أصوات اللعب: ") + if (prefs.getB("chessSounds", true)) t("ON", "شغال") else t("OFF", "مطفي")
+    private fun clockLabel() = t("CLOCK: ", "الساعة: ") + ChessClock.name(prefs.getI("chessClock", 0).coerceIn(0, ChessClock.controls.size - 1))
+
+    private fun clockDialog() {
+        val names = ChessClock.controls.indices.map { if (it == 0) t("No clock", "بدون ساعة") else ChessClock.name(it) }
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(t("Clock (starts a new game)", "الساعة (تبدأ لعبة جديدة)"))
+            .setItems(names.toTypedArray()) { _, i -> prefs.putI("chessClock", i); newGame() }.show()
+    }
+
     private fun copyPgn() {
         val sb = StringBuilder()
-        val res = when { !over -> "*"; endReason == "mate" -> if (pos.white) "0-1" else "1-0"; endReason == "resigned" -> if (playerWhite) "0-1" else "1-0"; else -> "1/2-1/2" }
+        val res = when { !over -> "*"; endReason == "mate" -> if (pos.white) "0-1" else "1-0"; endReason == "resigned" -> if (playerWhite) "0-1" else "1-0"; endReason == "time" -> if (pos.white) "0-1" else "1-0"; else -> "1/2-1/2" }
         sb.append("[Event \"Capri\"]\n[White \"").append(if (playerWhite) "Me" else "Capri").append("\"]\n[Black \"").append(if (playerWhite) "Capri" else "Me").append("\"]\n[Result \"").append(res).append("\"]\n\n")
         for (i in moves.indices) { val m = moves[i] ?: continue; val b = history[i]; if (b.white) sb.append(i / 2 + 1).append(". "); sb.append(San.of(b, m)).append(' ') }
         sb.append(res)
@@ -549,6 +619,8 @@ class ChessActivity : Activity() {
                     val game = Pgn.parse(txt)
                     if (game == null) { say("That doesn't look like a real position or game.", "هذا مو وضع ولا لعبة صحيحة."); return@setPositiveButton }
                     history.clear(); moves.clear(); redo.clear()
+                    counted = true   // a loaded game was not played here
+                    clock = ChessClock(clock.control)
                     var cur = game.start
                     for (m in game.moves) { history.add(cur); moves.add(m); cur = Chess.make(cur, m) }
                     pos = cur; playerWhite = cur.white
@@ -561,7 +633,7 @@ class ChessActivity : Activity() {
                     if (!finished(false)) think()
                     return@setPositiveButton
                 }
-                pos = p; playerWhite = p.white
+                pos = p; playerWhite = p.white; counted = false; clock = ChessClock(clock.control)
                 history.clear(); moves.clear(); redo.clear(); over = false; endReason = "playing"; thinking = false; auto = false
                 board.flipped = !playerWhite; board.last = null; board.hint = null; clearSel()
                 suggest = null; suggestKey = 0L
@@ -578,6 +650,9 @@ class ChessActivity : Activity() {
         history.clear(); moves.clear(); redo.clear()
         over = false; endReason = "playing"
         thinking = false
+        clock = ChessClock(prefs.getI("chessClock", 0).coerceIn(0, ChessClock.controls.size - 1))
+        prefs.putS("chessSave", "")
+        counted = false
         board.flipped = !playerWhite
         board.last = null
         board.hint = null
@@ -612,7 +687,7 @@ class ChessActivity : Activity() {
         if (pc != 0 && (pc > 0) == playerWhite) {
             board.selected = sq
             board.targets = Chess.legalFrom(pos, sq).map { it.to }
-        } else clearSel()
+        } else { if (board.selected >= 0) sound(ChessSounds.Kind.ILLEGAL); clearSel() }
         board.invalidate()
     }
 
@@ -623,6 +698,8 @@ class ChessActivity : Activity() {
         pendingJudge = suggestionFor(before)?.let { Triple(it, before, m) }
         history.add(pos); moves.add(m); redo.clear()
         pos = Chess.make(pos, m)
+        clock.moved(before.white)
+        moveSound(before, m)
         board.last = m
         board.animate(m, before.b[m.to])
         board.performHapticFeedback(if (before.b[m.to] != 0) android.view.HapticFeedbackConstants.LONG_PRESS else android.view.HapticFeedbackConstants.CLOCK_TICK)
@@ -649,9 +726,11 @@ class ChessActivity : Activity() {
             ui.postDelayed({
                 sprite.glitchFx = false
                 thinking = false
-                if (isFinishing || m == null || pos !== snapshot) return@postDelayed
+                if (isFinishing || over || m == null || pos !== snapshot) return@postDelayed
                 history.add(pos); moves.add(m)
                 pos = Chess.make(pos, m)
+                clock.moved(snapshot.white)
+                moveSound(snapshot, m)
                 board.last = m
                 board.animate(m, snapshot.b[m.to])
                 board.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
@@ -682,6 +761,7 @@ class ChessActivity : Activity() {
         if (st == "playing") return false
         over = true
         endReason = st
+        countGame()
         if (st == "mate") sprite.play(if (playerJustMoved) "glitch" else "grin", false) { sprite.play("idle") }
         if ("mate" !in talk.enabled && st == "mate" || "draw" !in talk.enabled && st != "mate") says.text = (if (st == "mate") t("Checkmate.", "كش مات.") else t("A draw.", "تعادل."))
         refresh()
@@ -727,6 +807,8 @@ class ChessActivity : Activity() {
 
     private fun undo() {
         if (thinking || training || history.isEmpty()) return
+        // a fallen flag stands: the clock has nothing left to give back
+        if (endReason == "time") { say("Time's up. Start a new game.", "خلص الوقت. ابدأ لعبة جديدة."); return }
         // take back her move and yours, so it is your turn again
         var n = if (pos.white == playerWhite) 2 else 1
         while (n-- > 0 && history.isNotEmpty()) { val m = moves.removeAt(moves.size - 1); redo.add(Pair(pos, m)); pos = history.removeAt(history.size - 1) }
@@ -762,7 +844,7 @@ class ChessActivity : Activity() {
             over -> when (endReason) {
                 "mate" -> t("Checkmate", "كش مات"); "stalemate" -> t("Draw (stalemate)", "تعادل (جمود)")
                 "repetition" -> t("Draw (same position 3 times)", "تعادل (تكرار 3 مرات)"); "fifty" -> t("Draw (50 moves, no capture or pawn move)", "تعادل (50 نقلة بدون أكل أو بيدق)")
-                "insufficient" -> t("Draw (not enough pieces)", "تعادل (قطع غير كافية)"); "resigned" -> t("You resigned", "استسلمت"); "agreed" -> t("Draw (agreed)", "تعادل (باتفاق)"); else -> t("Draw", "تعادل") }
+                "insufficient" -> t("Draw (not enough pieces)", "تعادل (قطع غير كافية)"); "resigned" -> t("You resigned", "استسلمت"); "agreed" -> t("Draw (agreed)", "تعادل (باتفاق)"); "time" -> if (pos.white == playerWhite) t("Your time ran out", "خلص وقتك") else t("Her time ran out", "خلص وقتها"); else -> t("Draw", "تعادل") }
             thinking -> t("She is thinking...", "تفكر...")
             check -> t("Check! ", "كش! ") + (if (mine) t("Your move", "دورك") else t("Her move", "دورها"))
             mine -> t("Your move", "دورك")
@@ -771,24 +853,33 @@ class ChessActivity : Activity() {
         // the pill takes the colour of the moment: red for check or the end, her colour while she thinks, yours when it is you
         val edge = when { over || check -> Night.sRed; thinking || !mine -> Night.hot; else -> Night.sCyan }
         status.background = GradientDrawable().apply { setColor(Night.alpha(edge, 38)); setStroke(dp(1), edge); cornerRadius = dp(18).toFloat() }
+        showMaterial()
+        openingLine()
+        opening.text = openingName?.let { "\u265E " + it } ?: ""
+        opening.visibility = if (openingName == null) View.GONE else View.VISIBLE
+        strip.text = movesLine().ifEmpty { t("No moves yet", "ما فيه نقلات للحين") }
+        stripScroll.post { stripScroll.fullScroll(View.FOCUS_RIGHT) }
+        saveGame()
+    }
+
+    private fun showMaterial() {
         // what each side has taken, and who is ahead
         val lead = Captured.lead(pos.b) * (if (playerWhite) 1 else -1)
         val takenByMe = glyphs(Captured.lost(pos.b, !playerWhite))
         val takenByHer = glyphs(Captured.lost(pos.b, playerWhite))
         capMe.text = takenByMe + (if (lead > 0) "  +$lead" else "")
         capHer.text = takenByHer + (if (lead < 0) "  +${-lead}" else "")
-        openingLine()
-        opening.text = openingName?.let { "\u265E " + it } ?: ""
-        opening.visibility = if (openingName == null) View.GONE else View.VISIBLE
-        strip.text = movesLine().ifEmpty { t("No moves yet", "ما فيه نقلات للحين") }
-        stripScroll.post { stripScroll.fullScroll(View.FOCUS_RIGHT) }
+        if (clock.on) {
+            capMe.text = ChessClock.show(if (playerWhite) clock.whiteMs else clock.blackMs) + "  " + capMe.text
+            capHer.text = ChessClock.show(if (playerWhite) clock.blackMs else clock.whiteMs) + "  " + capHer.text
+        }
     }
 
     private fun resign() {
         if (over || thinking || training) return
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(t("Resign?", "تستسلم؟"))
             .setPositiveButton(t("Resign", "استسلام")) { _, _ ->
-                over = true; endReason = "resigned"; refresh()
+                over = true; endReason = "resigned"; countGame(); refresh()
                 remark(t("Good game. Want a review? Press REVIEW THE GAME.", "لعبة حلوة. تبي مراجعة؟ اضغط راجع اللعبة."))
             }.setNegativeButton(t("Keep playing", "أكمل"), null).show()
     }
@@ -805,7 +896,7 @@ class ChessActivity : Activity() {
                 if (isFinishing || pos !== snap || over) return@post
                 val yes = Coach.acceptsDraw(her, moves.size)
                 remark(Coach.drawReply(yes, L.ar))
-                if (yes) { over = true; endReason = "agreed"; refresh() }
+                if (yes) { over = true; endReason = "agreed"; countGame(); refresh() }
             }
         }
     }
@@ -906,10 +997,11 @@ class ChessActivity : Activity() {
                 val p = positions[i]
                 val san = San.of(p, played[i])
                 val best = bests[i]?.let { San.of(p, it) }
-                rows.add(Review.row(i, p.white, san, best, evals[i], -evals[i + 1], Chess.legal(p).size == 1))
+                val brilliant = bests[i]?.let { it.from == played[i].from && it.to == played[i].to && Review.sacrifice(p, played[i], evals[i], bests[i + 1]) } == true
+                rows.add(Review.row(i, p.white, san, best, evals[i], -evals[i + 1], Chess.legal(p).size == 1, brilliant))
             }
             val whiteCp = Coach.whiteView(evals, BooleanArray(positions.size) { positions[it].white })
-            val list = rows.filter { it.white == whiteIsYou && (it.grade == Review.Grade.MISTAKE || it.grade == Review.Grade.BLUNDER) && bests[it.ply] != null }
+            val list = rows.filter { it.white == whiteIsYou && Review.serious(it.grade) && bests[it.ply] != null }
                 .sortedByDescending { it.loss }.take(5).sortedBy { it.ply }
                 .map { Puzzle(positions[it.ply], bests[it.ply]!!, it.best ?: it.san, it.san) }
             ui.post {
@@ -927,25 +1019,26 @@ class ChessActivity : Activity() {
         fun side(white: Boolean, who: String) {
             val x = Review.side(rows, white)
             sb.append(who).append(": ").append(t("accuracy ", "الدقة ")).append(Math.round(x.accuracy)).append("%\n")
-            sb.append("   ").append(t("Best ", "ممتازة ")).append(x.best).append(" \u00B7 ").append(t("Good ", "كويسة ")).append(x.good).append(" \u00B7 ")
-                .append("?! ").append(x.inaccuracies).append(" \u00B7 ? ").append(x.mistakes).append(" \u00B7 ?? ").append(x.blunders).append("\n")
+            sb.append("   ").append(if (x.brilliant > 0) "!! " + x.brilliant + " \u00B7 " else "").append(t("Best ", "الأفضل ")).append(x.best).append(" \u00B7 ").append(t("Excellent ", "ممتازة ")).append(x.excellent).append(" \u00B7 ").append(t("Good ", "كويسة ")).append(x.good).append(" \u00B7 ")
+                .append("?! ").append(x.inaccuracies).append(" \u00B7 ? ").append(x.mistakes).append(" \u00B7 ?? ").append(x.blunders).append(if (x.missed > 0) t("  \u00B7 Missed wins ", "  \u00B7 فوز ضايع ") + x.missed else "").append("\n")
         }
         side(youWhite, t("You", "أنت")); side(!youWhite, "Capri")
         val key = Review.keyMoments(rows)
+        for (r in rows.filter { it.grade == Review.Grade.BRILLIANT })
+            sb.append("\n!! ").append(Review.moveText(r)).append("  ").append(Review.label(r.grade, L.ar)).append("\n   ").append(Review.coach(r, L.ar)).append("\n")
         sb.append("\n")
         if (key.isEmpty()) sb.append(t("No big mistakes. Clean game.", "ما فيه أخطاء كبيرة. لعبة نظيفة."))
         else {
             sb.append(t("Moves that cost the most:", "النقلات اللي كلّفت أكثر:")).append("\n")
             for (r in key) {
                 sb.append("\u2022 ").append(Review.moveText(r)).append(Review.mark(r.grade)).append("  ").append(Review.label(r.grade, L.ar))
-                if (r.best != null) sb.append(" \u2014 ").append(t("better: ", "الأفضل: ")).append(r.best)
-                sb.append("\n")
+                sb.append("\n   ").append(Review.coach(r, L.ar)).append("\n")
             }
         }
         val tv = TextView(this); tv.text = sb.toString().trimEnd(); tv.textSize = 14f; tv.setTextColor(Night.white); tv.typeface = Typeface.MONOSPACE
         tv.setPadding(dp(20), dp(10), dp(20), dp(10))
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
-        val bad = rows.filter { it.grade == Review.Grade.MISTAKE || it.grade == Review.Grade.BLUNDER }.map { it.ply + 1 }.toSet()
+        val bad = rows.filter { Review.serious(it.grade) }.map { it.ply + 1 }.toSet()
         if (graph.size >= 3) col.addView(EvalGraph(this, graph, bad), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(96)).apply { setMargins(dp(20), dp(8), dp(20), 0) })
         col.addView(tv)
         val sv = android.widget.ScrollView(this); sv.addView(col)
@@ -958,7 +1051,7 @@ class ChessActivity : Activity() {
         b.show()
     }
 
-    override fun onDestroy() { ui.removeCallbacksAndMessages(null); super.onDestroy() }
+    override fun onDestroy() { ui.removeCallbacksAndMessages(null); sounds.release(); super.onDestroy() }
 }
 
 

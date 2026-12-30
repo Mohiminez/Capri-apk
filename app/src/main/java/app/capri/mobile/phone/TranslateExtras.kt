@@ -9,11 +9,14 @@ object Glossary {
     class Piece(val text: String, val fixed: Boolean)
 
     const val MAX_ENTRIES = 60
+    private val entry = Regex("^\\s*(.{1,40}?)\\s*(?:=>|->|→|=|:)\\s*(.{1,60}?)\\s*$")
 
     fun parse(raw: String): List<Entry> {
         val out = ArrayList<Entry>()
         for (line in raw.lines()) {
-            val m = Regex("^\\s*(.{1,40}?)\\s*(?:=>|->|→|=|:)\\s*(.{1,60}?)\\s*$").find(line) ?: continue
+            // a real glossary line is short; a very long one made the pattern crawl
+            if (line.length > 200) continue
+            val m = entry.find(line) ?: continue
             val term = m.groupValues[1].trim(); val to = m.groupValues[2].trim()
             if (term.isEmpty() || to.isEmpty() || out.any { it.term.equals(term, true) }) continue
             out.add(Entry(term, to)); if (out.size >= MAX_ENTRIES) break

@@ -42,6 +42,7 @@ import org.json.JSONObject
 // Moved out of MainActivity.kt so each file stays a size a person can hold in their head; they are extensions of MainActivity.
 
 internal fun MainActivity.buildMore() {
+    liteSection()
     val m = section(t("HER NOTES ABOUT YOU", "ملاحظاتها عنك"))
     edit(m, t("Nothing yet. She adds things as you chat.", "ما فيه شي للحين. تضيف أشياء وانت تسولف معها."), prefs.getS("notes", ""), multiline = true) { prefs.putS("notes", it) }
 
@@ -112,6 +113,8 @@ internal fun MainActivity.buildMore() {
     val sk = section(t("YOUR OWN COMMANDS", "أوامرك الخاصة"), false)
     note(sk, t("One per line:  phrase => what she does. Use {x} for the rest of the sentence. Example:\ngood morning => Morning! [[weather:Baghdad]]\nwork mode => On it. [[open:Slack]] [[music:lofi]]\nsearch {x} => Looking. [[search:{x}]]",
         "سطر لكل أمر:  العبارة => وش تسوي. استخدم {x} لبقية الجملة. مثال:\nصباح الخير => صباح النور! [[weather:Baghdad]]\nوضع الشغل => تمام. [[open:Slack]] [[music:lofi]]\nدوري {x} => أدور. [[search:{x}]]"))
+    websiteAlerts()
+    miniApps()
     val wt = section(t("MY WEB TOOLS", "أدواتي (ويب)"))
     body(wt, t("Add your own lookups, one per line:  name | when she should use it | https://site/api?q={q}\nShe calls it with [[tool:name|input]] and answers from the page. https only, never your own network. A line starting with - is switched off.",
         "أضف أدواتك، كل أداة بسطر:  الاسم | متى تستخدمها | https://موقع/api?q={q}\nتناديها بـ [[tool:name|input]] وتجاوب من الصفحة. https بس، وما تدخل على شبكتك. السطر اللي يبدأ بـ - مطفي."), 13f, muted)
@@ -165,6 +168,9 @@ internal fun MainActivity.buildMore() {
     note(dg, t("Copy a setup report (no keys, no chats) and paste it to whoever is helping you.", "انسخ تقرير الإعدادات (بدون مفاتيح وبدون محادثات) والصقه لمن يساعدك."))
     btn(dg, t("COPY SETUP REPORT", "انسخ تقرير الإعدادات"), true) { clip(Diag.report(this, prefs)); toast(t("Copied.", "تم النسخ.")) }
 
+    val web = try { android.webkit.WebView.getCurrentWebViewPackage()?.versionName } catch (e: Throwable) { null }
+    note(dg, t("Android System WebView: ", "إصدار WebView: ") + (web ?: t("not found", "غير موجود")) + if (Johnny3D.webviewOk(web)) "" else t(" (3D needs version 80 or newer)", " (الثلاثي الأبعاد يحتاج 80 أو أحدث)"))
+    errorHistoryRows(dg)
     val lastCrash = CrashLog.last(this)
     if (lastCrash != null) {
         note(dg, t("The last error Capri caught is saved here. Copy it and send it to the developer.", "آخر خطأ سجّله كابري محفوظ هنا. انسخه وارسله للمطوّر."))

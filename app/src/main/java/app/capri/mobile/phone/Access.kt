@@ -33,6 +33,8 @@ class CapriAccess : AccessibilityService() {
         @Volatile var foreground: String = ""
         @Volatile var onForeground: ((String) -> Unit)? = null
         @Volatile var onScrolled: ((String) -> Unit)? = null
+        /** the manga translator listens for scrolling too */
+        @Volatile var onMangaScroll: ((String) -> Unit)? = null
         // The screenshot is shrunk to 720 px wide; this is how many real pixels each of its pixels is.
         @Volatile var lastShotScale = 1f
 
@@ -115,10 +117,10 @@ class CapriAccess : AccessibilityService() {
                 val pkg = event.packageName?.toString() ?: return
                 // Her own windows and the system UI aren't "the app they're in".
                 if (pkg != packageName && pkg != "com.android.systemui") {
-                    if (pkg != foreground) { foreground = pkg; onForeground?.invoke(pkg) }
+                    if (pkg != foreground) { foreground = pkg; onForeground?.invoke(pkg); onMangaScroll?.invoke(pkg) }
                 }
             } else if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-                event.packageName?.toString()?.let { if (it != packageName) onScrolled?.invoke(it) }
+                event.packageName?.toString()?.let { if (it != packageName) { onScrolled?.invoke(it); onMangaScroll?.invoke(it) } }
             }
         } catch (e: Throwable) {
             try { CrashLog.record(this, e, "accessibility event") } catch (x: Throwable) { Swallow.note(x) }
@@ -220,30 +222,68 @@ class CapriAccess : AccessibilityService() {
     class ShotPixels(val px: IntArray, val w: Int, val h: Int, val k: Float)   // k = real screen pixels per pixel here
 
     // The screen as raw pixels, shrunk to about maxW wide, for her own board reading (nothing leaves the phone). Android 11+.
-    fun shotPixels(maxW: Int = 520): ShotPixels? {
-        if (Build.VERSION.SDK_INT < 30) return null
-        var result: ShotPixels? = null
-        val latch = CountDownLatch(1)
-        takeScreenshot(Display.DEFAULT_DISPLAY, shots, object : AccessibilityService.TakeScreenshotCallback {
-            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                try {
-                    val hw = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                    if (hw != null) {
-                        val soft = hw.copy(Bitmap.Config.ARGB_8888, false)
-                        val scale = if (soft.width > maxW) maxW.toFloat() / soft.width else 1f
-                        val small = if (scale < 1f) Bitmap.createScaledBitmap(soft, maxW, (soft.height * scale).toInt(), true) else soft
-                        val px = IntArray(small.width * small.height)
-                        small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
-                        result = ShotPixels(px, small.width, small.height, 1f / scale)
-                    }
-                    screenshot.hardwareBuffer.close()
-                } catch (e: Throwable) { Swallow.note(e) }
-                latch.countDown()
+    /** the last picture came out black: a window that blocks screenshots */
+    @Volatile var secureBlank = false
+
+    /** The screen as a bitmap: the accessibility screenshot, or Shizuku's screencap when that is missing. Null for a blocked window. */
+    private fun grab(): Bitmap? {
+        var bmp: Bitmap? = null
+        secureBlank = false   // about this capture only; a failed one must not inherit the last answer
+        if (Build.VERSION.SDK_INT >= 30) {
+            val latch = CountDownLatch(1)
+            takeScreenshot(Display.DEFAULT_DISPLAY, shots, object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                    try {
+                        bmp = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, true)
+                        screenshot.hardwareBuffer.close()
+                    } catch (e: Throwable) { Swallow.note(e) }
+                    latch.countDown()
+                }
+                override fun onFailure(errorCode: Int) { latch.countDown() }
+            })
+            latch.await(6, TimeUnit.SECONDS)
+        }
+        if (bmp == null && Prefs(this).getB("shzShot", true) && ShizukuLink.ready(this)) {
+            bmp = try {
+                ShizukuLink.screencap()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size, android.graphics.BitmapFactory.Options().apply { inMutable = true }) }
+            } catch (e: Throwable) { Swallow.note(e); null }
+        }
+        val got = bmp ?: return null
+        val tiny = Bitmap.createScaledBitmap(got, 64, 128, false)
+        val px = IntArray(64 * 128); tiny.getPixels(px, 0, 64, 0, 0, 64, 128)
+        secureBlank = ScreenGuard.isBlank(px, 64, 128)
+        return if (secureBlank) null else got
+    }
+
+    /** One picture of the screen for the manga translator; null when the window blocks screenshots. */
+    fun screenBitmap(): Bitmap? = grab()
+
+    /** The visible words with their places, for windows that cannot be photographed. Password fields are left out. */
+    fun textPieces(): List<ScreenGuard.Piece> {
+        val out = ArrayList<ScreenGuard.Piece>()
+        val r = android.graphics.Rect()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo, depth: Int) {
+            if (depth > 40 || out.size > 200) return
+            if (n.isVisibleToUser && !n.isPassword) {
+                val t = n.text ?: n.contentDescription
+                if (!t.isNullOrBlank()) { n.getBoundsInScreen(r); out.add(ScreenGuard.Piece(t.toString(), r.left, r.top, r.right, r.bottom)) }
             }
-            override fun onFailure(errorCode: Int) { latch.countDown() }
-        })
-        latch.await(6, TimeUnit.SECONDS)
-        return result
+            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        try { rootInActiveWindow?.let { walk(it, 0) } } catch (e: Exception) { Swallow.note(e) }
+        val m = resources.displayMetrics
+        return ScreenGuard.clean(out, m.widthPixels, m.heightPixels * 2)
+    }
+
+    fun shotPixels(maxW: Int = 520): ShotPixels? {
+        return try {
+            val soft = grab() ?: return null
+            val scale = if (soft.width > maxW) maxW.toFloat() / soft.width else 1f
+            val small = if (scale < 1f) Bitmap.createScaledBitmap(soft, maxW, (soft.height * scale).toInt(), true) else soft
+            val px = IntArray(small.width * small.height)
+            small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+            ShotPixels(px, small.width, small.height, 1f / scale)
+        } catch (e: Throwable) { Swallow.note(e); null }
     }
 
     /** One look at the screen for the game player: the JPEG (optionally with a labelled grid, Set-of-Mark style: cells A1, B1 ...),
@@ -251,45 +291,30 @@ class CapriAccess : AccessibilityService() {
     class Seen(val b64: String, val frame: Reflex.Frame, val scale: Float, val cols: Int, val rows: Int, val cellW: Float, val cellH: Float, val clean: Bitmap? = null)
 
     fun shotSee(grid: Boolean, keepClean: Boolean = false): Seen? {
-        if (Build.VERSION.SDK_INT < 30) return null
-        var result: Seen? = null
-        val latch = CountDownLatch(1)
-        takeScreenshot(Display.DEFAULT_DISPLAY, shots, object : AccessibilityService.TakeScreenshotCallback {
-            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                try {
-                    val hw = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                    if (hw != null) {
-                        val soft = hw.copy(Bitmap.Config.ARGB_8888, true)
-                        val sc = if (soft.width > 720) 720f / soft.width else 1f
-                        val big = if (sc < 1f) Bitmap.createScaledBitmap(soft, 720, (soft.height * sc).toInt(), true) else soft
-                        val tiny = Bitmap.createScaledBitmap(big, 144, (big.height * 144f / big.width).toInt().coerceAtLeast(2), true)
-                        val px = IntArray(tiny.width * tiny.height); tiny.getPixels(px, 0, tiny.width, 0, 0, tiny.width, tiny.height)
-                        val frame = Reflex.Frame(px, tiny.width, tiny.height)
-                        val cols = 8; val cellW = big.width / cols.toFloat(); val rows = (big.height / cellW).toInt().coerceAtLeast(1); val cellH = big.height / rows.toFloat()
-                        // a copy without the yellow grid, for reading the words on the screen
-                        val clean = if (keepClean) big.copy(Bitmap.Config.ARGB_8888, false) else null
-                        val canvasBmp = if (big.isMutable) big else big.copy(Bitmap.Config.ARGB_8888, true)
-                        if (grid) {
-                            val c = android.graphics.Canvas(canvasBmp)
-                            val line = android.graphics.Paint().apply { color = 0x66FFFF00; strokeWidth = 1f }
-                            val txt = android.graphics.Paint().apply { color = 0xCCFFFF00.toInt(); textSize = cellW * 0.2f; isAntiAlias = true; setShadowLayer(2f, 0f, 0f, 0xFF000000.toInt()) }
-                            for (i in 1 until cols) c.drawLine(i * cellW, 0f, i * cellW, canvasBmp.height.toFloat(), line)
-                            for (j in 1 until rows) c.drawLine(0f, j * cellH, canvasBmp.width.toFloat(), j * cellH, line)
-                            for (j in 0 until rows) for (i in 0 until cols) c.drawText(('A' + i).toString() + (j + 1), i * cellW + 3f, j * cellH + txt.textSize, txt)
-                        }
-                        val bos = ByteArrayOutputStream()
-                        canvasBmp.compress(Bitmap.CompressFormat.JPEG, 70, bos)
-                        result = Seen(Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP), frame, 1f / sc, cols, rows, cellW, cellH, clean)
-                        lastShotScale = 1f / sc
-                    }
-                    screenshot.hardwareBuffer.close()
-                } catch (e: Throwable) { Swallow.note(e) }
-                latch.countDown()
+        return try {
+            val soft = grab() ?: return null
+                                    val sc = if (soft.width > 720) 720f / soft.width else 1f
+            val big = if (sc < 1f) Bitmap.createScaledBitmap(soft, 720, (soft.height * sc).toInt(), true) else soft
+            val tiny = Bitmap.createScaledBitmap(big, 144, (big.height * 144f / big.width).toInt().coerceAtLeast(2), true)
+            val px = IntArray(tiny.width * tiny.height); tiny.getPixels(px, 0, tiny.width, 0, 0, tiny.width, tiny.height)
+            val frame = Reflex.Frame(px, tiny.width, tiny.height)
+            val cols = 8; val cellW = big.width / cols.toFloat(); val rows = (big.height / cellW).toInt().coerceAtLeast(1); val cellH = big.height / rows.toFloat()
+            // a copy without the yellow grid, for reading the words on the screen
+            val clean = if (keepClean) big.copy(Bitmap.Config.ARGB_8888, false) else null
+            val canvasBmp = if (big.isMutable) big else big.copy(Bitmap.Config.ARGB_8888, true)
+            if (grid) {
+                val c = android.graphics.Canvas(canvasBmp)
+                val line = android.graphics.Paint().apply { color = 0x66FFFF00; strokeWidth = 1f }
+                val txt = android.graphics.Paint().apply { color = 0xCCFFFF00.toInt(); textSize = cellW * 0.2f; isAntiAlias = true; setShadowLayer(2f, 0f, 0f, 0xFF000000.toInt()) }
+                for (i in 1 until cols) c.drawLine(i * cellW, 0f, i * cellW, canvasBmp.height.toFloat(), line)
+                for (j in 1 until rows) c.drawLine(0f, j * cellH, canvasBmp.width.toFloat(), j * cellH, line)
+                for (j in 0 until rows) for (i in 0 until cols) c.drawText(('A' + i).toString() + (j + 1), i * cellW + 3f, j * cellH + txt.textSize, txt)
             }
-            override fun onFailure(errorCode: Int) { latch.countDown() }
-        })
-        latch.await(6, TimeUnit.SECONDS)
-        return result
+            val bos = ByteArrayOutputStream()
+            canvasBmp.compress(Bitmap.CompressFormat.JPEG, 70, bos)
+            lastShotScale = 1f / sc
+            return Seen(Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP), frame, 1f / sc, cols, rows, cellW, cellH, clean)
+        } catch (e: Throwable) { Swallow.note(e); null }
     }
 
     /** Buttons and texts the system itself reports (not guessed from pixels): "label @x,y" in the same pixels as the screenshot sent. */
@@ -305,32 +330,17 @@ class CapriAccess : AccessibilityService() {
         return out
     }
 
-    // A JPEG of the screen as base64, or null (needs Android 11+). Blocks up to 6 seconds.
+    // A JPEG of the screen as base64, or null (Android 11+, or Shizuku). Blocks up to 6 seconds.
     fun shotBlocking(): String? {
-        if (Build.VERSION.SDK_INT < 30) return null
-        var result: String? = null
-        val latch = CountDownLatch(1)
-        takeScreenshot(Display.DEFAULT_DISPLAY, shots, object : AccessibilityService.TakeScreenshotCallback {
-            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                try {
-                    val hw = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                    if (hw != null) {
-                        val soft = hw.copy(Bitmap.Config.ARGB_8888, false)
-                        val scale = 720f / soft.width
-                        lastShotScale = if (scale < 1f) 1f / scale else 1f
-                        val small = if (scale < 1f) Bitmap.createScaledBitmap(soft, 720, (soft.height * scale).toInt(), true) else soft
-                        val bos = ByteArrayOutputStream()
-                        small.compress(Bitmap.CompressFormat.JPEG, 70, bos)
-                        result = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
-                    }
-                    screenshot.hardwareBuffer.close()
-                } catch (e: Exception) { Swallow.note(e) }
-                latch.countDown()
-            }
-            override fun onFailure(errorCode: Int) { latch.countDown() }
-        })
-        latch.await(6, TimeUnit.SECONDS)
-        return result
+        return try {
+            val soft = grab() ?: return null
+            val scale = 720f / soft.width
+            lastShotScale = if (scale < 1f) 1f / scale else 1f
+            val small = if (scale < 1f) Bitmap.createScaledBitmap(soft, 720, (soft.height * scale).toInt(), true) else soft
+            val bos = ByteArrayOutputStream()
+            small.compress(Bitmap.CompressFormat.JPEG, 70, bos)
+            Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Throwable) { Swallow.note(e); null }
     }
 
     // ---- hands (call these from a background thread: they wait for her cursor to arrive) ----
@@ -395,7 +405,9 @@ class CapriAccess : AccessibilityService() {
 
     fun tap(x: Int, y: Int): Boolean {
         val p = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
-        return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 70)).build(), null, null)
+        if (dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 70)).build(), null, null)) return true
+        // Android refused the gesture: Shizuku's own tap, if the person allows it (it waits for the command, so not on the main thread)
+        return Looper.myLooper() != Looper.getMainLooper() && Prefs(this).getB("shzTap", true) && ShizukuLink.ready(this) && ShizukuLink.tap(x, y)
     }
 
     fun longPress(i: Int): Boolean {

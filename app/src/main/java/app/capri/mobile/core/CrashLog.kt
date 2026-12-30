@@ -11,8 +11,16 @@ import java.util.Date
 import java.util.Locale
 
 class CapriApp : Application() {
+    // the extension sandbox is an isolated process: it has no files, so preferences there live in memory
+    private val isolated get() = if (android.os.Build.VERSION.SDK_INT >= 28) android.os.Process.isIsolated() else android.os.Process.myUid() % 100000 in 99000..99999
+    private val memory = HashMap<String, android.content.SharedPreferences>()
+
+    override fun getSharedPreferences(name: String?, mode: Int): android.content.SharedPreferences =
+        if (isolated) synchronized(memory) { memory.getOrPut(name.orEmpty()) { MemoryPrefs() } } else super.getSharedPreferences(name, mode)
+
     override fun onCreate() {
         super.onCreate()
+        if (isolated) return
         CrashLog.install(this)
         try { Night.useFrom(Prefs(this))
         try { CharacterSetup.ensureBuiltIn(this, Prefs(this)); CompanionStore.applyWake(this, Prefs(this)) } catch (e: Throwable) { Swallow.note(e) } } catch (e: Throwable) { Swallow.note(e) }
@@ -24,6 +32,7 @@ class CapriApp : Application() {
 object CrashLog {
     private const val FILE = "last_crash.txt"
     private const val STORE = "capri_crash"
+    private const val HISTORY = "error_history.txt"
     @Volatile private var installed = false
 
     fun install(app: Application) {
@@ -56,6 +65,7 @@ object CrashLog {
             .append(sw.toString().take(6000))
             .toString()
         try { File(ctx.filesDir, FILE).writeText(text) } catch (x: Throwable) { Swallow.note(x) }
+        try { val h = File(ctx.filesDir, HISTORY); h.writeText(ErrorHistory.add(if (h.exists()) h.readText() else "", text)) } catch (x: Throwable) { Swallow.note(x) }
         val sp = ctx.getSharedPreferences(STORE, Context.MODE_PRIVATE)
         val ed = sp.edit().putBoolean("unseen", true)
         if (fatal) {
@@ -70,6 +80,10 @@ object CrashLog {
     fun last(ctx: Context): String? =
         try { File(ctx.filesDir, FILE).takeIf { it.exists() }?.readText() } catch (e: Throwable) { null }
 
+    /** the last errors, newest first */
+    fun history(ctx: Context): List<String> =
+        try { File(ctx.filesDir, HISTORY).takeIf { it.exists() }?.let { ErrorHistory.read(it.readText()) } ?: emptyList() } catch (e: Throwable) { emptyList() }
+
     // The report, once, if something went wrong since you last looked.
     fun unseen(ctx: Context): String? {
         val sp = ctx.getSharedPreferences(STORE, Context.MODE_PRIVATE)
@@ -81,7 +95,7 @@ object CrashLog {
     }
 
     fun clear(ctx: Context) {
-        try { File(ctx.filesDir, FILE).delete() } catch (e: Throwable) { Swallow.note(e) }
+        try { File(ctx.filesDir, FILE).delete(); File(ctx.filesDir, HISTORY).delete() } catch (e: Throwable) { Swallow.note(e) }
         ctx.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().clear().apply()
     }
 

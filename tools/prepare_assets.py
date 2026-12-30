@@ -36,7 +36,7 @@ def const(name):
     parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
     return "".join(json.loads('"' + p + '"') for p in parts)
 open(f"{out}/personality.txt", "w", encoding="utf-8").write(const("DefaultPersonality"))
-open(f"{out}/safety.txt", "w", encoding="utf-8").write(const("Safety"))
+# safety.txt is the phone version's own (less restrictive than the desktop's) and is kept by hand
 
 # launcher icons from her face
 face = Image.open(f"{src}/assets/sprites/face.png").convert("RGBA")

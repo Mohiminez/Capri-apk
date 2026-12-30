@@ -141,7 +141,7 @@ class GamesActivity : Activity() {
             startActivity(android.content.Intent(this, GamesActivity::class.java).putExtra("game", next)); finish()
         }, weight())
         root.addView(row)
-        setContentView(neonWrap(this, root))
+        setContentView(GlassScreen.wrap(this, root, legacy = { neonWrap(this, it) }))
         sprite.play("idle")
         newGame()
     }

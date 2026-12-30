@@ -2,6 +2,11 @@ package app.capri.mobile
 
 /** The pure arithmetic behind UiKit, kept apart so it can be tested without Android. */
 object UiMath {
+    const val LIGHT = 2
+
+    /** Pure: may things move? Motion setting 0 = auto (follow the phone), 1 = full, 2 = light, 3 = off. */
+    fun motion(mode: Int, phoneAnimates: Boolean, calm: Boolean): Boolean = when (mode) { 1 -> !calm; 3 -> false; else -> phoneAnimates && !calm }
+
     /** Pure: how much empty space to leave on each side so content never stretches wider than [maxDp] (tablets, foldables, landscape). */
     fun sideInset(widthPx: Int, density: Float, maxDp: Int = 680): Int {
         val maxPx = (maxDp * density).toInt()

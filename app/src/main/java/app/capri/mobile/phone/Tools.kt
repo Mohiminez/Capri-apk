@@ -120,14 +120,16 @@ object Tools {
     // Only public hosts: never her own phone, the home router or anything on the local network, even after a redirect.
     private fun publicHost(u: URL) {
         val addrs = try { java.net.InetAddress.getAllByName(u.host) } catch (e: Exception) { throw Exception("unknown host") }
-        for (a in addrs) if (a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress || a.isMulticastAddress) throw Exception("that address isn't public")
+        for (a in addrs) if (a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress || a.isMulticastAddress ||
+            a.address.let { b -> (b.size == 16 && (b[0].toInt() and 0xFE) == 0xFC) || (b.size == 4 && (b[0].toInt() and 255) == 100 && (b[1].toInt() and 255) in 64..127) }) throw Exception("that address isn't public")
         if (u.protocol != "http" && u.protocol != "https") throw Exception("not a web address")
     }
 
-    private fun getPage(url: String, data: Boolean = false): String {
+    private fun getPage(url: String, data: Boolean = false, secure: Boolean = false): String {
         var cur = url
         for (hop in 0..4) {
             val u = URL(cur); publicHost(u)
+            if (secure && u.protocol != "https") throw Exception("only https")
             val c = u.openConnection() as HttpURLConnection
             c.connectTimeout = 10000; c.readTimeout = 12000; c.instanceFollowRedirects = false
             c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36")
@@ -145,6 +147,26 @@ object Tools {
     }
 
     /** Page HTML reduced to the words a person would read. */
+    /** A public https page for the alerts: the text and whether it is HTML. Every redirect is checked. */
+    fun publicPage(url: String): Pair<String, Boolean> {
+        require(url.startsWith("https://")) { "only https" }
+        val body = getPage(url, true, true)
+        return body to Regex("(?i)<(html|body|div|p|head)\\b").containsMatchIn(body)
+    }
+
+    /** A Finnhub quote. Fixed host, your key in a header, no redirects. */
+    fun quoteText(url: String, key: String): String {
+        require(url.startsWith(WebWatch.QUOTE_URL)) { "not the quote address" }
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 12000; c.readTimeout = 12000; c.instanceFollowRedirects = false
+        c.setRequestProperty("X-Finnhub-Token", key); c.setRequestProperty("Accept", "application/json")
+        val code = c.responseCode
+        if (code == 401 || code == 403) throw WebWatch.Bad("Check your Finnhub key and quote access.")
+        if (code == 429) throw WebWatch.Bad("Finnhub rate limit. Retrying next time.")
+        if (code != 200) throw WebWatch.Bad("Couldn't get a Finnhub quote.")
+        return Zips.readCapped(c.inputStream, 4096).toString(Charsets.UTF_8)
+    }
+
     fun readable(html: String): String {
         val body = Regex("(?is)<(script|style|noscript|svg|nav|footer|header|form|aside|iframe)\\b.*?</\\1>").replace(html, " ")
         val text = Regex("(?s)<[^>]+>").replace(body, " ")

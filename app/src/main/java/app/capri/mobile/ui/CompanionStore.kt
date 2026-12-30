@@ -37,13 +37,13 @@ object CompanionStore {
 
     /** Installs a .capri-companion zip; returns the pack (not worn yet). */
     fun install(ctx: android.content.Context, input: InputStream): Companions.Pack {
-        val bytes = input.readBytes().also { if (it.size > Companions.MAX_ZIP) throw Companions.Bad("That file is too big.") }
+        val bytes = try { Zips.readCapped(input, Companions.MAX_ZIP.toInt(), true) } catch (e: java.io.IOException) { throw Companions.Bad("That file is too big.") }
         val p = Companions.unpack(bytes.inputStream())
         // keep the original text so a re-export is identical
         var json = ""; var text = ""
         ZipInputStream(bytes.inputStream()).use { z ->
             while (true) { val e = z.nextEntry ?: break; val n = e.name.substringAfterLast('/')
-                if (n == "companion.json") json = z.readBytes().toString(Charsets.UTF_8) else if (n == "personality.md") text = z.readBytes().toString(Charsets.UTF_8) }
+                if (n == "companion.json") json = Zips.readCapped(z, 200_000).toString(Charsets.UTF_8) else if (n == "personality.md") text = Zips.readCapped(z, 200_000).toString(Charsets.UTF_8) }
         }
         save(ctx, p, json, text)
         return p

@@ -55,6 +55,7 @@ import kotlin.random.Random
 class CapriService : Service(), Actions.Hooks {
     companion object {
         @Volatile var running = false
+        @Volatile var live: CapriService? = null   // the running service, for actions asked in the chat screen
         const val ACT_HIDE = "app.capri.mobile.HIDE"
         const val ACT_STOP = "app.capri.mobile.STOP"
         const val ACT_ASK = "app.capri.mobile.ASK"
@@ -64,6 +65,7 @@ class CapriService : Service(), Actions.Hooks {
         const val ACT_QUIET = "app.capri.mobile.QUIET"
         const val ACT_TEST = "app.capri.mobile.TEST"
         const val ACT_MODE = "app.capri.mobile.MODE"
+        const val ACT_STAGE = "app.capri.mobile.STAGE"
         const val ACT_CHESS = "app.capri.mobile.CHESS"
         const val ACT_HUSK = "app.capri.mobile.HUSK"
         const val ACT_CHARACTER = "app.capri.mobile.CHARACTER"   // another character was put on: re-read its chat, its pictures, and let it say hello
@@ -174,6 +176,7 @@ class CapriService : Service(), Actions.Hooks {
         nm.createNotificationChannel(NotificationChannel("capri", "Capri", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel("capri_alerts", "Capri alerts", NotificationManager.IMPORTANCE_HIGH))
         running = true
+        live = this
         prefs.putB("translateOn", false)
         // the on-phone model takes several seconds to load: do it now, while she wakes up, so the first answer is quick
         if (prefs.cur == Providers.LOCAL && prefs.getB("localWarm", true)) { val app = applicationContext; bg("local-warm", app) { LocalLlm.warm(app) } }
@@ -240,12 +243,15 @@ class CapriService : Service(), Actions.Hooks {
                 if (hidden) toggleHidden()
                 when {
                     kind == "teleport" -> teleport()
+                    kind == "bring" -> teleport(true)
                     kind == "emote" -> sprite?.emote(nm)
                     SpriteBank.info(this, nm) != null -> { scripted = true; clip(nm, false) { scripted = false; settle() }; h.postDelayed({ if (scripted && !dragging) { scripted = false; settle() } }, 6000) }
                 }
             }, 400)
         }
         if (intent?.action == ACT_GAME) { val gn = PlayCard.cleanName(intent.getStringExtra("name") ?: ""); if (gn.isNotEmpty()) h.postDelayed({ playGame(gn) }, 500) }
+        if (intent?.action == ACT_STAGE) try { stage.refresh() } catch (e: Throwable) { Swallow.note(e) }
+        if (intent?.action == ACT_MODE && intent.getStringExtra("mode") == null) { val low = prefs.getB("lowPower", false); sprite?.let { it.lowPower = low; it.bob = !low }; if (!prefs.getB("voice", true)) Voice.stop(); try { stage.refresh() } catch (e: Throwable) { Swallow.note(e) } }
         if (intent?.action == ACT_MODE) Modes.find(intent.getStringExtra("mode") ?: "")?.let { m -> applyModeLive(m); say(L.t(m.sayEn, m.sayAr), false) }
         if (intent?.action == ACT_PLUGIN && prefs.getB("pluginApi", false)) {
             val pt = (intent.getStringExtra("text") ?: "").take(500)
@@ -270,10 +276,10 @@ class CapriService : Service(), Actions.Hooks {
             }, 700) else if (kind == "file" && t.isNotBlank()) h.postDelayed({
                 if (hidden) toggleHidden()
                 ask("(They shared a file with you" + (if (name.isNotBlank()) ", named \"$name\"" else "") + ". Its text:\n" + t.take(6000) +
-                    "\nIn one or two short lines: say what it is and what matters in it, or answer their question about it.)", true)
+                    "\nSay what it is and what matters in it, or answer their question about it, briefly but completely.)", true)
             }, 700) else if (t.isNotBlank()) h.postDelayed({
                 if (hidden) toggleHidden()
-                ask("(They selected this text in another app: \"$t\"\nIn one or two short lines: translate it if it isn't in their language, otherwise explain or sum it up.)", true)
+                ask("(They selected this text in another app: \"$t\"\nTranslate it if it isn't in their language, otherwise explain or sum it up, briefly but completely.)", true)
             }, 700)
         }
         return START_STICKY
@@ -281,9 +287,10 @@ class CapriService : Service(), Actions.Hooks {
 
     override fun onDestroy() {
         inkClear()
-        hideLens(); hideSubtitle(); OfflineTranslate.close()
+        manga?.hide(); hideLens(); hideSubtitle(); OfflineTranslate.close()
         h.removeCallbacks(alongTask)
         running = false
+        live = null
         stopShake(); husk?.stop(); clipSaved = null; chairShowing?.stop()
         h.removeCallbacksAndMessages(null)
         Choreographer.getInstance().removeFrameCallback(frame)
@@ -817,9 +824,24 @@ class CapriService : Service(), Actions.Hooks {
         cm.getNetworkCapabilities(cm.activeNetwork)?.let { it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) && it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) } == true
     } catch (e: Throwable) { false }
 
+    private var charmTicked = false
+    // website, topic and stock alerts: one due watch a minute
+    internal val webWatchTask = object : Runnable {
+        override fun run() {
+            WatchRunner.tick(this@CapriService)
+            h.postDelayed(this, 60_000L)
+        }
+    }
+
     internal val charmTask = object : Runnable {
         override fun run() {
-            if (screenOn && !hidden) Charm.add(prefs, 1)
+            if (screenOn && !hidden) {
+                Charm.add(prefs, 1)
+                // not on the first run: ten minutes on screen have to pass
+                if (charmTicked) PointsStore.event(this@CapriService, "company")
+                if (prefs.getS("companion", "") == Characters.JOHNNY_ID) PointsStore.event(this@CapriService, "johnny")
+            }
+            charmTicked = true
             h.postDelayed(this, 10 * 60_000L)
         }
     }
@@ -972,7 +994,7 @@ class CapriService : Service(), Actions.Hooks {
 
     // Her visual glitch settings (HER > Look): power, a background glitch every N seconds, and whether speech/pose bursts glitch too.
     internal fun applyGlitchPrefs() {
-        val on = prefs.getB("glitchOn", true) && UiKit.motionOk(this)
+        val on = prefs.getB("glitchOn", true) && UiKit.glitchOk(this)
         sprite?.glitchPower = if (on) GlitchMath.strength(prefs.getI("glitchPow", 60)) else 0f
         sprite?.glitchBursts = prefs.getB("glitchBurst", true)
     }
@@ -1024,16 +1046,16 @@ class CapriService : Service(), Actions.Hooks {
     }
 
     // Glitches out and pops up somewhere else, like her arrive and leave animations on the desktop.
-    internal fun teleport() {
+    internal fun teleport(here: Boolean = false) {
         scripted = true
-        val gone = Roam.goneMs(prefs.getI("tpGone", 0))
+        val gone = if (here) 0L else Roam.goneMs(prefs.getI("tpGone", 0))
         h.postDelayed({ if (scripted && !dragging) { scripted = false; settle() } }, 5000 + gone)
         val ghosts = Roam.ghosts(prefs.getI("tpLook", 0))
         if (ghosts > 0) sprite?.afterimages(ghosts, 900)
         clip("leave", false) {
             h.postDelayed({
-            fx = Random.nextFloat() * (maxX() - minX()) + minX()
-            fy = Random.nextFloat() * (floorY() - dp(60)) + dp(60)
+            fx = if (here) (minX() + maxX()) / 2f else Random.nextFloat() * (maxX() - minX()) + minX()
+            fy = if (here) (floorY() * 0.6f).coerceAtLeast(dp(60).toFloat()) else Random.nextFloat() * (floorY() - dp(60)) + dp(60)
             spriteLp.x = fx.toInt()
             spriteLp.y = fy.toInt()
             try { sprite?.let { wm.updateViewLayout(it, spriteLp) } } catch (e: Exception) { Swallow.note(e) }
@@ -1169,6 +1191,7 @@ class CapriService : Service(), Actions.Hooks {
 
     internal fun tapped() {
         try { stage.react() } catch (e: Throwable) { Swallow.note(e) }
+        PointsStore.event(this, "pats")
         if (exploring) { exploreAway(false); return }
         if (crowd.isNotEmpty()) {
             clearClones()
@@ -1601,6 +1624,7 @@ class CapriService : Service(), Actions.Hooks {
                 return
             }
         }
+        if (!hiddenPrompt && quizTurn(text)) return
         if (!brainReady()) {
             say(L.t("I need a brain first. Open the Capri app and pick one.", "أحتاج عقل أول. افتح تطبيق كابري واختر واحد."), false)
             return
@@ -1617,7 +1641,7 @@ class CapriService : Service(), Actions.Hooks {
             when {
                 reply != null && skipNothing && reply.trim().uppercase().startsWith("NOTHING") -> settle()
                 reply != null && hiddenPrompt && reply.trim().equals("NOTHING", ignoreCase = true) -> settle()
-                reply != null -> { replaying = false; lastBrain = brain.lastUsed + (if (brain.lastRoute.isNotBlank() && prefs.getB("autoRoute", true)) "\n" + brain.lastRoute else ""); say(Actions.run(this, prefs, reply, this)) }
+                reply != null -> { replaying = false; lastBrain = brain.lastUsed + (if (brain.lastRoute.isNotBlank() && prefs.getB("autoRoute", true)) "\n" + brain.lastRoute else ""); if (!hiddenPrompt && prefs.getB("tool_web", true) && Lookup.shouldSearch(text, reply)) tool("web", text.take(200)) else say(Actions.run(this, prefs, reply, this)) }
                 skipNothing -> settle()
                 !hiddenPrompt && OfflineQueue.isNetworkError(err) -> {
                     Diag.log("brain", err ?: "?")
@@ -1628,6 +1652,34 @@ class CapriService : Service(), Actions.Hooks {
                 else -> { Diag.log("brain", err ?: "?"); say(L.t("Signal lost: ", "انقطعت الإشارة: ") + err, false) }
             }
         }
+    }
+
+    private var quiz: Quiz.Session? = null
+    private var quizAt = 0L
+    private var quizMaking = false
+
+    /** true when the words belonged to a quiz: the request for one, or an answer to it */
+    private fun quizTurn(text: String): Boolean {
+        quiz?.let { q ->
+            // a quiz left alone for a quarter of an hour is forgotten
+            if (System.currentTimeMillis() - quizAt < 15 * 60_000L) q.answer(text)?.let { quizAt = System.currentTimeMillis(); if (q.over) quiz = null; say(it); return true }
+            else quiz = null
+        }
+        val r = Quiz.request(text) ?: return false
+        if (quizMaking) return true
+        if (prefs.getB("noAI", false) || !brainReady()) { say(L.t("I need a brain to make a quiz. Pick one in the Capri app.", "أحتاج عقل أسوي الاختبار. اختر واحد من تطبيق كابري."), false); return true }
+        quizMaking = true
+        showBubble(L.t("Writing your quiz...", "أكتب الأسئلة..."), 60_000L, false)
+        val arabic = L.ar
+        bg("quiz", this) {
+            val qs = try { Quiz.parse(brain.completeBlocking(Quiz.SYSTEM, Quiz.prompt(r, arabic), null), r.count) } catch (e: Throwable) { Swallow.note(e); emptyList<Quiz.Question>() }
+            h.post {
+                quizMaking = false
+                if (qs.isEmpty()) say(L.t("I couldn't write that quiz. Try again or pick another subject.", "ما قدرت أسوي الأسئلة. جرّب مرة ثانية أو غيّر الموضوع."), false)
+                else { val q = Quiz.Session(qs, arabic); quiz = q; quizAt = System.currentTimeMillis(); say(q.ask()) }
+            }
+        }
+        return true
     }
 
     // ---- jobs, sight, lookups (Actions.Hooks) ----
@@ -1683,14 +1735,14 @@ class CapriService : Service(), Actions.Hooks {
             val img = if (prefs.getB("vision", false) && !brain.isLocal()) acc.shotBlocking() else null
             h.post {
                 busy = false
-                ask("(You are looking at their screen right now. What's on it:\n$txt\nThey asked: $question\nAnswer from what you can see, in one or two short lines. Never read private messages out word for word.)", true, img)
+                ask("(You are looking at their screen right now. What's on it:\n$txt\nThey asked: $question\nAnswer from what you can see, as fully as the question needs. Never read private messages out word for word.)", true, img)
             }
         }
     }
 
     // Weather, Wikipedia and "what's playing": she fetches it, then tells you in her own words.
     override fun tool(name: String, arg: String) {
-        if ((name == "web" || name == "read" || name == "brief" || name == "tool") && !prefs.getB("tool_web", true)) { say(L.t("Web lookups are off in my settings.", "البحث بالنت مطفي بالإعدادات."), false); return }
+        if ((name == "web" || name == "read" || name == "brief" || name == "tool" || name == "pic") && !prefs.getB("tool_web", true)) { say(L.t("Web lookups are off in my settings.", "البحث بالنت مطفي بالإعدادات."), false); return }
         busy = true
         settle()
         showBubble("...", 90_000L, false)
@@ -1701,7 +1753,8 @@ class CapriService : Service(), Actions.Hooks {
                     "code" -> CodeSaf.open(this@CapriService, prefs)?.let { CodeProject.lookup(it, arg) } ?: "Coding mode is off or no project folder is picked."
                     "codesaved" -> arg
                     "wiki" -> Tools.wiki(arg)
-                    "web" -> Tools.web(arg)
+                    "web" -> try { Tools.web(arg) } catch (e: Exception) { Swallow.note(e); Tools.wiki(arg) }
+                    "pic" -> Lookup.find(arg, L.ar).let { f -> if (f != null && f.image.isNotEmpty()) h.post { PictureActivity.show(this, f, arg) }; Lookup.result(f, arg) }
                     "brief" -> {
                         val sb = StringBuilder("Their day so far.\n")
                         val city = prefs.getS("briefCity", "").trim()
@@ -1724,7 +1777,8 @@ class CapriService : Service(), Actions.Hooks {
             }
             h.post {
                 busy = false
-                ask("(Result of your lookup \"$name $arg\": $result\nTell them the answer in your own words, one or two short lines, in their language.)", true)
+                // no brain to put it in her own words (no-AI mode, or none set up): show what was found
+                if (prefs.getB("noAI", false) || !brainReady()) say(result.take(600)) else ask(Lookup.followUp(name, arg, result), true)
             }
         }
     }
@@ -2093,6 +2147,7 @@ class CapriService : Service(), Actions.Hooks {
 
     internal var alongWatching = false
     internal var alongStarted = 0L
+    private var alongNoticedBlank = false
     internal var alongSpoke = 0L
     internal var alongSig = 0
     internal var alongGrid: IntArray? = null
@@ -2112,7 +2167,7 @@ class CapriService : Service(), Actions.Hooks {
         }
         alongWatching = true; alongAsking = false
         alongStarted = System.currentTimeMillis(); alongSpoke = alongStarted
-        alongMemory.clear(); alongScene = ""; alongSig = 0; alongGrid = null
+        alongMemory.clear(); alongScene = ""; alongSig = 0; alongGrid = null; alongNoticedBlank = false
         h.removeCallbacks(alongTask)
         h.postDelayed(alongTask, 8_000L)
     }
@@ -2150,17 +2205,22 @@ class CapriService : Service(), Actions.Hooks {
                 val askedAt = now
                 bg("along", this@CapriService) {
                     val picture = prefs.getB("vision", false) && !brain.isLocal()
-                    val txt = if (picture) "" else acc.dump(if (brain.isLocal()) 1500 else 2500)
                     val img = if (picture) acc.shotBlocking() else null
+                    // a window that cannot be photographed is read as text instead
+                    val blocked = picture && img == null && acc.secureBlank
+                    val txt = if (img != null || (blocked && acc.textPieces().isEmpty())) "" else acc.dump(if (brain.isLocal()) 1500 else 2500)
                     // nothing new on screen: no model call at all (saves data and battery); the scene she remembers stays current
                     val grid = if (img != null) lumaGrid(img) else null
                     val sig = Along.textSig(txt)
-                    val same = if (img != null) (grid != null && !Along.pictureChanged(alongGrid, grid)) else (txt.isNotBlank() && sig == alongSig)
+                    // nothing to see at all (a private tab): no question to the model
+                    val same = if (img != null) (grid != null && !Along.pictureChanged(alongGrid, grid)) else (txt.isBlank() || sig == alongSig)
                     val media = try { Tools.nowPlaying(this@CapriService).takeIf { !it.startsWith("Nothing is playing") && !it.startsWith("Something is playing") } ?: "" } catch (e: Throwable) { Swallow.note(e); "" }
                     h.post {
                         if (!alongWatching) { alongAsking = false; return@post }
                         if (same) { alongAsking = false; if (alongScene.isNotEmpty()) alongSceneAt = System.currentTimeMillis(); return@post }
                         alongSig = sig; if (grid != null) alongGrid = grid
+                        // you should know when the words of a protected window are being read
+                        if (blocked && !alongNoticedBlank) { alongNoticedBlank = true; say(ScreenGuard.note(), false) }
                         brain.ask(Along.prompt(alongMemory.text(), txt, L.ar, img != null, media, alongMemory.dislikes()), true, img, remember = false) { reply, _ ->
                             alongAsking = false
                             val clean = reply?.let { Actions.strip(it) }
@@ -2205,7 +2265,7 @@ class CapriService : Service(), Actions.Hooks {
         if (prefs.getB("translateSpeak", false) && !quiet && prefs.getB("voice", true)) speakText(out.replace(Regex("\\[.*?]"), "").replace(">", ""))
     }
 
-    internal fun logTranslation(block: String) { try { prefs.putS("translateLog", TranslateLog.add(prefs.getS("translateLog", ""), block)) } catch (e: Throwable) { Swallow.note(e) } }
+    internal fun logTranslation(block: String) { if (trFromBlocked) return; try { prefs.putS("translateLog", TranslateLog.add(prefs.getS("translateLog", ""), block)) } catch (e: Throwable) { Swallow.note(e) } }
 
     internal fun glossary() = Glossary.parse(prefs.getS("translateGlossary", ""))
 
@@ -2213,10 +2273,9 @@ class CapriService : Service(), Actions.Hooks {
     internal fun offlineOne(text: String, src: String, tgt: String): String? {
         val g = glossary()
         val salt = prefs.getS("translateGlossary", "").hashCode()
-        return TransMemory.translate(this, text, src, tgt, salt) {
-            if (g.isEmpty()) OfflineTranslate.translate(text, src, tgt)
+        fun fresh() = if (g.isEmpty()) OfflineTranslate.translate(text, src, tgt)
             else Glossary.join(Glossary.split(text, g)) { OfflineTranslate.translate(it, src, tgt) }
-        }
+        return if (trFromBlocked) fresh() else TransMemory.translate(this, text, src, tgt, salt) { fresh() }
     }
 
     internal var trPolishing = false
@@ -2235,7 +2294,7 @@ class CapriService : Service(), Actions.Hooks {
             brain.ask(p, true, null, remember = false) { reply, err ->
                 trPolishing = false
                 val better = if (reply != null && err == null) Translate.clean(Actions.strip(reply))?.let { if (trTarget == "Arabic") it.lines().joinToString("\n") { l -> ArabicFix.polish(l) } else it } else null
-                if (better != null && (trOn || true) && better != rough) {
+                if (better != null && better != rough) {
                     logTranslation(better)
                     if (prefs.getI("translateStyle", 0) == 0) showSubtitle(trHistory.replaceLast(better)) else showBubble(better, (better.length * 90L).coerceIn(6000L, 20000L))
                 } else logTranslation(rough)
@@ -2267,8 +2326,21 @@ class CapriService : Service(), Actions.Hooks {
         try { wm.removeView(v) } catch (e: Exception) { Swallow.note(e) }
     }
 
+    internal var manga: MangaOverlay? = null
+
     override fun translate(mode: String, lang: String) {
+        if (mode == "manga-off") { manga?.hide(); return }
+        if (mode == "manga") {
+            if (CapriAccess.instance == null) {
+                say(L.t("I can't see your screen. Turn my accessibility permission on in the Capri app first.", "ما أقدر أشوف شاشتك. فعّل صلاحية الوصول لي من تطبيق كابري أول."), false); return
+            }
+            if (lang.isNotBlank()) prefs.putS("translateTo", lang)
+            stopTranslate()                         // the live translation would draw over the manga one
+            (manga ?: MangaOverlay(this).also { manga = it }).show()
+            return
+        }
         if (mode == "off") {
+            manga?.hide()
             if (trOn) say(L.t("Okay, I stopped translating.", "تمام، وقفت الترجمة."), false)
             trSnooze = CapriAccess.foreground
             stopTranslate(); return
@@ -2361,7 +2433,10 @@ class CapriService : Service(), Actions.Hooks {
     internal var trAskedAt = 0L
     internal var trEmpty = 0
     internal var trNoticedBlank = false
+    /** the words being translated came from a window that blocks pictures: they are not logged or remembered */
+    @Volatile internal var trFromBlocked = false
     internal var lensView: LensView? = null
+    internal var trLensRound = 0
     internal val lensHide = Runnable { hideLens() }
 
     /** One Lens pass: look at a picture of the screen, read the words with OCR, translate them on the phone, then draw them in place or in the bar. Worker thread. */
@@ -2580,6 +2655,7 @@ class CapriService : Service(), Actions.Hooks {
 
     internal val chessScreenImpl = object : PilotScreen {
         // her own bubble, body, cursor and drawings must not sit on the board when she takes the picture
+        override fun blocked(): String? = if (CapriAccess.instance?.secureBlank == true) L.t("This game blocks screenshots, so I can't see the board. No app can.", "هاللعبة تمنع التصوير، فما أقدر أشوف الرقعة. ولا أي تطبيق يقدر.") else null
         override fun shot(): PilotShot? {
             val a = CapriAccess.instance ?: return null
             val hid = java.util.concurrent.CountDownLatch(1)
@@ -2808,7 +2884,7 @@ class CapriService : Service(), Actions.Hooks {
         }
         ask("(They shared a picture with you" + (if (name.isNotBlank()) ", named \"$name\"" else "") + ". " +
             (if (question.isNotBlank()) "They wrote: \"$question\". " else "") +
-            "Look at it and say what it is, or answer them, in one or two short lines. If there is text on it in another language, translate it.)", true, b64)
+            "Look at it and say what it is, or answer them, briefly but completely. Name fictional characters (film ones too, from costume, setting or title), places and things; do not work out who a real person is from their face. If there is text on it in another language, translate it.)", true, b64)
     }
 
     override fun watchAlong(on: Boolean) {

@@ -90,7 +90,7 @@ class ChatActivity : Activity() {
             setOnClickListener { dropAttachment() } }
         root.addView(chip)
         root.addView(row, LinearLayout.LayoutParams(-1, -2))
-        setContentView(neonWrap(this, root))
+        setContentView(GlassScreen.wrap(this, root, legacy = { neonWrap(this, it) }))
 
         val pi = prefs.cur
         val local = pi == Providers.LOCAL
@@ -252,6 +252,26 @@ class ChatActivity : Activity() {
         } catch (e: Throwable) { Swallow.note(e); Toast.makeText(this, L.t("Couldn't read that file.", "ما قدرت أقرأ الملف."), Toast.LENGTH_LONG).show() }
     }
 
+    private var quiz: Quiz.Session? = null
+
+    private fun quizTurn(text: String): Boolean {
+        quiz?.let { q -> q.answer(text)?.let { if (q.over) quiz = null; reply(it); return true } }
+        val r = Quiz.request(text) ?: return false
+        if (prefs.getB("noAI", false) || !brain.anyReady()) { reply(L.t("I need a brain to make a quiz. Pick one in the BRAIN tab.", "أحتاج عقل أسوي الاختبار. اختر واحد من تبويب العقل.")); return true }
+        waiting = true; sendBtn.alpha = 0.4f
+        val arabic = L.ar
+        bg("quiz", this) {
+            val qs = try { Quiz.parse(brain.completeBlocking(Quiz.SYSTEM, Quiz.prompt(r, arabic), null), r.count) } catch (e: Throwable) { Swallow.note(e); emptyList<Quiz.Question>() }
+            runOnUiThread {
+                waiting = false; sendBtn.alpha = 1f
+                if (isFinishing) return@runOnUiThread
+                if (qs.isEmpty()) reply(L.t("I couldn't write that quiz. Try again or pick another subject.", "ما قدرت أسوي الأسئلة. جرّب مرة ثانية أو غيّر الموضوع."))
+                else { val q = Quiz.Session(qs, arabic); quiz = q; reply(q.ask()) }
+            }
+        }
+        return true
+    }
+
     private fun send() {
         val typed = input.text.toString().trim()
         val hasAtt = attImage != null || attText.isNotEmpty()
@@ -265,8 +285,9 @@ class ChatActivity : Activity() {
         msgs = ChatStore.add(msgs, ChatStore.Msg(true, shown, System.currentTimeMillis())); save(); render()
         if (Crisis.means(text)) { reply(Crisis.line(java.util.Locale.getDefault().country, L.ar)); return }
         Workflow.handle(text, prefs.getS("skills", ""), L.ar) { prefs.putS("skills", it) }?.let { reply(it); return }
+        if (sendImage == null && withFile == text && quizTurn(text)) return
         val quick = if (sendImage != null || withFile != text) null else (Skills.match(prefs.getS("skills", ""), text) ?: QuickAsks.match(text))
-        if (quick != null) { reply(Actions.run(this, prefs, quick, null, true)); return }
+        if (quick != null) { act(text, quick, true); return }
         if (!brain.anyReady()) { reply(L.t("I need a brain first. Pick one in the BRAIN tab.", "أحتاج عقل أول. اختر واحد من تبويب العقل.")); return }
         waiting = true; sendBtn.alpha = 0.4f
         val live = bubble(false, "\u25CF \u25CF \u25CF", System.currentTimeMillis())
@@ -274,7 +295,112 @@ class ChatActivity : Activity() {
         val liveText = ((live as LinearLayout).getChildAt(0)) as TextView
         brain.ask(withFile, false, sendImage, true, { partial -> liveText.text = Actions.strip(partial).ifBlank { "\u25CF \u25CF \u25CF" }; down() }) { r, err ->
             waiting = false; sendBtn.alpha = 1f
-            if (r != null) reply(Actions.run(this, prefs, r, null)) else { Diag.log("chat", err ?: "?"); reply(L.t("Signal lost: ", "انقطعت الإشارة: ") + (err ?: "")) }
+            if (r != null) act(text, r, false) else { Diag.log("chat", err ?: "?"); reply(L.t("Signal lost: ", "انقطعت الإشارة: ") + (err ?: "")) }
+        }
+    }
+
+    // Runs the tags in a reply (or a quick ask). A lookup is fetched here so she can answer from it, also when she only admitted she doesn't know.
+    private fun act(question: String, r: String, fromUser: Boolean) {
+        var wanted: Pair<String, String>? = null
+        var running = true
+        // "saved the code" arrives later, after the confirm dialog: it is looked up straight away
+        val shown = Actions.run(this, prefs, r, hooks { name, arg -> if (!running) lookUp(name, arg) else if (wanted == null) wanted = name to arg }, fromUser)
+        running = false
+        if (wanted == null && !fromUser && prefs.getB("tool_web", true) && Lookup.shouldSearch(question, r)) wanted = "web" to question.take(200)
+        val w = wanted
+        if (w == null) { reply(shown); return }
+        reply(shown.ifBlank { L.t("Let me check...", "لحظة أدوّر...") })
+        lookUp(w.first, w.second)
+    }
+
+    // Lookups, her browser, chess and her other pages open from here; what she does on top of other apps needs her out on the screen.
+    private fun hooks(look: (String, String) -> Unit) = object : Actions.Hooks {
+        private fun out(go: CapriService.() -> Unit) {
+            val s = CapriService.live
+            if (s != null) s.go()
+            else scroll.post { reply(L.t("I need to be out on your screen for that. Start me from HOME.", "لازم أكون على الشاشة عشان أسوي هذا. شغّلني من الرئيسية.")) }
+        }
+        private fun open(i: Intent) = try { startActivity(i) } catch (e: Exception) { Swallow.note(e) }
+        override fun tool(name: String, arg: String) = look(name, arg)
+        override fun confirm(text: String, yes: () -> Unit) {
+            if (isFinishing || isDestroyed) return
+            darkDialog(android.app.AlertDialog.Builder(this@ChatActivity).setMessage(text)
+                .setPositiveButton(L.t("Yes", "نعم")) { _, _ -> yes() }.setNegativeButton(L.t("No", "لا"), null).create())
+        }
+        override fun browse(target: String) { open(Intent(this@ChatActivity, BrowserActivity::class.java).putExtra("target", target)) }
+        override fun chess() { open(Intent(this@ChatActivity, ChessActivity::class.java)) }
+        override fun screen(name: String, arg: String) {
+            val cls = when (name) { "security" -> SecurityActivity::class.java; "room" -> RoomActivity::class.java; else -> GuideActivity::class.java }
+            val i = Intent(this@ChatActivity, cls)
+            if (name == "guide" && arg.isNotBlank() && arg != "open") i.putExtra("topic", arg)
+            open(i)
+        }
+        override fun mode(id: String) {
+            val s = CapriService.live
+            if (s != null) s.mode(id) else Modes.find(id)?.let { Modes.apply(prefs, it) }
+        }
+        override fun startJob(goal: String) = out { startJob(goal) }
+        override fun look(question: String) = out { look(question) }
+        override fun chaos() = out { chaos() }
+        override fun dictate() = out { dictate() }
+        override fun hands(spec: String) = out { hands(spec) }
+        override fun emote(name: String) = out { emote(name) }
+        override fun setting(key: String, value: String) = out { setting(key, value) }
+        override fun watchAlong(on: Boolean) = out { watchAlong(on) }
+        override fun keepWatch(goal: String) = out { keepWatch(goal) }
+        override fun watchWith(on: Boolean) = out { watchWith(on) }
+        override fun translate(mode: String, lang: String) = out { translate(mode, lang) }
+        override fun gif(name: String) = out { gif(name) }
+        override fun ink(what: String, diagram: Boolean) = out { ink(what, diagram) }
+        override fun inkClear() = out { inkClear() }
+        override fun point(label: String) = out { point(label) }
+        override fun clones(count: Int) = out { clones(count) }
+        override fun chessScreen() = out { chessScreen() }
+        override fun playGame(name: String) = out { playGame(name) }
+        override fun chessPilot(mode: String) = out { chessPilot(mode) }
+    }
+
+    private fun brief(): String {
+        val sb = StringBuilder("Their day so far.\n")
+        val city = prefs.getS("briefCity", "").trim()
+        if (city.isNotEmpty()) sb.append("Weather: ").append(try { Tools.weather(city) } catch (e: Exception) { "unavailable" }).append("\n")
+        val rem = Reminders.today(this)
+        sb.append("Reminders today: ").append(if (rem.isEmpty()) "none" else rem.joinToString("; ")).append("\n")
+        if (prefs.getB("tool_web", true)) sb.append(try { Tools.web(if (L.ar) "أهم أخبار اليوم" else "top news today") } catch (e: Exception) { "News unavailable." }.take(1800))
+        return sb.toString()
+    }
+
+    private fun lookUp(name: String, arg: String) {
+        waiting = true; sendBtn.alpha = 0.4f
+        bg("lookup", this) {
+            val (result, found) = try {
+                when (name) {
+                    "code" -> (CodeSaf.open(this, prefs)?.let { CodeProject.lookup(it, arg) } ?: "Coding mode is off or no project folder is picked.") to null
+                    "codesaved" -> arg to null
+                    "playing" -> Tools.nowPlaying(this) to null
+                    "brief" -> brief() to null
+                    else -> Lookup.fetch(prefs, name, arg)
+                }
+            } catch (e: Throwable) { "The lookup failed: " + ApiErrors.clean(e, false) to null }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (found != null && found.image.isNotEmpty()) PictureActivity.show(this, found, arg)
+                // no brain to put it in her own words: show what was found
+                if (prefs.getB("noAI", false) || !brain.anyReady()) { waiting = false; sendBtn.alpha = 1f; reply(result.take(1500)); return@runOnUiThread }
+                brain.ask(Lookup.followUp(name, arg, result), true) { r2, err ->
+                    waiting = false; sendBtn.alpha = 1f
+                    if (r2 != null) {
+                        // a change to their code still goes through its own "save this?" question; nothing else in this reply is run
+                        val tags = Tags.actable(r2)
+                        if (tags.isNotEmpty() && tags.all { it.name == "codesave" }) reply(Actions.run(this, prefs, r2, hooks { n, a -> lookUp(n, a) })) else reply(Actions.strip(r2))
+                        val next = Lookup.first(r2)
+                        if (name != "pic" && next?.name == "pic") bg("picture", this) {
+                            val f = Lookup.fetch(prefs, "pic", next.arg).second
+                            if (f != null && f.image.isNotEmpty()) runOnUiThread { if (!isDestroyed) PictureActivity.show(this, f, next.arg) }
+                        }
+                    } else reply(L.t("Signal lost: ", "انقطعت الإشارة: ") + (err ?: ""))
+                }
+            }
         }
     }
 

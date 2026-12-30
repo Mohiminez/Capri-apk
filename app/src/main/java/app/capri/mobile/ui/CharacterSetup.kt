@@ -23,6 +23,7 @@ object CharacterSetup {
     fun wear(ctx: android.content.Context, p: Prefs, id: String) {
         val from = p.getS("companion", "")
         Characters.switchTo(store(p), from, id)
+        if (id == Characters.JOHNNY_ID) PointsStore.event(ctx, "johnny")
         // her voice follows the character too: pitch, speed, effects and the chosen voices
         try {
             val live = object : Characters.Live {

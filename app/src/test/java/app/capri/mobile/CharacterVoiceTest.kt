@@ -15,7 +15,7 @@ class CharacterVoiceTest {
     @Test fun johnnyGetsHisOwnStartingVoiceAndCapriKeepsHers() {
         val s = Mem(); s.v["ttsPitch"] = "108"; s.v["voiceName"] = "Aoede"; s.v["ttsSpeed"] = "104"
         Characters.switchVoice(s, s, "", "johnny", Characters.voiceDefaults("johnny", emptyList()))
-        assertEquals("82", s.v["ttsPitch"]); assertEquals("94", s.v["ttsSpeed"])
+        assertEquals("88", s.v["ttsPitch"]); assertEquals("100", s.v["ttsSpeed"])
         assertNull(s.v["voiceName"])   // Capri's cloud voice does not leak into him
         s.v["ttsPitch"] = "70"          // he is tuned lower still
         Characters.switchVoice(s, s, "johnny", "", null)
@@ -36,7 +36,7 @@ class CharacterVoiceTest {
     @Test fun maleKokoroVoiceChosenFromWhatIsDownloaded() {
         assertEquals("am_fenrir", Characters.voiceDefaults("johnny", listOf("af_heart", "am_fenrir"))!!["kokoroVoice"])
         assertNull(Characters.voiceDefaults("johnny", listOf("af_heart"))!!["kokoroVoice"])
-        assertEquals("am_michael", Characters.voiceDefaults("johnny", emptyList())!!["kokoroVoice"])
+        assertEquals("johnny", Characters.voiceDefaults("johnny", emptyList())!!["kokoroVoice"])
     }
     @Test fun onlyJohnnyHasADefaultVoice() = assertNull(Characters.voiceDefaults("capri", emptyList()))
     @Test fun voiceKeysAreSeparatePerCharacter() = assertNotEquals(Characters.vkey("johnny", "ttsPitch"), Characters.vkey("", "ttsPitch"))

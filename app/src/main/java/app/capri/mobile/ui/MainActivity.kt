@@ -65,6 +65,13 @@ class MainActivity : Activity() {
     internal var dlStatus: TextView? = null
     internal var dlBar: HudBar? = null
     internal var heroSprite: SpriteView? = null
+    // the Glass Mainframe (Mainframe.kt)
+    internal var mainframe = false
+    internal var mfU = 1f
+    internal var mfTitle: TextView? = null
+    internal var mfPts: TextView? = null
+    internal var mfStrip: FrameLayout? = null
+    internal var mfSel = ""
 
     // palette
     internal val bg = Night.ground
@@ -117,8 +124,11 @@ class MainActivity : Activity() {
             tfBody = font("BarlowSemiCondensed-Regular.ttf", Typeface.DEFAULT).let { if (Exo.on(prefs)) Exo.load(assets, 420, it) else it }
             tfBold = font("BarlowSemiCondensed-SemiBold.ttf", Typeface.DEFAULT_BOLD).let { if (Exo.on(prefs)) Exo.load(assets, 700, it) else it }
         }
-        tab = prefs.getI("lastTab", 0).coerceIn(0, 6)
+        mainframe = !prefs.getB("legacyUi", false)
+        tab = prefs.getI("lastTab", 0).coerceIn(0, if (mainframe) MF_MODS else 6)
         window.statusBarColor = Night.ground
+        // the White look needs dark status bar icons
+        @Suppress("DEPRECATION") if (Night.look == 2) window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         window.navigationBarColor = Night.ground
 
         val rootCol = LinearLayout(this)
@@ -202,8 +212,15 @@ class MainActivity : Activity() {
         scroll.addView(page)
         rootCol.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         rootCol.addView(tabBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(10), dp(4), dp(10), dp(8)) })
-        rootCol.setPadding(dp(4), 0, dp(4), dp(3))
-        setContentView(neonWrap(this, rootCol))
+        if (mainframe) {
+            // the same search box and page, inside the Mainframe instead of the old header and tab bar
+            val parts = listOf(searchBar as View, scroll as View).map { it to it.layoutParams as LinearLayout.LayoutParams }
+            rootCol.removeAllViews()
+            setContentView(mfRoot(parts))
+        } else {
+            rootCol.setPadding(dp(4), 0, dp(4), dp(3))
+            setContentView(neonWrap(this, rootCol))
+        }
         if (firstRun) startActivityForResult(Intent(this, FirstRunActivity::class.java), 99)
         showTab(tab)
     }
@@ -250,12 +267,15 @@ class MainActivity : Activity() {
             col.setOnClickListener { if (n != tab) showTab(n) else scroller.smoothScrollTo(0, 0) }
             tabBar.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
+        if (mainframe) mfHead(i)
         page.removeAllViews()
         tabTitles.clear()
         refreshers.clear()
         urlE = null; keyE = null; modelE = null; heroSprite = null
+        if (mainframe && i != 0 && i != 2 && i != MF_MODS) mfSettingsBar(i)
         when (i) {
-            0 -> buildHome()
+            MF_MODS -> { characterCard(); modsGallery() }
+            0 -> if (mainframe) { mfHome(); buildHome(); mfFooter() } else buildHome()
             1 -> buildBrain()
             2 -> buildVoice()
             3 -> buildBehavior()
@@ -603,7 +623,7 @@ class MainActivity : Activity() {
         sw.isChecked = prefs.getB(k, default)
         sw.thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Night.cyan, Night.alpha(Night.white, 200)))
         sw.trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Night.alpha(Night.cyan, 110), Night.alpha(Night.white, 50)))
-        sw.setOnCheckedChangeListener { v, on -> v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); prefs.putB(k, on); extra?.invoke(on) }
+        sw.setOnCheckedChangeListener { v, on -> v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); prefs.putB(k, on); UiSound.play(this, if (on) UiSound.PRESS else UiSound.OFF); extra?.invoke(on) }
         row.addView(sw)
         row.setOnClickListener { sw.toggle() }
         p.addView(row)
@@ -810,7 +830,8 @@ class MainActivity : Activity() {
             nw.addView(r2)
         }
 
-        // ---- hero ----
+        // ---- hero (the Mainframe has its own ID card) ----
+        if (!mainframe) {
         val hero = section(null)
         (hero.parent as? View)?.background = hud(d, Night.alpha(Night.rose, 230), 18f, true, c1, c2)
         hero.setPadding(dp(16), dp(16), dp(16), dp(14))
@@ -867,6 +888,8 @@ class MainActivity : Activity() {
             val c = prefs.getI("charm", 0)
             charmLabel.text = t("Bond: ", "العلاقة: ") + Charm.label(c)
             pb.percent = Charm.progress(c)
+        }
+
         }
 
         // ---- next prayer ----
@@ -1124,7 +1147,7 @@ class MainActivity : Activity() {
     }
 
     internal fun buildHome() {
-        readoutLine()
+        if (!mainframe) readoutLine()
         dashboard()
         listsCard()
 
@@ -1285,8 +1308,12 @@ class MainActivity : Activity() {
         toggle(modes, t("Switch modes by herself: Driving when Maps opens, Meeting in Zoom/Meet/Teams, Battery saver when low, Night late at night, and back to yours after", "تبدّل الوضع لحالها: سواقة لمن تفتح الخرائط، اجتماع بزوم/ميت/تيمز، توفير بطارية لمن توطي، وليل بالليل، وترجع وضعك بعدها"), "autoModes", false)
 
         val look = section(t("LOOK AND FEEL", "الشكل والإحساس"), false)
+        toggle(look, t("Legacy UI: the old tabs instead of the Mainframe", "الواجهة القديمة: التبويبات السابقة بدل الماينفريم"), "legacyUi", false) { prefs.putI("lastTab", 0); recreate() }
         val sizeNames = mapOf(0 to t("as the phone says", "مثل الجوال"), 1 to t("large", "كبير"), 2 to t("extra large", "كبير جدا"), -1 to t("small", "صغير"))
-        btn(look, t("TEXT SIZE IN THIS APP: ", "حجم الخط بالتطبيق: ") + sizeNames[prefs.getI("uiScale", 0)]) { prefs.putI("uiScale", UiKit.nextScale(prefs.getI("uiScale", 0))); recreate() }
+        btn(look, t("TEXT SIZE IN THIS APP: ", "حجم الخط بالتطبيق: ") + sizeNames[prefs.getI("uiScale", 0)]) { tryNextTextSize() }
+        val motions = listOf(t("AUTO (as the phone says)", "تلقائي (مثل الجوال)"), t("FULL", "كاملة"), t("LIGHT (no glitches)", "خفيفة (بدون غلتش)"), t("OFF", "بدون"))
+        btn(look, t("MOTION: ", "الحركة: ") + motions[prefs.getI("motionMode", 0).coerceIn(0, 3)]) { prefs.putI("motionMode", (prefs.getI("motionMode", 0) + 1) % 4); recreate() }
+        toggle(look, t("Sound: small clicks and chimes in this app", "الصوت: نقرات ونغمات خفيفة بالتطبيق"), "uiSounds", true)
         toggle(look, t("Soft clicks: a light vibration when you press a button", "نقرات ناعمة: اهتزاز خفيف لما تضغط زر"), "touchTicks", true)
         toggle(look, t("Calm mode: no sliding or fading animations in this app", "الوضع الهادئ: بدون حركات انزلاق وتلاشي بالتطبيق"), "calmUi", false) { recreate() }
         note(look, t("Tip: tap the tab you are on to jump back to the top. FOLD ALL / OPEN ALL are at the bottom of each settings tab.", "نصيحة: اضغط على التبويب اللي أنت فيه ترجع لفوق. وزر طوي الكل / افتح الكل بآخر كل تبويب إعدادات."))
@@ -1738,31 +1765,42 @@ class MainActivity : Activity() {
         if (!Characters.JOHNNY_READY) body(box, t("COMING SOON: Johnny, a second character with his own personality. Being finished.", "قريباً: جوني، شخصية ثانية بشخصيتها. قيد التجهيز."), 14f, Night.rose)
         note(box, t("Each character also keeps its own voice (pitch, speed, effects, chosen voices): change them while you wear him and they stay his. Johnny starts lower and slower; pick any voice you own or are licensed to use in the Voice tab.", "كل شخصية تحتفظ بصوتها بعد (النبرة والسرعة والمؤثرات والأصوات المختارة): غيّرها وهو لابسته وتبقى له. جوني يبدأ بصوت أخشن وأبطأ؛ واختار أي صوت تملكه أو مرخّص لك في تبويب الصوت."))
         val johnnyFace = try { android.graphics.BitmapFactory.decodeStream(assets.open("looks/johnny/portrait.webp")) } catch (e: Throwable) { null }
-        characterCard(box, "Capri", t("The original. Warm, playful, yours.", "الأساسية. دافية ومرحة وإلج."), null, wornPack == null) {
-            if (wornPack != null) { CharacterSetup.wear(this, prefs, ""); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
+        val capriAbout = t("The original. Warm, playful, yours.", "الأساسية. دافية ومرحة وإلج.")
+        characterCard(box, "Capri", capriAbout, standingPicture(""), wornPack == null) {
+            if (wornPack != null) shelfPreview("", "Capri", capriAbout, null) { CharacterSetup.wear(this, prefs, ""); toast(t("Capri is back.", "رجعت كابري.")); showTab(tab) }
         }
-        if (Characters.JOHNNY_READY) characterCard(box, "Johnny", t("Loud, blunt, loyal. Has his own voice and a 3D body.", "صاخب وصريح ووفي. له صوته وجسمه ثلاثي الأبعاد."), johnnyFace, wornPack?.id == Characters.JOHNNY_ID) {
-            if (wornPack?.id != Characters.JOHNNY_ID) { CharacterSetup.wear(this, prefs, Characters.JOHNNY_ID); toast(t("Johnny is here instead of Capri.", "جوني هنا بدل كابري.")); showTab(tab) }
+        val johnnyAbout = t("Loud, blunt, loyal. Has his own voice and a 3D body.", "صاخب وصريح ووفي. له صوته وجسمه ثلاثي الأبعاد.")
+        if (Characters.JOHNNY_READY) characterCard(box, "Johnny", johnnyAbout, johnnyFace, wornPack?.id == Characters.JOHNNY_ID) {
+            if (wornPack?.id != Characters.JOHNNY_ID) {
+                val johnny = CompanionStore.installed(this).firstOrNull { it.id == Characters.JOHNNY_ID }
+                shelfPreview(Characters.JOHNNY_ID, "Johnny", johnnyAbout, johnny) { CharacterSetup.wear(this, prefs, Characters.JOHNNY_ID); toast(t("Johnny is here instead of Capri.", "جوني هنا بدل كابري.")); showTab(tab) }
+            }
         }
         if (wornPack?.id == Characters.JOHNNY_ID) {
             btn(box, t("OPEN JOHNNY IN 3D", "افتح جوني ثلاثي الأبعاد"), true) { startActivity(Intent(this, Johnny3DActivity::class.java)) }
-            note(box, t("3D detail (Medium looks best; Low is for older phones) and smoothness", "دقة الثلاثي الأبعاد (المتوسطة أحسن؛ المنخفضة للجوالات القديمة) والسلاسة"))
-            spin(box, listOf(t("Low", "منخفضة"), t("Medium", "متوسطة")), if (prefs.getS("j3dQuality", "medium") == "low") 0 else 1) { prefs.putS("j3dQuality", if (it == 0) "low" else "medium") }
+            Johnny3D.moveLight(prefs)
+            note(box, t("3D detail (Auto takes High on a strong phone; on Auto the floating body stays at Medium) and smoothness", "دقة الثلاثي الأبعاد (التلقائي ياخذ العالية على الجوال القوي؛ وعلى التلقائي الجسم العايم يبقى متوسط) والسلاسة"))
+            val details = listOf("auto", "low", "medium", "high")
+            spin(box, listOf(t("Auto", "تلقائي"), t("Low", "منخفضة"), t("Medium", "متوسطة"), t("High", "عالية")), details.indexOf(prefs.getS("j3dQuality", "auto")).coerceAtLeast(0)) { prefs.putS("j3dQuality", details[it]) }
+            note(box, t("Size of the floating 3D body", "حجم الجسم العايم"))
+            spin(box, listOf(t("Normal", "عادي"), t("Large", "كبير"), t("Very large", "كبير جدا")), prefs.getI("j3dSize", 0).coerceIn(0, 2)) { prefs.putI("j3dSize", it) }
             val fpsList = listOf(12, 24, 30)
             spin(box, fpsList.map { "$it FPS" }, fpsList.indexOf(prefs.getI("j3dFps", 24)).coerceAtLeast(0)) { prefs.putI("j3dFps", fpsList[it]) }
             toggle(box, t("Sunglasses on", "النظارة لابسها"), "j3dGlasses", true)
             toggle(box, t("He plays guitar while idle", "يعزف جيتار وهو واقف"), "j3dGuitar", false)
+            toggle(box, t("A gesture now and then while idle", "يتحرك حركة كل شوي وهو واقف"), "j3dIdle", true)
             note(box, t("Lighting", "الإضاءة"))
-            spin(box, listOf(t("Studio", "استوديو"), t("Neon (matches the app)", "نيون (يناسب التطبيق)"), t("Sunset", "غروب"), t("Moonlight", "ضوء القمر")), prefs.getI("j3dLight", 1)) { prefs.putI("j3dLight", it) }
+            spin(box, listOf(t("Cinema", "سينمائية"), t("Studio", "استوديو"), t("Neon (matches the app)", "نيون (يناسب التطبيق)"), t("Sunset", "غروب"), t("Moonlight", "ضوء القمر")), prefs.getI("j3dLight", 0).coerceIn(0, 4)) { prefs.putI("j3dLight", it) }
             toggle(box, t("Floating Johnny is the 3D body (off = the flat picture)", "جوني العايم يكون الجسم الثلاثي الأبعاد (إذا طافي: الصورة المسطحة)"), "j3dFloat", true) {
                 try { if (CapriService.running) startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_CHARACTER).putExtra("hello", false)) } catch (e: Throwable) { Swallow.note(e) }
             }
         }
         for (p in CompanionStore.installed(this).filter { it.id != Characters.JOHNNY_ID || !Characters.JOHNNY_READY }) {
-            body(box, p.name + (if (p.about.isNotEmpty()) " \u2014 " + p.about else ""), 14f, Night.white)
-            if (wornPack?.id != p.id) btn(box, t("WEAR ", "البس ") + p.name) {
-                CharacterSetup.wear(this, prefs, p.id)
-                toast(p.name + t(" is here instead of Capri.", " بدل كابري.")); showTab(tab)
+            characterCard(box, p.name, p.about, standingPicture(p.id), wornPack?.id == p.id) {
+                if (wornPack?.id != p.id) shelfPreview(p.id, p.name, p.about, p) {
+                    CharacterSetup.wear(this, prefs, p.id)
+                    toast(p.name + t(" is here instead of Capri.", " بدل كابري.")); showTab(tab)
+                }
             }
             btn(box, t("SAVE ", "احفظ ") + p.name + t(" TO DOWNLOADS", " بالتنزيلات")) { exportCompanion(p) }
             btn(box, t("REMOVE ", "احذف ") + p.name) {
@@ -1787,7 +1825,8 @@ class MainActivity : Activity() {
             setColor(Night.alpha(Night.ground, 235)); setStroke(dp(if (worn) 2 else 1), Night.alpha(if (worn) Night.cyan else Night.rose, if (worn) 255 else 120)); cornerRadius = dp(10).toFloat()
         }
         val face = android.widget.ImageView(this)
-        face.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+        face.contentDescription = t("Portrait of $name", "صورة $name")
+        face.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         if (portrait != null) face.setImageBitmap(portrait) else face.setBackgroundColor(Night.alpha(Night.rose, 90))
         row.addView(face, LinearLayout.LayoutParams(dp(64), dp(64)))
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(12), 0, dp(8), 0)
@@ -1795,7 +1834,7 @@ class MainActivity : Activity() {
         val a = TextView(this); a.text = about; a.textSize = 12f; a.setTextColor(Night.alpha(Night.white, 190))
         col.addView(n); col.addView(a)
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val mark = TextView(this); mark.text = if (worn) t("WORN", "لابسها") else t("WEAR", "البس"); mark.typeface = tfBold; mark.textSize = 12f
+        val mark = TextView(this); mark.text = if (worn) t("WORN", "لابسها") else t("LOOK", "شوف"); mark.typeface = tfBold; mark.textSize = 12f
         mark.setTextColor(if (worn) Night.cyan else Night.white); mark.setPadding(dp(10), dp(8), dp(10), dp(8))
         row.addView(mark)
         row.setOnClickListener { wear() }
@@ -2037,6 +2076,7 @@ class MainActivity : Activity() {
         super.onResume()
         refresh()
         page.post { if (!offerSafeMode()) showNewsOnce() }
+        page.post { checkTextSizeTrial() }
         page.post { sendFirstJob() }
         // switched on in settings but never connected (after an update, or a stopped service): reconnect by itself
         if (!autoRebindTried && CapriAccess.instance == null && CapriAccess.enabledInSettings(this)) {
@@ -2080,9 +2120,10 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == 41) { if (resultCode == RESULT_OK) data?.data?.let { miniAppPicked(it) }; return }
         if (requestCode == 77) {
             val u = if (resultCode == RESULT_OK) data?.data else null
-            if (u != null) startActivity(Intent(this, ImageTranslateActivity::class.java).setAction(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            if (u != null) startActivity(Intent(this, MangaActivity::class.java).setAction(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
             return
         }
         if (requestCode == 21 && resultCode == RESULT_OK) {

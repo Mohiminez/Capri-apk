@@ -131,18 +131,28 @@ internal fun CapriService.lensPass(acc: CapriAccess, tgt: String, force: Boolean
     val areaIdx = AppMap.get(prefs.getS("translateAreas", ""), CapriAccess.foreground, prefs.getI("translateArea", 0))
     val shot = acc.shotPixels(if (areaIdx != 0) 1440 else 1100)      // a smaller area can afford a sharper picture: ML Kit wants letters at least 16 px tall
     if (covered) h.post { lensView?.alpha = 1f; subView?.alpha = 1f }
-    if (shot == null) { h.post { trAsking = false; if (force) say(L.t("I couldn't take a picture of the screen.", "ما قدرت آخذ صورة للشاشة."), false) }; return }
-    val full = android.graphics.Bitmap.createBitmap(shot.px, shot.w, shot.h, android.graphics.Bitmap.Config.ARGB_8888)
-    val ar = Lens.area(areaIdx, shot.w, shot.h)
-    val bmp = if (areaIdx != 0) android.graphics.Bitmap.createBitmap(full, ar[0], ar[1], ar[2] - ar[0], ar[3] - ar[1]) else full
-    val from = prefs.getS("translateFrom", "")
     var blocks: List<Lens.Block> = emptyList()
-    for (k in Lens.readers(from, trReader)) { val b = OfflineTranslate.recognize(bmp, k); if (Lens.enough(b)) { blocks = b; trReader = k; break } }
-    if (bmp !== full) bmp.recycle()
-    full.recycle()
+    var dx = 0; var dy = 0; var k = 1f
+    val from = prefs.getS("translateFrom", "")
+    trFromBlocked = shot == null && acc.secureBlank
+    if (shot == null) {
+        // a window that blocks pictures still reports its words and where they are
+        if (acc.secureBlank) blocks = acc.textPieces().map { Lens.Block(it.text, it.l, it.t, it.r, it.b) }
+        if (blocks.isEmpty()) { h.post { trAsking = false; if (force) say(L.t("I couldn't take a picture of the screen.", "ما قدرت آخذ صورة للشاشة."), false) }; return }
+        if (!trNoticedBlank) { trNoticedBlank = true; h.post { say(ScreenGuard.note(), false) } }
+    } else {
+        k = shot.k
+        val full = android.graphics.Bitmap.createBitmap(shot.px, shot.w, shot.h, android.graphics.Bitmap.Config.ARGB_8888)
+        val ar = Lens.area(areaIdx, shot.w, shot.h)
+        dx = ar[0]; dy = ar[1]
+        val bmp = if (areaIdx != 0) android.graphics.Bitmap.createBitmap(full, ar[0], ar[1], ar[2] - ar[0], ar[3] - ar[1]) else full
+        for (r in Lens.readers(from, trReader)) { val b = OfflineTranslate.recognize(bmp, r); if (Lens.enough(b)) { blocks = b; trReader = r; break } }
+        if (bmp !== full) bmp.recycle()
+        full.recycle()
+    }
     val ignore = Ignore.parse(prefs.getS("translateIgnore", ""))
     // one dialogue box that the reader cut into lines becomes one paragraph again; then drop what is not story
-    val usable = Lens.merge(blocks.map { Lens.Block(it.text, it.l + ar[0], it.t + ar[1], it.r + ar[0], it.b + ar[1]) })
+    val usable = Lens.merge(blocks.map { Lens.Block(it.text, it.l + dx, it.t + dy, it.r + dx, it.b + dy) })
         .filter { Lens.worth(it.text) && !Ignore.skip(it.text, ignore) }.take(14)
     if (usable.isEmpty()) {
         trSettle.stable("")
@@ -160,7 +170,7 @@ internal fun CapriService.lensPass(acc: CapriAccess, tgt: String, force: Boolean
     val fallback = Lens.tag(from) ?: "en"
     val shown = ArrayList<LensView.Item>(); val fresh = ArrayList<String>(); val freshOriginals = ArrayList<String>(); var failed = 0
     for (b0 in usable) {
-        val b = b0.scaled(shot.k)
+        val b = b0.scaled(k)
         val key = Translate.key(b.text)
         var tr = synchronized(trCache) { trCache[key] ?: Fuzzy.find(trCache.keys, key)?.let { trCache[it] } }
         if (tr == null) {
@@ -189,7 +199,44 @@ internal fun CapriService.lensPass(acc: CapriAccess, tgt: String, force: Boolean
         }
         trErrors = 0
         if (hidden) return@post
-        if (style == 2) { showLens(shown); if (fresh.isNotEmpty()) logTranslation(fresh.joinToString("\n")) }
+        if (style == 2) { showLens(shown); trLensRound++; if (fresh.isNotEmpty()) { logTranslation(fresh.joinToString("\n")); upgradeLens(usable.map { it.scaled(k) }) } }
         else if (fresh.isNotEmpty()) { val rough = fresh.joinToString("\n"); showTranslation(rough, log = false); polishWithBrain(freshOriginals, rough) }
+    }
+}
+
+/**
+ * The phone's translator draws first because it is instant; then her brain translates the whole screen in one request, with every line as
+ * context, and the better words replace the rough ones. They are cached, so the next pass shows them straight away.
+ */
+internal fun CapriService.upgradeLens(blocks: List<Lens.Block>) {
+    if (prefs.getI("translateEngine", 0) == 2 || !prefs.getB("translatePolish", true) || trPolishing || trFromBlocked || brain.isLocal() || !brain.anyReady()) return
+    trPolishing = true
+    val mine = trLensRound
+    val target = trTarget
+    val regions = blocks.map { Manga.Region(it.l, it.t, it.r, it.b, it.text) }
+    val dm = resources.displayMetrics
+    val w = maxOf(dm.widthPixels, regions.maxOf { it.r }); val h0 = maxOf(dm.heightPixels, regions.maxOf { it.b })
+    val system = Manga.system(target, prefs.getI("translateDialect", 0))
+    val question = Manga.ask(regions, w, h0, false, Manga.memoryLine(prefs.getS("translateGlossary", ""), ""), trContext.lines())
+    bg("translate-upgrade", this) {
+        val better = HashMap<Int, String>()
+        try {
+            Manga.apply(regions, Manga.parseAnswer(brain.completeBlocking(system, question, null)), w, h0)
+            regions.forEachIndexed { i, r ->
+                if (r.kind == "skip") better[i] = ""
+                else if (r.out.isNotBlank()) better[i] = if (target == "Arabic") ArabicFix.polish(r.out) else r.out
+            }
+        } catch (e: Exception) { Swallow.note(e) }
+        h.post {
+            trPolishing = false
+            if (better.isEmpty() || target != trTarget) return@post
+            // the originals are the keys: the answer replaced region texts with its own reading of them
+            synchronized(trCache) { for ((i, t) in better) trCache[Translate.key(blocks[i].text)] = t }
+            if (mine != trLensRound || lensView == null) return@post
+            showLens(blocks.mapIndexedNotNull { i, b ->
+                val t = better[i] ?: synchronized(trCache) { trCache[Translate.key(b.text)] }
+                if (t.isNullOrEmpty()) null else LensView.Item(t, b.l, b.t, b.r, b.b)
+            })
+        }
     }
 }

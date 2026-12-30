@@ -8,6 +8,8 @@ class PilotShot(val px: IntArray, val w: Int, val h: Int, val k: Float)   // k =
 // What the pilot needs from the phone: a screenshot, a tap, and a way to show where she is about to tap.
 interface PilotScreen {
     fun shot(): PilotShot?
+    /** why there is no picture, when the screen itself is the reason */
+    fun blocked(): String? = null
     fun tap(x: Int, y: Int)
     fun point(x: Int, y: Int)
     fun drag(x1: Int, y1: Int, x2: Int, y2: Int) { }      // some apps want the piece dragged, not tapped
@@ -112,7 +114,7 @@ class ChessPilot(
             if (scr == null) { tell(t("I lost my accessibility access.", "فقدت صلاحية الوصول.")); return }
             val sh = scr.shot()
             if (sh == null) {
-                if (++noShot > 6) { tell(t("I can't take screenshots (needs Android 11+ and my accessibility access).", "ما أقدر آخذ لقطات (يحتاج أندرويد 11+ وصلاحية الوصول).")); return }
+                if (++noShot > 6) { tell(scr.blocked() ?: t("I can't take screenshots (needs Android 11+ and my accessibility access).", "ما أقدر آخذ لقطات (يحتاج أندرويد 11+ وصلاحية الوصول).")); return }
                 nap(900); continue
             }
             noShot = 0
@@ -291,7 +293,7 @@ class ChessPilot(
 object ChessScan {
     fun run(scr: PilotScreen?, store: PieceStore?, ar: Boolean): String {
         fun t(en: String, arb: String) = if (ar) arb else en
-        val sh = scr?.shot() ?: return t("I can't take a screenshot (needs Android 11+ and my accessibility access).", "ما أقدر آخذ لقطة (يحتاج أندرويد 11+ وصلاحية الوصول).")
+        val sh = scr?.shot() ?: return scr?.blocked() ?: t("I can't take a screenshot (needs Android 11+ and my accessibility access).", "ما أقدر آخذ لقطة (يحتاج أندرويد 11+ وصلاحية الوصول).")
         val g = BoardVision.detect(sh.px, sh.w, sh.h) ?: return t("I can't see a chess board on the screen. Open your game and keep the board fully visible.", "ما أشوف رقعة شطرنج على الشاشة. افتح اللعبة وخلي الرقعة كاملة ظاهرة.")
         val obs = BoardVision.read(sh.px, sh.w, sh.h, g)
         val n = obs.count { it != 0 }

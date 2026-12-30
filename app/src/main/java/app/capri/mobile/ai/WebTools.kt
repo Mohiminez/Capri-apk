@@ -18,7 +18,7 @@ object WebTools {
     }
 
     private val nameOk = Regex("^[a-z][a-z0-9_]{1,23}$")
-    private val reserved = setOf("tool", "web", "read", "wiki", "weather", "do", "look", "open", "url", "music", "remember", "brief", "playing")
+    private val reserved = setOf("tool", "web", "read", "wiki", "weather", "do", "look", "open", "url", "music", "remember", "brief", "playing", "pic")
 
     fun parse(text: String): List<Tool> = text.lines().mapNotNull { raw ->
         var l = raw.trim()

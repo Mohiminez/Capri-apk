@@ -69,9 +69,11 @@ jobs:
         id: apk
         run: |
           # The version comes from the VERSION file (MAJOR.MINOR.PATCH, shown without trailing .0). Pushes with the same version replace that release.
-          read MAJ MIN PAT <<< "$(tr '.' ' ' < VERSION)"
+          RAW="$(tr -d ' \r\n' < VERSION)"; PLUS="${RAW##*[0-9]}"
+          read MAJ MIN PAT <<< "$(echo "${RAW%"$PLUS"}" | tr '.' ' ')"
           MIN=${MIN:-0}; PAT=${PAT:-0}
           if [ "$PAT" != "0" ]; then VERSION="$MAJ.$MIN.$PAT"; elif [ "$MIN" != "0" ]; then VERSION="$MAJ.$MIN"; else VERSION="$MAJ"; fi
+          VERSION="$VERSION$PLUS"
           mkdir -p dist
           ls -la app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/*arm64-v8a*.apk "dist/Capri-${VERSION}-arm64.apk"

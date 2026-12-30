@@ -66,7 +66,7 @@ class GuideActivity : Activity() {
         root.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         root.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
         list = root.tag as LinearLayout
-        setContentView(root)
+        setContentView(GlassScreen.wrap(this, root))
         intent.getStringExtra("topic")?.let { open.add(it) }
         render("")
         box.addTextChangedListener(object : TextWatcher {
@@ -191,7 +191,7 @@ class SecurityActivity : Activity() {
         val (root, sv) = frame(L.t("SECURITY CENTER", "مركز الأمان")) { finish() }
         root.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
         list = root.tag as LinearLayout
-        setContentView(root)
+        setContentView(GlassScreen.wrap(this, root))
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -243,7 +243,7 @@ class MemoryActivity : Activity() {
         add.setOnEditorActionListener { v, _, _ -> prefs.addNote(v.text.toString()); v.text = ""; render(); true }
         root.addView(add, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         list = root.tag as LinearLayout
-        setContentView(root)
+        setContentView(GlassScreen.wrap(this, root))
         box.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { query = s?.toString() ?: ""; render() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}

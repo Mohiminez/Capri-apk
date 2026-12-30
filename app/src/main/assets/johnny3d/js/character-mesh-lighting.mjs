@@ -5,6 +5,15 @@ import { normalizeNamedPresets } from './named-presets.mjs';
 // Positive X is screen right, Y is up and Z is toward the viewer.
 export const lightingPresets = {
   studio: { ambient: 1, lights: [] },
+  // a warm key from the left, a cyan rim from behind right and a little rose fill
+  cinema: {
+    ambient: 0.5,
+    lights: [
+      { x: -1.5, y: 1.2, z: 1.1, color: '#ffd9b8', brightness: 1.7 },
+      { x: 1.7, y: 0.9, z: -0.7, color: '#39e7ff', brightness: 1.9 },
+      { x: -1, y: -0.5, z: 0.8, color: '#ff4297', brightness: 0.55 },
+    ],
+  },
   neon: {
     ambient: 0.28,
     lights: [

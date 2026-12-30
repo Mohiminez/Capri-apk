@@ -22,8 +22,12 @@ object UiKit {
 
     /** False when the person turned animations off in the system settings (accessibility "remove animations"). */
     fun motionOk(ctx: Context): Boolean = try {
-        Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f && !Prefs(ctx).getB("calmUi", false)
+        val p = Prefs(ctx)
+        UiMath.motion(p.getI("motionMode", 0), Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f, p.getB("calmUi", false))
     } catch (e: Exception) { true }
+
+    /** The split-colour jitters: off in the LIGHT and OFF motion settings. */
+    fun glitchOk(ctx: Context): Boolean = motionOk(ctx) && try { Prefs(ctx).getI("motionMode", 0) != UiMath.LIGHT } catch (e: Exception) { true }
 
     /** A button that dips a little under the finger and ticks on release, like a real key. */
     fun press(v: View) {
@@ -35,6 +39,7 @@ object UiKit {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (ok) view.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
                     if (e.actionMasked == MotionEvent.ACTION_UP && ticks) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    if (e.actionMasked == MotionEvent.ACTION_UP) UiSound.play(view.context, UiSound.PRESS)
                 }
             }
             false
