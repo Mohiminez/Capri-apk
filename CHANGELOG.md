@@ -6,6 +6,8 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 Not yet run on a phone.
 
+- **Two interfaces:** after updating you choose the new or the classic one, and can switch any time (the classic header has a switch button). The classic home has every tool. In both, the box to talk to her sits near the top and holding a tool pins it. The new home shows nine tools first.
+- **Mainframe laid out for a phone:** the desktop's side bar, window buttons and Q/E keys are gone; the four tabs sit along the bottom; a compact header; bigger text and buttons; a tool opens with one tap.
 - **Mihon extensions:** add a Mihon extension repository link (Sources > Mihon extensions), install extensions, then browse, search and read from them like any other source. An extension is real code, so it runs in a locked room: an isolated Android process with no permissions, no network and no access to Capri's files. Its only way out is a checked gate to the public web, without your browser's cookies. It must be signed with the repository's key. Limits: extension library 1.6 only; no Cloudflare challenge solving, QuickJS or extension settings screen.
 - **Manga / manhwa / comic translator:** long strips are read in overlapping slices, lines are grouped into bubbles, her brain translates the whole page at once (from the picture when it can see) and keeps names the same across pages, then the old lettering is wiped and the translation written in the bubble. Without a brain the phone translates alone.
 - **Safer manga sources:** addresses from repositories and sites must be on the public web; your router, other devices on the Wi-Fi and the phone itself are refused, on redirects too.

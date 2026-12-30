@@ -51,13 +51,21 @@ object MfTools {
     }
 
     /** sort: 0 by category, 1 A to Z, 2 most used */
-    fun list(cat: Int, sort: Int, use: String, arabic: Boolean): List<Tool> {
+    fun pinned(pins: String, id: String) = id in pins.split(',')
+
+    fun togglePin(pins: String, id: String): String {
+        val now = pins.split(',').filter { it.isNotEmpty() }
+        return (if (id in now) now - id else now + id).joinToString(",")
+    }
+
+    fun list(cat: Int, sort: Int, use: String, arabic: Boolean, pins: String = ""): List<Tool> {
         val c = cats.getOrElse(cat) { "ALL" }
         val base = if (c == "ALL") all else all.filter { it.cat == c }
-        return when (sort) {
+        val sorted = when (sort) {
             1 -> base.sortedBy { if (arabic) it.ar else it.en.lowercase() }
             2 -> parseUse(use).let { m -> base.sortedByDescending { m[it.id] ?: 0 } }
             else -> base.sortedBy { cats.indexOf(it.cat) }
         }
+        return sorted.sortedByDescending { pinned(pins, it.id) }
     }
 }

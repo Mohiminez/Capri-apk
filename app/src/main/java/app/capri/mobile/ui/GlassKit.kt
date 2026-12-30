@@ -5,15 +5,14 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 
-// The Glass Mainframe of capri-desktop 1.0.4: its colours and shapes. One unit = the panel design width / 484.
+// The Glass Mainframe of capri-desktop 1.0.4: its colours and shapes, laid out for a phone. One unit = the screen width / 420.
 object Mf {
-    const val DESIGN_W = 484f
+    const val DESIGN_W = 420f
 
     private fun c(r: Int, g: Int, b: Int) = shade(255, r, g, b)
     /** a glass colour as the chosen look draws it */
@@ -79,28 +78,16 @@ abstract class MfShape : Drawable() {
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
-/** The main panel: (0,0) (W-22,0) (W,22) (W,336) (W-8,344) (W-8,H-20) (W-28,H) (0,H), red grid, scan lines, 1.5 edge. */
+/** The glass behind every screen: edge to edge, red grid, scan lines and a short accent along the top. */
 class MfPanel(private val u: Float) : MfShape() {
-    private val path = Path()
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Mf.WINE; alpha = 248 }
+    private val fill = Paint().apply { color = Mf.WINE }
     private val grid = Paint().apply { color = Mf.BORDER; alpha = 8 }
     private val scan = Paint().apply { color = Color.WHITE; alpha = 6 }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * u; color = Mf.BORDER }
-
-    override fun onBoundsChange(b: Rect) {
-        val l = b.left + 1f; val t = b.top + 1f; val r = b.right - 1f; val h = b.bottom - 1f
-        path.reset()
-        path.moveTo(l, t); path.lineTo(r - 22 * u, t); path.lineTo(r, t + 22 * u)
-        path.lineTo(r, t + 336 * u); path.lineTo(r - 8 * u, t + 344 * u)
-        path.lineTo(r - 8 * u, h - 20 * u); path.lineTo(r - 28 * u, h); path.lineTo(l, h)
-        path.close()
-    }
+    private val accent = Paint().apply { color = Mf.BORDER }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        canvas.drawPath(path, fill)
-        canvas.save()
-        canvas.clipPath(path)
+        canvas.drawRect(b, fill)
         var x = b.left.toFloat()
         while (x < b.right) { canvas.drawRect(x, b.top.toFloat(), x + u, b.bottom.toFloat(), grid); x += 32 * u }
         var y = b.top.toFloat()
@@ -108,41 +95,7 @@ class MfPanel(private val u: Float) : MfShape() {
         y = b.top.toFloat()
         val step = (3 * u).coerceAtLeast(3f)
         while (y < b.bottom) { canvas.drawRect(b.left.toFloat(), y, b.right.toFloat(), y + 1f, scan); y += step }
-        canvas.restore()
-        canvas.drawPath(path, edge)
-    }
-}
-
-/** The red spine on the left: (0,10) (10,0) (30,0) (30,H) (0,H), a notch at 49% and the version written up from the bottom. */
-class MfSpine(private val u: Float, private val version: String) : MfShape() {
-    private val path = Path()
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Mf.SPINE }
-    private val dark = Paint().apply { color = Color.BLACK; alpha = 40 }
-    private val notch = Paint().apply { color = Mf.BASE }
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Mf.BASE; textSize = 12 * u; letterSpacing = 0.16f; isFakeBoldText = true }
-
-    override fun onBoundsChange(b: Rect) {
-        val l = b.left.toFloat(); val t = b.top.toFloat(); val h = b.bottom.toFloat()
-        path.reset()
-        path.moveTo(l, t + 10 * u); path.lineTo(l + 10 * u, t); path.lineTo(l + 30 * u, t); path.lineTo(l + 30 * u, h); path.lineTo(l, h)
-        path.close()
-    }
-
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        canvas.drawPath(path, fill)
-        canvas.save()
-        canvas.clipPath(path)
-        var y = b.top.toFloat()
-        val step = (3 * u).coerceAtLeast(3f)
-        while (y < b.bottom) { canvas.drawRect(b.left.toFloat(), y, b.right.toFloat(), y + 1f, dark); y += step }
-        val ny = b.top + b.height() * 0.49f
-        canvas.drawRect(b.left.toFloat(), ny, b.left + 20 * u, ny + 58 * u, notch)
-        canvas.save()
-        canvas.rotate(-90f, b.left + 19 * u, b.bottom - 14 * u)
-        canvas.drawText(version, b.left + 19 * u, b.bottom - 14 * u, ink)
-        canvas.restore()
-        canvas.restore()
+        canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.top + 2 * u, accent)
     }
 }
 

@@ -39,4 +39,11 @@ class MfToolsTest {
         assertEquals("Alerts", MfTools.list(0, 1, "", false).first().en)
         assertEquals(mapOf("a" to 2), MfTools.parseUse("a:2,broken,:3,b:x"))
     }
+
+    @Test fun pinnedToolsComeFirstAndCanBeLetGo() {
+        val pins = MfTools.togglePin(MfTools.togglePin("", "chess"), "manga")
+        val first = MfTools.list(0, 0, "", false, pins).take(2).map { it.id }.toSet()
+        org.junit.Assert.assertEquals(setOf("chess", "manga"), first)
+        org.junit.Assert.assertEquals("manga", MfTools.togglePin(pins, "chess"))
+    }
 }

@@ -68,10 +68,8 @@ class MainActivity : Activity() {
     // the Glass Mainframe (Mainframe.kt)
     internal var mainframe = false
     internal var mfU = 1f
-    internal var mfTitle: TextView? = null
     internal var mfPts: TextView? = null
     internal var mfStrip: FrameLayout? = null
-    internal var mfSel = ""
 
     // palette
     internal val bg = Night.ground
@@ -175,7 +173,16 @@ class MainActivity : Activity() {
             if (searchBar.visibility == View.VISIBLE) { closeSearch() }
             else { searchIdx = null; searchBar.visibility = View.VISIBLE; searchBar.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(searchBar, 0) }
         }
-        head.addView(magnifier, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(8) })
+        val swap = TextView(this)
+        swap.text = "\u21C6"
+        swap.textSize = 20f
+        swap.gravity = Gravity.CENTER
+        swap.setTextColor(Night.cyan)
+        swap.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 9f)
+        swap.contentDescription = t("Change the interface", "غيّر الواجهة")
+        swap.setOnClickListener { chooseInterface() }
+        head.addView(swap, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
+        head.addView(magnifier, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
         statusDot = TextView(this)
         statusDot.typeface = tfMono
         statusDot.textSize = 12f
@@ -221,7 +228,7 @@ class MainActivity : Activity() {
             rootCol.setPadding(dp(4), 0, dp(4), dp(3))
             setContentView(neonWrap(this, rootCol))
         }
-        if (firstRun) startActivityForResult(Intent(this, FirstRunActivity::class.java), 99)
+        if (firstRun) { setupOpen = true; startActivityForResult(Intent(this, FirstRunActivity::class.java), 99) }
         showTab(tab)
     }
 
@@ -234,6 +241,8 @@ class MainActivity : Activity() {
     }
 
     internal val tabTitles = ArrayList<String>()
+    internal var setupOpen = false      // the first-time setup is on top of this screen
+    internal var choosing = false
 
     internal fun showTab(i: Int) {
         tab = i
@@ -244,7 +253,7 @@ class MainActivity : Activity() {
             val col = LinearLayout(this)
             col.orientation = LinearLayout.VERTICAL
             col.gravity = Gravity.CENTER_HORIZONTAL
-            col.setPadding(dp(1), dp(6), dp(1), dp(6))
+            col.setPadding(dp(1), dp(9), dp(1), dp(9))
             val g = TextView(this)
             g.text = glyphs[n]
             g.textSize = 18f
@@ -256,7 +265,7 @@ class MainActivity : Activity() {
             val v = TextView(this)
             v.text = name
             v.typeface = if (n == i) tfBold else tfMono
-            v.textSize = 9.5f
+            v.textSize = 11f
             v.maxLines = 1
             v.gravity = Gravity.CENTER
             v.setTextColor(if (n == i) Night.white else muted)
@@ -818,11 +827,12 @@ class MainActivity : Activity() {
             val nw = section(null)
             (nw.parent as? View)?.background = hud(d, Night.alpha(Night.cyan, 230), 14f, true, Night.alpha(Night.cyan, 45), Night.alpha(Night.rose, 40))
             nw.setPadding(dp(14), dp(12), dp(14), dp(12))
-            nw.addView(tagLine("// NEW IN 0.7", Night.alpha(Night.cyan, 235)))
-            body(nw, t("Play for me on Home, games with the on-phone brain, neon progress bars, voice looks, Discord control, safe mode, a real STOP for the on-phone AI.", "العب عني بالرئيسية، ألعاب بالعقل المحلي، أشرطة نيون، أشكال صوت، تحكم الديسكورد، وضع إنقاذ، وإيقاف حقيقي للذكاء المحلي."), 14f, Night.white)
+            nw.addView(tagLine("// NEW IN " + Updater.current(this), Night.alpha(Night.cyan, 235)))
+            body(nw, t("A manga library that reads Mihon extensions, a better translator and browser, and two interfaces to choose from.", "مكتبة مانجا تقرا إضافات Mihon، ومترجم ومتصفح أحسن، وواجهتين تختار بينهم."), 14f, Night.white)
             val r1 = LinearLayout(this); r1.orientation = LinearLayout.HORIZONTAL
-            fun jump(label: String, to: Int) { r1.addView(btn(null, label, false) { showTab(to) }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) }) }
-            jump(t("VOICE LOOKS", "أشكال الصوت"), 2); jump(t("ON-PHONE AI", "الذكاء المحلي"), 1)
+            fun open(label: String, go: () -> Unit) { r1.addView(btn(null, label, false) { go() }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) }) }
+            open(t("MANGA", "المانجا")) { startActivity(Intent(this, ShelfActivity::class.java)) }
+            open(t("INTERFACE", "الواجهة")) { chooseInterface() }
             nw.addView(r1)
             val r2 = LinearLayout(this); r2.orientation = LinearLayout.HORIZONTAL
             r2.addView(btn(null, t("EVERYTHING NEW", "كل الجديد"), true) { showNewsNow() }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
@@ -880,6 +890,7 @@ class MainActivity : Activity() {
         row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         hero.addView(row)
         val startBtn = btn(hero, "", true) { toggleService() }
+        talkBox(hero)
         refreshers.add {
             val on = CapriService.running
             status.text = if (on) t("\u25CF On your screen", "\u25CF على شاشتك") else t("\u25CB Asleep", "\u25CB نايمة")
@@ -1089,36 +1100,8 @@ class MainActivity : Activity() {
         } }
         plLive.post(liveTick)
 
-        // ---- shortcuts ----
-        val sc = section(null)
-        sc.setPadding(dp(8), dp(12), dp(8), dp(10))
-        sc.addView(tagLine("// QUICK ACCESS").apply { setPadding(dp(8), 0, 0, dp(2)) })
-        val acts = listOf(
-            Triple("\u265E", t("Chess", "شطرنج")) { startActivity(Intent(this, ChessActivity::class.java)) },
-            Triple("\u25A6", t("Games", "ألعاب")) { startActivity(Intent(this, GamesActivity::class.java).putExtra("game", "c4")) },
-            Triple("\u2726", t("Mods", "مودات")) { showTab(3) },
-            if (Faith.on(prefs)) Triple("\u262A", t("Prayer", "الصلاة")) { pendingJump = t("PRAYER, QIBLA, HIJRI", "الصلاة والقبلة والهجري"); showTab(3) }
-            else Triple("\u263C", t("Look", "الشكل")) { showTab(3) },
-            Triple("\u25CE", t("Browser", "متصفح")) { startActivity(Intent(this, BrowserActivity::class.java)) },
-            Triple("\u2302", t("Room", "غرفتها")) { startActivity(Intent(this, RoomActivity::class.java)) },
-            Triple("\u2753", t("Guide", "الدليل")) { startActivity(Intent(this, GuideActivity::class.java)) },
-            Triple("\u26E8", t("Security", "الأمان")) { startActivity(Intent(this, SecurityActivity::class.java)) })
-        for (r in 0 until 2) {
-            val grow = LinearLayout(this); grow.orientation = LinearLayout.HORIZONTAL
-            for (k in 0 until 4) {
-                val (glyph, label, go) = acts[r * 4 + k]
-                val cell = LinearLayout(this); cell.orientation = LinearLayout.VERTICAL; cell.gravity = Gravity.CENTER
-                val ic = TextView(this); ic.text = glyph; ic.textSize = 22f; ic.gravity = Gravity.CENTER; ic.setTextColor(Night.white)
-                ic.background = hud(d, Night.alpha(Night.cyan, 170), 10f, false, Night.alpha(Night.cyan, 40), Night.alpha(Night.rose, 40))
-                cell.addView(ic, LinearLayout.LayoutParams(dp(54), dp(54)))
-                val lb = TextView(this); lb.text = label; lb.typeface = tfBody; lb.textSize = 11.5f; lb.gravity = Gravity.CENTER; lb.setTextColor(Night.white); lb.setPadding(0, dp(5), 0, 0)
-                cell.addView(lb)
-                cell.foreground = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Night.alpha(Night.white, 50)), null, null)
-                cell.setOnClickListener { cell.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); go() }
-                grow.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(5), 0, dp(5)) })
-            }
-            sc.addView(grow, LinearLayout.LayoutParams(-1, -2))
-        }
+        // ---- every tool, the same list the new interface has ----
+        if (!mainframe) legacyTools()
     }
 
     // Shopping / to-do / plain lists she keeps by voice ("add milk to my shopping list"); tap an item to tick it off.
@@ -1146,12 +1129,51 @@ class MainActivity : Activity() {
         note(box, t("Tap an item to tick it off.", "اضغط على العنصر لشطبه."))
     }
 
+    /** The box to talk to her and the one-tap things to say. */
+    internal fun talkBox(into: LinearLayout) {
+        val chat = EditText(this)
+        chat.hint = t("Say something to her...", "قل لها شي...")
+        chat.setTextColor(Night.white); chat.setHintTextColor(Night.faint); chat.textSize = 15f; chat.setSingleLine(true)
+        chat.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+        chat.setPadding(dp(14), dp(10), dp(14), dp(10))
+        UiKit.focusRing(chat, dp(1), Night.deepEdge, accent, Night.field, 2)
+        fun sendToHer(msg: String) {
+            if (msg.isBlank()) return
+            if (!Settings.canDrawOverlays(this)) { toast(t("Allow floating over apps first.", "اسمح بالظهور فوق التطبيقات أول.")); return }
+            startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_ASK).putExtra("text", msg))
+            heroSprite?.let { sp -> sp.play("grin", false) { sp.play("idle") } }
+            toast(t("Sent. Look at her on your screen.", "انرسلت. طالع عليها بشاشتك."))
+        }
+        chat.setOnEditorActionListener { v, _, _ -> sendToHer(v.text.toString()); v.text = ""; true }
+        into.addView(chat, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val chipRow = LinearLayout(this); chipRow.orientation = LinearLayout.HORIZONTAL
+        val chipScroll = android.widget.HorizontalScrollView(this); chipScroll.isHorizontalScrollBarEnabled = false; chipScroll.addView(chipRow)
+        for ((label, msg) in listOf(
+            t("[ CHESS ] play for me", "[ شطرنج ] العب مكاني") to t("play chess for me", "العبي شطرنج بدالي"),
+            t("[ MODE ] study", "[ وضع ] دراسة") to t("study mode", "وضع الدراسة"),
+            t("[ EYES ] read my screen", "[ عيون ] اقري شاشتي") to t("what is on my screen?", "وش على شاشتي؟"),
+            t("[ SCAM ] is this a scam?", "[ نصب ] هل هذي رسالة نصب؟") to t("is this a scam?", "هل هذي رسالة نصب؟"),
+            t("[ TRANSLATE ] my game", "[ ترجمة ] لعبتي") to t("translate", "ترجم"),
+            t("[ DAYS ] until Christmas", "[ تواريخ ] كم باقي على الكريسمس") to t("how many days until Christmas", "كم باقي على الكريسمس"),
+            t("[ MUSIC ] play a song", "[ موسيقى ] شغلي أغنية") to t("play something on Anghami", "شغلي لي اغنية على انغامي"),
+            t("[ INFO ] what can you do", "[ معلومات ] وش تقدرين تسوين") to t("what can you do?", "وش تقدرين تسوين؟"))) {
+            val c = TextView(this); c.text = label; c.textSize = 13f; c.setTextColor(accent); c.typeface = tfMono
+            c.setPadding(dp(14), dp(8), dp(14), dp(8))
+            c.background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(Night.deep); setStroke(dp(1), Night.deepEdge) }
+            UiKit.press(c)
+            c.setOnClickListener { sendToHer(msg) }
+            chipRow.addView(c, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(8), 0) })
+        }
+        into.addView(chipScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+    }
+
     internal fun buildHome() {
         if (!mainframe) readoutLine()
         dashboard()
         listsCard()
 
-        // MAINFRAME: three bands, the way the desktop version lays out her control panel
+        // MAINFRAME: three bands, the way the desktop version lays out her control panel (the new interface says this on its ID card)
+        if (!mainframe) {
         val frame = section(null)
         val bands = listOf(
             "BRAIN" to { Providers.all[prefs.cur].name.substringBefore(" (") + " / " + prefs.model(prefs.cur).substringAfterLast('/').take(22) },
@@ -1164,6 +1186,7 @@ class MainActivity : Activity() {
             refreshers.add { vt.text = try { v() } catch (e: Throwable) { "-" } }
             r.addView(kt, LinearLayout.LayoutParams(dp(62), -2)); r.addView(vt, LinearLayout.LayoutParams(0, -2, 1f))
             frame.addView(r)
+        }
         }
 
         // a live card: greeting, her rotating thoughts, a box to talk to her, one-tap things to say
@@ -1183,40 +1206,6 @@ class MainActivity : Activity() {
             Fx.type(thought, "\u201C" + thoughts[ti % thoughts.size] + "\u201D"); ti++
             thought.postDelayed(this, 7000L) } }
         thought.post(rot)
-        val chat = EditText(this)
-        chat.hint = t("Say something to her...", "قل لها شي...")
-        chat.setTextColor(Night.white); chat.setHintTextColor(Night.faint); chat.textSize = 15f; chat.setSingleLine(true)
-        chat.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
-        chat.setPadding(dp(14), dp(10), dp(14), dp(10))
-        UiKit.focusRing(chat, dp(1), Night.deepEdge, accent, Night.field, 2)
-        fun sendToHer(msg: String) {
-            if (msg.isBlank()) return
-            if (!Settings.canDrawOverlays(this)) { toast(t("Allow floating over apps first.", "اسمح بالظهور فوق التطبيقات أول.")); return }
-            startForegroundService(Intent(this, CapriService::class.java).setAction(CapriService.ACT_ASK).putExtra("text", msg))
-            heroSprite?.let { sp -> sp.play("grin", false) { sp.play("idle") } }
-            toast(t("Sent. Look at her on your screen.", "انرسلت. طالع عليها بشاشتك."))
-        }
-        chat.setOnEditorActionListener { v, _, _ -> sendToHer(v.text.toString()); v.text = ""; true }
-        live.addView(chat, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        val chipRow = LinearLayout(this); chipRow.orientation = LinearLayout.HORIZONTAL
-        val chipScroll = android.widget.HorizontalScrollView(this); chipScroll.isHorizontalScrollBarEnabled = false; chipScroll.addView(chipRow)
-        for ((label, msg) in listOf(
-            t("[ CHESS ] play for me", "[ شطرنج ] العب مكاني") to t("play chess for me", "العبي شطرنج بدالي"),
-            t("[ MODE ] study", "[ وضع ] دراسة") to t("study mode", "وضع الدراسة"),
-            t("[ EYES ] read my screen", "[ عيون ] اقري شاشتي") to t("what is on my screen?", "وش على شاشتي؟"),
-            t("[ SCAM ] is this a scam?", "[ نصب ] هل هذي رسالة نصب؟") to t("is this a scam?", "هل هذي رسالة نصب؟"),
-            t("[ TRANSLATE ] my game", "[ ترجمة ] لعبتي") to t("translate", "ترجم"),
-            t("[ DAYS ] until Christmas", "[ تواريخ ] كم باقي على الكريسمس") to t("how many days until Christmas", "كم باقي على الكريسمس"),
-            t("[ MUSIC ] play a song", "[ موسيقى ] شغلي أغنية") to t("play something on Anghami", "شغلي لي اغنية على انغامي"),
-            t("[ INFO ] what can you do", "[ معلومات ] وش تقدرين تسوين") to t("what can you do?", "وش تقدرين تسوين؟"))) {
-            val c = TextView(this); c.text = label; c.textSize = 13f; c.setTextColor(accent); c.typeface = tfMono
-            c.setPadding(dp(14), dp(8), dp(14), dp(8))
-            c.background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(Night.deep); setStroke(dp(1), Night.deepEdge) }
-            UiKit.press(c)
-            c.setOnClickListener { sendToHer(msg) }
-            chipRow.addView(c, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(8), 0) })
-        }
-        live.addView(chipScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         val tools = section(t("TOOLS AND FIXES", "أدوات وإصلاحات"))
         tiles(tools, listOf(
@@ -2075,7 +2064,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        page.post { if (!offerSafeMode()) showNewsOnce() }
+        page.post { if (!offerSafeMode() && !offerInterface()) showNewsOnce() }
         page.post { checkTextSizeTrial() }
         page.post { sendFirstJob() }
         // switched on in settings but never connected (after an update, or a stopped service): reconnect by itself
@@ -2111,7 +2100,7 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 99) { recreate(); return }
+        if (requestCode == 99) { setupOpen = false; recreate(); return }
         if (requestCode == 31) {
             val u = if (resultCode == RESULT_OK) data?.data else null
             if (u != null) {
