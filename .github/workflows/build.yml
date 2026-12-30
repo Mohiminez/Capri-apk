@@ -39,6 +39,10 @@ jobs:
       - name: Refresh the interface string list
         run: python3 tools/gen_strings.py
 
+      # Android reads patterns with ICU, which refuses some that the desktop Java tests accept: those would crash on the phone
+      - name: Check patterns the way Android reads them
+        run: python3 tools/check_regex.py
+
       - name: Unit tests (a failing test stops the release)
         run: gradle testDebugUnitTest --no-daemon
 

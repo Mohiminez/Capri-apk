@@ -61,7 +61,7 @@ object GlassScreen {
 /** the four places, along the bottom where a thumb reaches; home comes first in the reading direction */
 private class MfTabs(a: Activity, private val u: Float, private val face: Typeface, private val names: List<String>,
                      private val selected: Int, from: Float, private val pick: (Int) -> Unit) : View(a) {
-    private val glyphs = listOf("\u2302", "\u260E", "\u2756", "\u2699")
+    private val icons = listOf("home", "phone", "mods", "settings")
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     var barAt = from
         private set
@@ -92,8 +92,8 @@ private class MfTabs(a: Activity, private val u: Float, private val face: Typefa
         for (i in 0 until 4) {
             val x = slot(i.toFloat()) * each + each / 2
             p.color = if (i == selected) Mf.CYAN else Mf.DIM
-            p.textSize = 26 * u
-            c.drawText(glyphs[i], x, 32 * u, p)
+            IconArt.draw(c, icons[i], x - 13 * u, 9 * u, 26 * u, p)
+            p.style = Paint.Style.FILL
             p.textSize = 14 * u
             c.drawText(names[i], x, 54 * u, p)
         }
@@ -117,13 +117,9 @@ private class MfTabs(a: Activity, private val u: Float, private val face: Typefa
 
 private fun mfTabOf(page: Int) = when (page) { 0 -> 0; 2 -> 1; MF_MODS -> 2; else -> 3 }
 
-private fun MainActivity.mfIcon(glyph: String, label: String, u: Float, click: () -> Unit): TextView {
-    val v = TextView(this)
-    v.text = glyph
-    v.textSize = 20f
-    v.gravity = Gravity.CENTER
-    v.setTextColor(Mf.INK)
-    v.background = MfChip(u, false)
+private fun MainActivity.mfIcon(icon: String, label: String, u: Float, click: () -> Unit): View {
+    val v = View(this)
+    v.background = android.graphics.drawable.LayerDrawable(arrayOf(MfChip(u, false), IconDrawable(icon, Mf.INK, 0.55f)))
     v.contentDescription = label
     v.setOnClickListener { click() }
     return v
@@ -172,7 +168,7 @@ internal fun MainActivity.mfRoot(body: List<Pair<View, LinearLayout.LayoutParams
     row.addView(statusDot)
     val size = dp(44)
     fun add(v: View) = row.addView(v, LinearLayout.LayoutParams(size, size).apply { marginStart = dp(10) })
-    add(mfIcon("\u2315", t("Search settings", "بحث بالإعدادات"), u) {
+    add(mfIcon("search", t("Search settings", "بحث بالإعدادات"), u) {
         if (searchBar.visibility == View.VISIBLE) closeSearch()
         else { searchIdx = null; searchBar.visibility = View.VISIBLE; searchBar.requestFocus(); (getSystemService(Activity.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(searchBar, 0) }
     })
@@ -313,12 +309,9 @@ private fun MainActivity.mfGrid(box: LinearLayout) {
             val tool = line.getOrNull(k)
             if (tool != null) {
                 cell.background = MfTile(mfU, false)
-                val glyph = TextView(this)
-                glyph.text = tool.glyph + "\uFE0E"
-                glyph.textSize = 30f
-                glyph.setTextColor(Mf.CYAN)
-                glyph.setShadowLayer(12f, 0f, 0f, Mf.CYAN)
-                cell.addView(glyph, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(10) })
+                val glyph = View(this)
+                glyph.background = IconDrawable(tool.id, Mf.CYAN)
+                cell.addView(glyph, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(18) })
                 val name = TextView(this)
                 name.text = t(tool.en, tool.ar)
                 name.typeface = tfBold

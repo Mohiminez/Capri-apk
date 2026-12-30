@@ -46,4 +46,9 @@ class MfToolsTest {
         org.junit.Assert.assertEquals(setOf("chess", "manga"), first)
         org.junit.Assert.assertEquals("manga", MfTools.togglePin(pins, "chess"))
     }
+
+    @Test fun everyToolHasADrawableIcon() {
+        for (t in MfTools.all) org.junit.Assert.assertTrue(t.id, t.id in IconArt.paths)
+        for ((id, path) in IconArt.paths) org.junit.Assert.assertTrue(id, IconArt.parse(path).isNotEmpty())
+    }
 }

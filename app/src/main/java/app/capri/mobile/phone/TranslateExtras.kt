@@ -27,7 +27,7 @@ object Glossary {
     private fun regexFor(term: String): Regex {
         val q = Regex.escape(term)
         val latin = term.any { it in 'A'..'Z' || it in 'a'..'z' }
-        return if (latin) Regex("(?<![\\\\p{L}\\\\p{N}])$q(?![\\\\p{L}\\\\p{N}])", RegexOption.IGNORE_CASE) else Regex(q)
+        return if (latin) Regex("(?<![\\p{L}\\p{N}])$q(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) else Regex(q)
     }
 
     /** The glossary lines that matter for [text], for the brain's prompt (empty when none appear). */

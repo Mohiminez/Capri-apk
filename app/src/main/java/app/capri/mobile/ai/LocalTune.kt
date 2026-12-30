@@ -185,7 +185,7 @@ object LocalTune {
     /** Small models often write the action tags slightly wrong ([open:X], [[open: X]], {{open:X}}, a missing bracket, a cut-off tag): put them right so the action still happens. */
     fun repairTags(raw: String): String {
         var s = raw.replace("\uFF3B\uFF3B", "[[").replace("\uFF3D\uFF3D", "]]").replace("\u3010\u3010", "[[").replace("\u3011\u3011", "]]")
-        s = Regex("\\{\\{\\s*($names)\\s*:(.*?)}}", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2].trim() + "]]" }
+        s = Regex("\\{\\{\\s*($names)\\s*:(.*?)\\}\\}", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2].trim() + "]]" }
         s = Regex("\\[\\[\\s*($names)\\s*:\\s*([^\\[\\]\\n]*?)\\s*]]", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2] + "]]" }
         s = Regex("(?<!\\[)\\[($names):([^\\[\\]\\n]{1,120})](?!])", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2].trim() + "]]" }
         s = Regex("\\[\\[($names):([^\\[\\]\\n]{1,120})](?!])", RegexOption.IGNORE_CASE).replace(s) { "[[" + it.groupValues[1].lowercase() + ":" + it.groupValues[2].trim() + "]]" }

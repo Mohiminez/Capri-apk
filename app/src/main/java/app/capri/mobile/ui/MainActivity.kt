@@ -163,22 +163,16 @@ class MainActivity : Activity() {
         ver.background = hud(resources.displayMetrics.density, Night.alpha(Night.rose, 200), 5f)
         head.addView(ver, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val magnifier = TextView(this)
-        magnifier.text = "\u2315"
-        magnifier.textSize = 20f
-        magnifier.gravity = Gravity.CENTER
-        magnifier.setTextColor(Night.cyan)
-        magnifier.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 9f)
+        fun headIcon(id: String) = android.graphics.drawable.LayerDrawable(arrayOf(hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 9f), IconDrawable(id, Night.cyan, 0.55f)))
+        val magnifier = View(this)
+        magnifier.contentDescription = t("Search settings", "بحث بالإعدادات")
+        magnifier.background = headIcon("search")
         magnifier.setOnClickListener {
             if (searchBar.visibility == View.VISIBLE) { closeSearch() }
             else { searchIdx = null; searchBar.visibility = View.VISIBLE; searchBar.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(searchBar, 0) }
         }
-        val swap = TextView(this)
-        swap.text = "\u21C6"
-        swap.textSize = 20f
-        swap.gravity = Gravity.CENTER
-        swap.setTextColor(Night.cyan)
-        swap.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 9f)
+        val swap = View(this)
+        swap.background = headIcon("swap")
         swap.contentDescription = t("Change the interface", "غيّر الواجهة")
         swap.setOnClickListener { chooseInterface() }
         head.addView(swap, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
@@ -248,20 +242,16 @@ class MainActivity : Activity() {
         tab = i
         prefs.putI("lastTab", i)
         tabBar.removeAllViews()
-        val glyphs = listOf("\u2302", "\u2726", "\u266A", "\u263A\uFE0E", "\u25B6\uFE0E", "\u2725", "\u2630")
+        val icons = listOf("home", "brain", "sounds", "look", "games", "hands", "more")
         for ((n, name) in tabNames.withIndex()) {
             val col = LinearLayout(this)
             col.orientation = LinearLayout.VERTICAL
             col.gravity = Gravity.CENTER_HORIZONTAL
             col.setPadding(dp(1), dp(9), dp(1), dp(9))
-            val g = TextView(this)
-            g.text = glyphs[n]
-            g.textSize = 18f
-            g.gravity = Gravity.CENTER
-            g.setTextColor(if (n == i) Night.white else muted)
-            g.setPadding(dp(16), dp(3), dp(16), dp(3))
-            if (n == i) g.background = hud(resources.displayMetrics.density, Night.alpha(Night.rose, 230), 7f, false, Night.alpha(Night.rose, 70), Night.alpha(Night.ground, 240))
-            col.addView(g, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(2) })
+            val g = View(this)
+            val art = IconDrawable(icons[n], if (n == i) Night.white else muted, 0.8f)
+            g.background = if (n == i) android.graphics.drawable.LayerDrawable(arrayOf(hud(resources.displayMetrics.density, Night.alpha(Night.rose, 230), 7f, false, Night.alpha(Night.rose, 70), Night.alpha(Night.ground, 240)), art)) else art
+            col.addView(g, LinearLayout.LayoutParams(dp(46), dp(28)).apply { bottomMargin = dp(3) })
             val v = TextView(this)
             v.text = name
             v.typeface = if (n == i) tfBold else tfMono

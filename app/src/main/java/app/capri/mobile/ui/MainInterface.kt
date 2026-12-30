@@ -115,9 +115,10 @@ internal fun MainActivity.legacyTools() {
                 val cell = LinearLayout(this); cell.orientation = LinearLayout.VERTICAL; cell.gravity = Gravity.CENTER_HORIZONTAL
                 val tool = line.getOrNull(k)
                 if (tool != null) {
-                    val ic = TextView(this); ic.text = tool.glyph + "\uFE0E"; ic.textSize = 22f; ic.gravity = Gravity.CENTER
-                    ic.setTextColor(if (MfTools.pinned(pins, tool.id)) Night.amber else Night.white)
-                    ic.background = hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 10f, false, Night.alpha(Night.cyan, 40), Night.alpha(Night.rose, 40))
+                    val ic = View(this)
+                    ic.background = android.graphics.drawable.LayerDrawable(arrayOf(
+                        hud(resources.displayMetrics.density, Night.alpha(Night.cyan, 170), 10f, false, Night.alpha(Night.cyan, 40), Night.alpha(Night.rose, 40)),
+                        IconDrawable(tool.id, if (MfTools.pinned(pins, tool.id)) Night.amber else Night.white, 0.5f)))
                     cell.addView(ic, LinearLayout.LayoutParams(dp(56), dp(56)))
                     val lb = TextView(this); lb.text = t(tool.en, tool.ar); lb.typeface = tfBody; lb.textSize = 12f; lb.gravity = Gravity.CENTER; lb.maxLines = 2
                     lb.setTextColor(Night.white); lb.setPadding(0, dp(5), 0, 0)

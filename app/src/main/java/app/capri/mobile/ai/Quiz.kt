@@ -7,7 +7,7 @@ object Quiz {
 
     private val en = Regex("^(?:(?:hey )?capri[, ]+)?(?:quiz me|test me|give me a quiz)(?: (?:on|about))? (.+)$", RegexOption.IGNORE_CASE)
     private val ar = Regex("^(?:يا ?)?(?:كابري[،, ]+)?(?:اختبرني|امتحني|امتحنّي|سوي لي (?:اختبار|كويز)|سويلي (?:اختبار|كويز)|كويز)(?: (?:في|عن|ب))? (.+)$")
-    private val howMany = Regex("[,،]?\\s*\\b?([0-9٠-٩]{1,2})\\s*(?:questions?|سؤال|أسئلة|اسئلة|أسئله|اسئله)\\s*$", RegexOption.IGNORE_CASE)
+    private val howMany = Regex("[,،]?\\s*([0-9٠-٩]{1,2})\\s*(?:questions?|سؤال|أسئلة|اسئلة|أسئله|اسئله)\\s*$", RegexOption.IGNORE_CASE)
 
     private fun digits(s: String) = s.map { if (it in '٠'..'٩') '0' + (it - '٠') else it }.joinToString("")
 
