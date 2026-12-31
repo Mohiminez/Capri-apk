@@ -43,7 +43,9 @@ object IconArt {
         "settings" to "M4 7 L20 7 M4 12 L20 12 M4 17 L20 17 D 9 7 2.2 D 15 12 2.2 D 8 17 2.2",
         "search" to "O 11 11 6 M15.500 15.500 L20 20",
         "swap" to "M4 8 L18 8 M14 4 L18 8 L14 12 M20 16 L6 16 M10 12 L6 16 L10 20",
-        "more" to "D 5 12 1.8 D 12 12 1.8 D 19 12 1.8")
+        "more" to "D 5 12 1.8 D 12 12 1.8 D 19 12 1.8",
+        "updates" to "M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z",
+        "history" to "O 12 12 9 M12 7 L12 12 L16 14")
 
     class Op(val kind: Char, val a: FloatArray)
     private val sizes = mapOf('M' to 2, 'L' to 2, 'Q' to 4, 'C' to 6, 'Z' to 0, 'O' to 3, 'D' to 3)

@@ -6,6 +6,14 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 Not yet run on a phone.
 
+- **Extensions start again:** today's extensions looked for parts Capri did not have ("UncaughtExceptionInterceptor must be present"). They are there now, with the newer compression and JavaScript libraries they call; cookies for a whole domain work inside the sandbox.
+- **Browse:** Popular and Latest, more titles as you scroll, pinned sources, one search across your sources, and a mark on titles already in your library.
+- **Zoom in the long scroll:** pinch or double-tap.
+- **Manga no longer starts on MangaDex:** Browse opens on your list of sources (with icon and language), and a source shows its popular titles as soon as you open it. MangaDex is one entry at the bottom. Errors say what the source said.
+- **Reading is a vertical scroll by default;** right-to-left and left-to-right are still in the reader. Pages appear as they arrive, and only the ones around you are downloaded. A whole chapter is downloaded only when you ask.
+- **No automatic translation:** press Translate in the reader, or turn automatic translation on in More.
+- **Extensions screen like Mihon's:** icons, a red +18 mark, languages by name, a language filter, updates and installed first.
+- Drawn icons in the library's bottom bar.
 - **Crash fixed:** asking for a quiz closed the app, and so could tidying a small model's reply: Android refuses two patterns that desktop tests accept. The build now checks every pattern the way Android reads it.
 - **Drawn icons** for the tools, the bottom bars and the header, in place of text symbols that each phone drew differently.
 - **Two interfaces:** after updating you choose the new or the classic one, and can switch any time (the classic header has a switch button). The classic home has every tool. In both, the box to talk to her sits near the top and holding a tool pins it. The new home shows nine tools first.

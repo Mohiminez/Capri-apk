@@ -6,11 +6,13 @@ package app.capri.mobile
  * Pure, so it is unit tested.
  */
 object WhatsNew {
-    const val VERSION = 95
+    const val VERSION = 97
 
     class Item(val en: String, val ar: String)
 
     val items = listOf(
+        Item("MANGA: extensions start again; Popular and Latest, endless scrolling, pinned sources, search across all sources, and zoom while reading.", "المانجا: الإضافات ترجع تشتغل؛ المشهورة والأحدث، تمرير بلا توقف، مصادر مثبتة، بحث بكل المصادر، وتكبير أثناء القراءة."),
+        Item("MANGA: browse your own sources (icons, languages, +18 mark), read by scrolling up and down, pages load as you go, and translation only when you ask.", "المانجا: تصفح مصادرك (أيقونات ولغات وعلامة +18)، اقرا نزول وصعود، الصفحات تتحمل وأنت تقرا، والترجمة بس لما تطلبها."),
         Item("TWO INTERFACES: pick the new or the classic one, and switch any time. Talk to her from the top of Home, and hold a tool to pin it.", "واجهتين: اختار الجديدة أو القديمة وبدّل بأي وقت. تكلمها من أعلى الرئيسية، وطوّل الضغط على أداة حتى تثبتها."),
         Item("MIHON EXTENSIONS: add your repository link under Manga > Browse > Sources, install and read. Each extension runs locked away from your data.", "إضافات MIHON: حط رابط المستودع من المانجا > تصفح > المصادر، ونزّل واقرا. كل إضافة محبوسة بعيد عن بياناتك."),
         Item("MANGA READER: right to left, left to right or long scroll, zoom, updates, history, categories, downloads and backup.", "قارئ المانجا: من اليمين أو اليسار أو تمرير طويل، زوم، تحديثات وسجل وتصنيفات وتنزيلات ونسخ احتياطي."),

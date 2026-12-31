@@ -112,7 +112,7 @@ class ShelfTest {
         assertEquals(ReaderKit.Act.NEXT, ReaderKit.swipe(-200f, ReaderKit.LTR))
         assertEquals(ReaderKit.Act.NEXT, ReaderKit.swipe(200f, ReaderKit.RTL))
         assertEquals(ReaderKit.WEBTOON, ReaderKit.mode("", ReaderKit.WEBTOON))
-        assertEquals(ReaderKit.RTL, ReaderKit.mode("junk", ReaderKit.LTR))
+        assertEquals(ReaderKit.WEBTOON, ReaderKit.mode("junk", ReaderKit.LTR))
         assertEquals(1.0f, ReaderKit.fit(1000, 2000, 1000, 2000), 0.001f)
         assertEquals(0.5f, ReaderKit.fit(2000, 1000, 1000, 2000), 0.001f)
         assertEquals(2.0f, ReaderKit.fit(500, 9000, 1000, 2000), 0.001f)
@@ -127,5 +127,25 @@ class ShelfTest {
             "http://127.1/", "http://2130706433/", "http://0x7f.0.0.1/", "http://0177.0.0.1/", "http://169.254.1.1/", "http://100.64.0.1/", "http://[::1]/", "http://[fd00::1]/",
             "http://[::ffff:192.168.0.1]/", "http://[64:ff9b::c0a8:1]/", "http://printer.local/", "http://nas.lan./", "https://user@example.com/", "junk"))
             assertTrue(bad, !NetGate.allowedUrl(bad))
+    }
+
+    @Test fun pagesAreFetchedAroundTheReaderOnly() {
+        val here = HashSet<Int>()
+        val order = generateSequence { ReaderKit.nextToFetch(10, 80) { it in here }.takeIf { it >= 0 }?.also { here.add(it) } }.toList()
+        assertEquals(listOf(10, 11, 12, 13, 14, 9), order)
+        assertEquals(-1, ReaderKit.nextToFetch(0, 0) { false })
+        assertEquals(1, ReaderKit.nextToFetch(0, 2) { it == 0 })
+    }
+
+    @Test fun extensionIconsAndLanguages() {
+        val old = ExtIndex.parseOld("""[{"name":"A","pkg":"x.y","apk":"a.apk","version":"1.6.1","code":1,"nsfw":1,"sources":[{"id":"1","name":"A","lang":"ar"}]}]""", "https://h.test/r/index.min.json")
+        assertEquals("https://h.test/r/icon/x.y.png", old[0].icon)
+        val new = ExtIndex.parseList("""{"extensions":[{"name":"B","packageName":"x.z","resources":{"apkUrl":"b.apk","iconUrl":"i/b.png"},"extensionLib":"1.6","versionCode":"2","versionName":"1.6.2","sources":[]}]}""".toByteArray(), "https://h.test/r/list.json")
+        assertEquals("https://h.test/r/i/b.png", new[0].icon)
+        assertEquals("ar", ExtIndex.group(old[0]))
+        assertEquals("Arabic", ExtIndex.langName("ar", false))
+        assertTrue(ExtIndex.rank("ar", true) < ExtIndex.rank("en", true))
+        assertTrue(ExtIndex.rank("en", true) < ExtIndex.rank("ja", true))
+        assertTrue(ExtIndex.rank("ja", true) < ExtIndex.rank("all", true))
     }
 }

@@ -71,7 +71,7 @@ object ExtHost {
             "browse" -> {
                 val page = (m["page"] as? Double)?.toInt() ?: 1
                 val query = text("query")
-                val found = if (query.isEmpty()) source.getPopularManga(page) else source.getSearchManga(page, query, source.getFilterList())
+                val found = if (query.isEmpty()) (if (m["latest"] == true) source.getLatestUpdates(page) else source.getPopularManga(page)) else source.getSearchManga(page, query, source.getFilterList())
                 ExtWire("{\"next\":" + found.hasNextPage + ",\"items\":[" + found.mangas.joinToString(",") { mangaJson(it) } + "]}")
             }
             "series" -> {

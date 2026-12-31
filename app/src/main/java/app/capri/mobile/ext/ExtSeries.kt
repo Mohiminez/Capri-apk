@@ -26,8 +26,8 @@ object ExtSeries {
     private fun link(m: Map<*, *>) = text(m, "url").replace("\t", "")
 
     /** An empty [query] asks for the popular ones. The second value says whether there is another page. */
-    fun browse(ctx: Context, source: String, query: String, page: Int): Pair<List<MangaSource.Found>, Boolean> {
-        val m = map(ask(ctx, source, "browse", "\"page\":$page,\"query\":" + q(query)))
+    fun browse(ctx: Context, source: String, query: String, page: Int, latest: Boolean = false): Pair<List<MangaSource.Found>, Boolean> {
+        val m = map(ask(ctx, source, "browse", "\"page\":$page,\"latest\":$latest,\"query\":" + q(query)))
         return items(m, "items").take(200).map { MangaSource.Found(link(it) + "\t" + memo(it), text(it, "title", 300), text(it, "cover")) } to (m["next"] == true)
     }
 

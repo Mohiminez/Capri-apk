@@ -34,6 +34,16 @@ class ExtSandboxService : Service() {
 
     override fun onBind(intent: Intent?): IBinder = door
 
+    // OkHttp is normally set up by a helper Android does not run in an isolated process; without it, any site that sets a cookie for its
+    // whole domain would fail. Asked by name because only the phone's build of OkHttp has it.
+    override fun onCreate() {
+        super.onCreate()
+        try {
+            val ok = Class.forName("okhttp3.OkHttp")
+            ok.getMethod("initialize", android.content.Context::class.java).invoke(ok.getField("INSTANCE").get(null), applicationContext)
+        } catch (e: Exception) { Swallow.note(e) }
+    }
+
     private val door = object : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code == END) { Process.killProcess(Process.myPid()); return true }

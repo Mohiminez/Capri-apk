@@ -176,4 +176,23 @@ class ExtTest {
         out.write(x.toInt())
         return out.toByteArray()
     }
+
+    /** Today's extensions refuse to start unless the client has these, by these names. */
+    @Test fun theClientHasWhatExtensionsLookFor() {
+        org.junit.Assume.assumeTrue(try { okhttp3.OkHttpClient(); true } catch (e: Throwable) { false })
+        val client = eu.kanade.tachiyomi.network.NetworkHelper(null) { web(it) }.client
+        val names = client.interceptors.map { it.javaClass.simpleName }
+        for (wanted in listOf("UncaughtExceptionInterceptor", "UserAgentInterceptor", "CloudflareInterceptor")) assertTrue("$names", wanted in names)
+        assertEquals("UncaughtExceptionInterceptor", names.first())
+        client.newCall(okhttp3.Request.Builder().url("https://site.test/popular").build()).execute().close()
+        val headers = (asked.last()["headers"] as List<*>).map { (it as List<*>)[0] }
+        assertTrue("$headers", "User-Agent" in headers)
+    }
+
+    @Test fun zoomStaysUnderTheFinger() {
+        assertEquals(1f, ZoomMath.scale(0.5f), 0f); assertEquals(4f, ZoomMath.scale(9f), 0f)
+        assertEquals(-500f, ZoomMath.shift(0f, 1f, 2f, 500f, 1000f), 0.01f)
+        assertEquals(0f, ZoomMath.shift(-500f, 2f, 1f, 500f, 1000f), 0.01f)
+        assertEquals(-1000f, ZoomMath.clamp(-5000f, 2f, 1000f), 0f)
+    }
 }

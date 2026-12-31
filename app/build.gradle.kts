@@ -84,14 +84,18 @@ kotlin { compilerOptions { freeCompilerArgs.add("-Xcontext-parameters") } }
 dependencies {
     testImplementation("junit:junit:4.13.2")
     // Mihon extensions are compiled against these; they are only used by the sandbox that runs them
-    implementation("com.squareup.okhttp3:okhttp:5.0.0")
-    implementation("com.squareup.okhttp3:okhttp-brotli:5.0.0")
+    // 5.3 has the compression classes today's extensions call; 5.4 and later need a newer Android build tool
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("com.squareup.okhttp3:okhttp-brotli:5.3.2")
+    implementation("com.squareup.okhttp3:okhttp-zstd:5.3.2")
+    // the small JavaScript engine some sources use to read their site
+    implementation("app.cash.quickjs:quickjs-android:0.9.2")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("io.reactivex:rxjava:1.3.8")
     implementation("uy.kohesive.injekt:injekt-core:1.16.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json-okio:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json-okio:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.11.0")
     implementation("androidx.preference:preference:1.2.1")
     // Optional helper: one-tap permission set-up and shell fallbacks when Shizuku is running
     implementation("dev.rikka.shizuku:api:13.1.5")

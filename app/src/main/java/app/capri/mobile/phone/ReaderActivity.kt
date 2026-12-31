@@ -26,25 +26,30 @@ import android.widget.Toast
 import java.io.File
 
 /**
- * Reads a chapter from the library: right-to-left, left-to-right or one long webtoon scroll, full screen, with zoom. With translation on,
- * the page in front of you is translated first and the next ones are prepared while you read.
+ * Reads a chapter from the library: one long scroll (the default), right-to-left or left-to-right, full screen, with zoom. Pages are
+ * downloaded around the one in front of you and shown as they arrive. Translation runs only when asked for.
  */
 class ReaderActivity : Activity() {
     private val prefs by lazy { Prefs(this) }
     private var series = ""
     private var chapter = ""
     private var files: List<File> = emptyList()
-    private var mode = ReaderKit.RTL
+    private var mode = ReaderKit.WEBTOON
+    private var source: ShelfStore.Pages? = null
+    private val broken: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()   // pages that didn't download
+    private var loading = -1                          // the chapter a download worker is running for
+    private var asked: Boolean? = null                // the translate button, for as long as this screen is open
+    private lateinit var nextButton: TextView
     @Volatile private var at = 0
     @Volatile private var session = 0              // the chapter on screen
     @Volatile private var working = 0              // the translating worker that counts
-    private var translating = true
+    private var translating = false
     private val failed = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private val ready = java.util.concurrent.ConcurrentHashMap<Int, File>()
 
     private lateinit var holder: FrameLayout
     private lateinit var zoom: ZoomView
-    private lateinit var strip: ListView
+    private lateinit var strip: ZoomList
     private lateinit var top: LinearLayout
     private lateinit var bottom: LinearLayout
     private lateinit var title: TextView
@@ -69,25 +74,27 @@ class ReaderActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor = Color.BLACK; window.navigationBarColor = Color.BLACK
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
-        translating = prefs.getB("readerTranslate", true)
         val root = FrameLayout(this); root.setBackgroundColor(Color.BLACK)
         holder = FrameLayout(this); root.addView(holder, -1, -1)
         zoom = ZoomView(this)
         zoom.onTap = { x -> act(ReaderKit.tap(x, zoom.width, mode)) }
         zoom.onSwipe = { dx -> act(ReaderKit.swipe(dx, mode)) }
         zoom.onHold = { pageMenu(at) }
-        strip = ListView(this); strip.divider = null; strip.dividerHeight = 0; strip.isVerticalScrollBarEnabled = false
+        strip = ZoomList(this); strip.divider = null; strip.dividerHeight = 0; strip.isVerticalScrollBarEnabled = false
+        nextButton = button(L.t("Next chapter  \u2193", "الفصل التالي  \u2193")) { step(1) }
+        nextButton.setPadding(dp(14), dp(28), dp(14), dp(56))
+        strip.addFooterView(nextButton)
         strip.adapter = webtoon
-        strip.setOnItemClickListener { _, _, _, _ -> bars(top.visibility != View.VISIBLE) }
+        strip.setOnItemClickListener { _, _, i, _ -> if (i in broken) { broken.remove(i); status.text = ""; fill(i); load() } else bars(top.visibility != View.VISIBLE) }
         strip.setOnItemLongClickListener { _, _, i, _ -> pageMenu(i); true }
         strip.setOnScrollListener(object : AbsListView.OnScrollListener {
             override fun onScrollStateChanged(v: AbsListView?, state: Int) {}
             override fun onScroll(v: AbsListView?, first: Int, visible: Int, total: Int) {
                 if (mode != ReaderKit.WEBTOON || files.isEmpty()) return
                 // the last page counts once its picture is really on the screen, not while empty placeholders fill it
-                val end = first + visible >= total && total > 0 && v?.getChildAt(visible - 1)?.let { (it as? ImageView)?.drawable != null && it.bottom <= v.height } == true
+                val end = (v?.getChildAt(files.size - 1 - first) as? ImageView)?.let { it.drawable != null && it.bottom <= v.height } == true
                 val page = if (end) files.size - 1 else first.coerceAtMost(files.size - 1)
-                if (page != at) { at = page; progress(); translate() }
+                if (page != at) { at = page; progress(); load(); translate() }
             }
         })
         holder.addView(zoom, -1, -1); holder.addView(strip, -1, -1)
@@ -96,7 +103,7 @@ class ReaderActivity : Activity() {
         top.addView(button("\u2190") { finish() })
         title = TextView(this); title.setTextColor(Color.WHITE); title.textSize = 14f; title.maxLines = 2
         top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        languageButton = button("") { translating = !translating; if (!translating) { working++; status.text = "" }; prefs.putB("readerTranslate", translating); refresh() }
+        languageButton = button("") { translating = !translating; asked = translating; if (!translating) { working++; status.text = "" }; refresh() }
         top.addView(languageButton)
         top.addView(button("\u22EE") { pageMenu(at) })
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
@@ -149,27 +156,59 @@ class ReaderActivity : Activity() {
         val c = s.chapters.firstOrNull { it.id == wanted } ?: Shelf.resume(s) ?: run { finish(); return }
         val mine = ++session
         working++
-        series = id; chapter = c.id; files = emptyList(); failed.clear(); ready.clear(); cache.evictAll()
-        mode = ReaderKit.mode(s.mode, prefs.getS("readerMode", ReaderKit.RTL))
+        series = id; chapter = c.id; files = emptyList(); source = null; nextButton.visibility = View.INVISIBLE; strip.reset(); broken.clear(); translating = asked ?: (c.translated || prefs.getB("readerAuto", false)); failed.clear(); ready.clear(); cache.evictAll()
+        mode = ReaderKit.mode(s.mode, prefs.getS("readerMode", ReaderKit.WEBTOON))
         title.text = s.title + "\n" + L.t("Chapter ", "الفصل ") + Shelf.label(c.number) + (if (c.name.isEmpty()) "" else " \u00B7 " + c.name)
         zoom.set(null); webtoon.notifyDataSetChanged()
         status.text = L.t("Opening...", "أفتح..."); bars(true)
         bg("reader-open", applicationContext) {
             var why = ""
-            val found = try {
-                ShelfStore.ensurePages(applicationContext, id, c.id) { n, of -> runOnUiThread { if (mine == session) status.text = L.t("Downloading page $n of $of...", "أنزّل صفحة $n من $of...") } }
-            } catch (e: Throwable) { Swallow.note(e); why = ApiErrors.clean(e, L.ar); emptyList() }
+            val found = try { ShelfStore.open(applicationContext, id, c.id) } catch (e: Throwable) { Swallow.note(e); why = e.message?.take(300) ?: ApiErrors.clean(e, L.ar); null }
             runOnUiThread {
                 if (mine != session || isDestroyed) return@runOnUiThread
-                files = found
-                if (found.isEmpty()) { status.text = why.ifEmpty { L.t("This chapter has no pages here.", "هالفصل ما بيه صفحات.") }; return@runOnUiThread }
+                if (found == null) { status.text = why.ifEmpty { L.t("This chapter has no pages here.", "هالفصل ما بيه صفحات.") }; return@runOnUiThread }
+                source = found; files = found.files
                 status.text = ""
-                at = c.at.coerceIn(0, found.size - 1)
-                seek.max = found.size - 1
+                at = c.at.coerceIn(0, files.size - 1)
+                seek.max = files.size - 1
                 ShelfStore.edit(this, id) { x -> x.opened = System.currentTimeMillis(); x.fresh = 0; x.chapters.firstOrNull { it.id == c.id }?.opened = System.currentTimeMillis() }
-                bars(false); refresh()
+                bars(false); refresh(); load()
             }
         }
+    }
+
+    // ---- downloading, a few pages around the one on screen ----
+
+    private fun nextMissing() = ReaderKit.nextToFetch(at, files.size) { files.getOrNull(it)?.isFile == true || it in broken }
+
+    private fun load() {
+        val pages = source ?: return
+        val now = session
+        if (loading == now || nextMissing() < 0) return
+        loading = now
+        bg("reader-load", applicationContext) {
+            while (now == session) {
+                val i = nextMissing()
+                if (i < 0) break
+                val ok = try { pages.fetch(i) } catch (e: Throwable) { Swallow.note(e); false }
+                if (!ok) broken.add(i)
+                runOnUiThread { if (now == session && !isDestroyed) arrived(i, ok) }
+            }
+            if (now == session) try { pages.finish() } catch (e: Exception) { Swallow.note(e) }
+            runOnUiThread { if (loading == now) { loading = -1; if (now == session && !isDestroyed) load() } }
+        }
+    }
+
+    private fun arrived(i: Int, ok: Boolean) {
+        if (!ok) { if (i == at) status.text = L.t("Page ${i + 1} didn't download. Tap it to try again.", "صفحة ${i + 1} ما تنزلت. اضغطها حتى أعيد المحاولة."); if (mode == ReaderKit.WEBTOON) fill(i); return }
+        if (mode == ReaderKit.WEBTOON) fill(i) else if (i == at) { status.text = ""; draw(false, 0) }
+        translate()
+    }
+
+    /** Redraws one page of the long scroll, if it is on screen. */
+    private fun fill(i: Int) {
+        val child = strip.getChildAt(i - strip.firstVisiblePosition) as? ImageView ?: return
+        webtoon.getView(i, child, strip)
     }
 
     private fun keep() {
@@ -180,13 +219,14 @@ class ReaderActivity : Activity() {
     }
 
     private fun refresh() {
-        languageButton.text = if (translating) L.t("Translated", "مترجم") else L.t("Original", "الأصلي")
+        languageButton.text = if (translating) L.t("Original", "الأصلي") else L.t("Translate", "ترجم")
         modeButton.text = L.t("Reading: ", "القراءة: ") + modeName(mode)
         zoom.visibility = if (mode == ReaderKit.WEBTOON) View.GONE else View.VISIBLE
         strip.visibility = if (mode == ReaderKit.WEBTOON) View.VISIBLE else View.GONE
         seek.scaleX = if (mode == ReaderKit.RTL) -1f else 1f
         if (mode == ReaderKit.WEBTOON) { webtoon.notifyDataSetChanged(); strip.setSelection(at) } else draw(false, 0)
-        progress(); translate()
+        nextButton.visibility = if (files.isEmpty()) View.INVISIBLE else View.VISIBLE
+        progress(); load(); translate()
     }
 
     private fun progress() {
@@ -203,6 +243,7 @@ class ReaderActivity : Activity() {
     private fun draw(keepZoom: Boolean, from: Int) {
         val f = shownFile(at) ?: return
         val mine = ++drawing
+        if (!f.isFile) { zoom.set(null); status.text = L.t("Loading page ${at + 1}...", "أحمّل صفحة ${at + 1}..."); return }
         val now = session
         bg("reader-page", applicationContext) {
             val b = bitmap(f)
@@ -218,10 +259,12 @@ class ReaderActivity : Activity() {
     private fun go(i: Int, from: Int = 0) {
         if (files.isEmpty()) return
         at = i.coerceIn(0, files.size - 1)
+        broken.remove(at)
+        status.text = ""
         progress()
         if (mode == ReaderKit.WEBTOON) strip.setSelection(at) else draw(false, from)
         if (at == files.size - 1) keep()
-        translate()
+        load(); translate()
     }
 
     private fun act(a: ReaderKit.Act) {
@@ -247,7 +290,7 @@ class ReaderActivity : Activity() {
 
     /** The page you are on, then three ahead. */
     private fun wanted(): Int {
-        for (i in at..minOf(at + 3, files.size - 1)) if (i >= 0 && !ready.containsKey(i) && !failed.containsKey(i)) return i
+        for (i in at..minOf(at + 3, files.size - 1)) if (i >= 0 && !ready.containsKey(i) && !failed.containsKey(i) && files[i].isFile) return i
         return -1
     }
 
@@ -302,13 +345,15 @@ class ReaderActivity : Activity() {
         override fun getItem(p: Int) = files[p]
         override fun getItemId(p: Int) = p.toLong()
         override fun getView(p: Int, old: View?, parent: ViewGroup?): View {
-            val v = old as? ImageView ?: ImageView(this@ReaderActivity).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER; minimumHeight = dp(320) }
+            val v = old as? ImageView ?: ImageView(this@ReaderActivity).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER }
+            v.minimumHeight = dp(320)
             v.layoutParams = AbsListView.LayoutParams(-1, -2)
             val f = shownFile(p) ?: return v
             v.tag = f.path
             val have = cache.get(f.path)
             if (have != null) { v.setImageBitmap(have); return v }
             v.setImageDrawable(null)
+            if (!f.isFile) return v
             val now = session
             bg("reader-strip", applicationContext) {
                 val b = bitmap(f)
@@ -320,17 +365,17 @@ class ReaderActivity : Activity() {
 
     // ---- menus ----
 
-    private fun modeName(m: String) = when (m) { ReaderKit.RTL -> L.t("right to left (manga)", "من اليمين (مانجا)"); ReaderKit.LTR -> L.t("left to right", "من اليسار"); else -> L.t("long scroll (manhwa)", "تمرير طويل (مانهوا)") }
+    private fun modeName(m: String) = when (m) { ReaderKit.RTL -> L.t("right to left (manga)", "من اليمين (مانجا)"); ReaderKit.LTR -> L.t("left to right", "من اليسار"); else -> L.t("scroll up and down", "نزول وصعود") }
 
     private fun chooseMode() {
-        val all = listOf(ReaderKit.RTL, ReaderKit.LTR, ReaderKit.WEBTOON)
+        val all = listOf(ReaderKit.WEBTOON, ReaderKit.RTL, ReaderKit.LTR)
         darkDialog(AlertDialog.Builder(this).setTitle(L.t("Reading mode for this series", "طريقة القراءة لهالمانجا")).setItems(all.map { modeName(it) }.toTypedArray()) { _, i ->
             mode = all[i]; prefs.putS("readerMode", mode); ShelfStore.edit(this, series) { it.mode = all[i] }; refresh()
         }.create())
     }
 
     private fun pageMenu(i: Int) {
-        val f = shownFile(i) ?: return
+        val f = shownFile(i)?.takeIf { it.isFile } ?: return
         val items = arrayOf(L.t("Translate this page again", "ترجم هالصفحة من جديد"), L.t("Save this page", "احفظ هالصفحة"), L.t("Use as the cover", "خليها الغلاف"), L.t("Bookmark this chapter", "علّم هالفصل"))
         darkDialog(AlertDialog.Builder(this).setItems(items) { _, k ->
             when (k) {

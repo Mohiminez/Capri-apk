@@ -45,7 +45,7 @@ class ShelfActivity : Activity() {
     private lateinit var body: FrameLayout
     private lateinit var status: TextView
     private var tab = LIBRARY
-    private var browsingSources = false       // inside Browse: the sources list instead of the search
+    private var browsingSources = false       // inside Browse: the extensions screen instead of the sources
     private var query = ""                    // the library's search box
     private var category = ""
     private var unreadOnly = false
@@ -57,7 +57,7 @@ class ShelfActivity : Activity() {
     private var listTop = 0
     private var chapterList: ListView? = null
     private var open: String? = null          // the series being looked at
-    private var from = "mangadex"             // what Browse searches
+    private var from = ""                     // the source being browsed; empty shows the list of sources
     private var round = 0
     private val loader = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
@@ -152,6 +152,8 @@ class ShelfActivity : Activity() {
     override fun onBackPressed() {
         if (selected.isNotEmpty()) { selected.clear(); show() }
         else if (open == null && tab == BROWSE && extOpen.isNotEmpty()) { extOpen = ""; show() }
+        else if (open == null && tab == BROWSE && !browsingSources && from.isNotEmpty()) leaveSource()
+        else if (open == null && tab == BROWSE && !browsingSources && everywhere.isNotEmpty()) leaveEverywhere()
         else if (open != null) { open = null; show() }
         else if (tab != LIBRARY) { tab = LIBRARY; show() }
         else super.onBackPressed()
@@ -173,12 +175,12 @@ class ShelfActivity : Activity() {
     }
 
     private fun buildNav() {
-        val items = listOf("\u25A6" to L.t("Library", "المكتبة"), "\u2726" to L.t("Updates", "التحديثات"), "\u25F7" to L.t("History", "السجل"),
-            "\u2316" to L.t("Browse", "تصفح"), "\u2261" to L.t("More", "المزيد"))
+        val items = listOf("manga" to L.t("Library", "المكتبة"), "updates" to L.t("Updates", "التحديثات"), "history" to L.t("History", "السجل"),
+            "browser" to L.t("Browse", "تصفح"), "more" to L.t("More", "المزيد"))
         for ((n, item) in items.withIndex()) {
             val on = n == tab
             val cell = LinearLayout(this); cell.orientation = LinearLayout.VERTICAL; cell.gravity = Gravity.CENTER
-            val icon = words(item.first, 19f, if (on) Night.cyan else Night.faint); icon.gravity = Gravity.CENTER
+            val icon = ImageView(this); icon.setImageDrawable(IconDrawable(item.first, if (on) Night.cyan else Night.faint)); icon.setPadding(0, dp(5), 0, dp(5))
             if (on) icon.background = box(Night.ground, Night.rule, 16)
             cell.addView(icon, LinearLayout.LayoutParams(dp(52), dp(30)))
             cell.addView(words(item.second, 10.5f, if (on) Night.cyan else Night.faint).apply { gravity = Gravity.CENTER })
@@ -570,7 +572,7 @@ class ShelfActivity : Activity() {
         } catch (e: Exception) { Swallow.note(e) }
     }
 
-    private fun grid(cards: List<Card>, into: ViewGroup = body) {
+    private fun grid(cards: List<Card>, into: ViewGroup = body): GridView {
         val g = GridView(this)
         g.numColumns = GridView.AUTO_FIT; g.columnWidth = dp(108); g.stretchMode = GridView.STRETCH_COLUMN_WIDTH
         g.horizontalSpacing = dp(10); g.verticalSpacing = dp(14); g.setPadding(dp(12), dp(6), dp(12), dp(20)); g.clipToPadding = false
@@ -605,32 +607,223 @@ class ShelfActivity : Activity() {
         g.setOnItemLongClickListener { _, _, i, _ -> cards[i].hold(); true }
         g.layoutAnimation = entrance()
         into.addView(g, if (into is LinearLayout) LinearLayout.LayoutParams(-1, 0, 1f) else FrameLayout.LayoutParams(-1, -1))
+        return g
     }
 
-    // ---- browse: search, and the sources behind it ----
+    // ---- browse: the sources, and what is in them ----
 
     private fun browse() {
-        head.addView(pill(L.t("Search", "البحث"), !browsingSources) { browsingSources = false; show() })
-        head.addView(pill(L.t("Sources", "المصادر"), browsingSources) { browsingSources = true; round++; status.text = ""; show() }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(8), 0, 0, 0) })
-        if (!browsingSources) discover() else if (extOpen.isNotEmpty()) extensions() else sources()
+        head.addView(pill(L.t("Sources", "المصادر"), !browsingSources) { browsingSources = false; extOpen = ""; from = ""; everywhere = ""; everyRound++; show() })
+        head.addView(pill(L.t("Extensions", "الإضافات"), browsingSources) { browsingSources = true; round++; status.text = ""; show() }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(8), 0, 0, 0) })
+        if (browsingSources) { if (extOpen.isNotEmpty()) extensions() else sources() }
+        else if (from.isNotEmpty() && browsable().any { it.key == from }) discover()
+        else { from = ""; if (everywhere.isNotEmpty()) searchedEverywhere() else sourceList() }
     }
-
 
     private var lastQuery = ""
     private var extOpen = ""                  // the Mihon store whose extensions are listed
     private var extQuery = ""
     private var page = 1
     private var more = false
-
-    private fun extSources() = ExtStore.installed(this).flatMap { e -> e.sources.map { ExtSeries.sourceKey(e.pkg, it.id) to (it.name + " (" + it.lang + ")") } }
     private var results: List<MangaSource.Found> = emptyList()
+    private var latest = false                // browsing what is new instead of what is popular
+    private var loadingRound = -1             // the round a next page is on its way for
+    private var addCards: ((List<MangaSource.Found>) -> Unit)? = null
+    private var everywhere = ""               // a search across the sources; empty when there is none
+    private var everyRound = 0
+    private val everyFound = LinkedHashMap<String, Pair<String, List<MangaSource.Found>>>()   // source -> (word about it, what it found)
+    private val everyRows = HashMap<String, LinearLayout>()
+    private val refreshed = HashSet<String>() // stores already re-read for their icons while this screen lives
+
+    private class From(val key: String, val name: String, val lang: String, val icon: String, val adult: Boolean)
+
+    private fun catalog() = ExtStore.repos(prefs).flatMap { ExtStore.cached(this, it)?.list.orEmpty() }.associateBy { it.pkg }
+
+    /** Everything that can be browsed: the installed extensions' sources first, then the site descriptions, then MangaDex. */
+    private fun browsable(): List<From> {
+        val known = catalog()
+        val ext = ExtStore.installed(this).flatMap { e ->
+            val info = known[e.pkg]
+            e.sources.map { From(ExtSeries.sourceKey(e.pkg, it.id), it.name, it.lang, info?.icon.orEmpty(), info?.adult == true) }
+        }.sortedWith(compareBy({ ExtIndex.rank(it.lang.lowercase(), L.ar) }, { it.name.lowercase() }))
+        return ext + ShelfStore.installed(this, prefs).map { From(it.id, it.name, it.lang, "", false) } + From("mangadex", "MangaDex", "all", "", false)
+    }
+
+    private fun openSource(key: String) {
+        from = key; prefs.putS("mangaFrom", key); latest = false; everyRound++; results = emptyList(); more = false; lastQuery = ""; page = 1; round++; status.text = ""; show()
+        // like Mihon: opening a source shows its popular titles straight away (site descriptions can only search)
+        if (key.startsWith("ext:") || key == "mangadex") search("")
+    }
+
+    private fun leaveSource() { from = ""; results = emptyList(); more = false; round++; status.text = ""; show() }
+
+    /** A picture for a source: its own icon when the store gives one, its first letter until then. */
+    private fun icon(name: String, url: String): View {
+        val box = FrameLayout(this); box.background = box(Night.ground, Night.rule, 10); box.clipToOutline = true
+        box.addView(words(name.trim().take(1).uppercase(), 18f, Night.cyan, true).apply { gravity = Gravity.CENTER }, -1, -1)
+        if (url.startsWith("http")) {
+            val picture = ImageView(this); picture.scaleType = ImageView.ScaleType.FIT_CENTER
+            box.addView(picture, -1, -1)
+            show(picture, null, url, bare = true)
+        }
+        return box
+    }
+
+    private fun adultMark() = words("+18", 11f, android.graphics.Color.WHITE, true).apply {
+        background = box(0xFFD32F2F.toInt(), 0xFFFF8A80.toInt(), 6); setPadding(dp(6), dp(1), dp(6), dp(1))
+    }
+
+    /** One line in the lists: icon, name, what is known about it, the 18+ mark, and a button. */
+    private fun entry(name: String, note: String, url: String, adult: Boolean, action: String, strong: Boolean, act: () -> Unit, open: () -> Unit): View {
+        val row = LinearLayout(this); row.gravity = Gravity.CENTER_VERTICAL; row.background = box(Night.field, Night.rule, 12); row.setPadding(dp(10), dp(9), dp(8), dp(9))
+        row.addView(icon(name, url), LinearLayout.LayoutParams(dp(42), dp(42)))
+        val text = LinearLayout(this); text.orientation = LinearLayout.VERTICAL; text.setPadding(dp(11), 0, dp(6), 0)
+        val line = LinearLayout(this); line.gravity = Gravity.CENTER_VERTICAL
+        line.addView(words(name, 14.5f, Night.white).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = dp(170) })
+        if (adult) line.addView(adultMark(), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) })
+        text.addView(line)
+        text.addView(words(note, 11.5f, Night.faint).apply { maxLines = 2 })
+        row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
+        if (action.isNotEmpty()) row.addView(pill(action, strong) { act() }.apply { isFocusable = false })
+        row.setOnClickListener { open() }; press(row)
+        return row
+    }
+
+    private fun header(t: String) = words(t, 12f, Night.cyan, true).apply { setPadding(dp(2), dp(12), dp(2), dp(6)) }
+    private fun spaced() = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(7)) }
+
+    private fun sourceList() {
+        val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(12), 0, dp(12), dp(24))
+        val all = browsable()
+        val pins = pinned()
+        fun add(f: From) {
+            val row = entry(f.name, ExtIndex.langName(f.lang, L.ar) + (if (f.key == "mangadex") "  \u2022 " + L.t("built in", "مدمج") else ""),
+                f.icon, f.adult, if (f.key in pins) "\u2605" else "\u2606", f.key in pins, { togglePin(f.key) }) { openSource(f.key) }
+            column.addView(row, spaced())
+        }
+        val find = EditText(this); find.hint = L.t("Search all your sources at once", "دوّر بكل مصادرك مرة وحدة"); find.setSingleLine(); find.textSize = 14f
+        find.setTextColor(Night.white); find.setHintTextColor(Night.faint)
+        find.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        find.setOnEditorActionListener { v, _, _ -> searchEverywhere(v.text.toString()); true }
+        if (all.size > 1) column.addView(find, spaced())
+        if (all.size == 1) column.addView(pill(L.t("Get sources from a repository", "نزّل مصادر من مستودع"), true) { browsingSources = true; show() }, spaced())
+        all.firstOrNull { it.key == prefs.getS("mangaFrom", "") && it.key !in pins }?.let { column.addView(header(L.t("Last used", "آخر استخدام"))); add(it) }
+        val kept = all.filter { it.key in pins }
+        if (kept.isNotEmpty()) { column.addView(header(L.t("Pinned", "المثبتة"))); kept.forEach(::add) }
+        var group = ""
+        for (f in all) {
+            val name = if (f.key == "mangadex") L.t("Built in", "المدمج") else ExtIndex.langName(f.lang, L.ar)
+            if (name != group) { group = name; column.addView(header(name)) }
+            add(f)
+        }
+        val scroll = ScrollView(this); scroll.addView(column)
+        body.addView(scroll, -1, -1)
+    }
+
+    private fun pinned() = prefs.getS("mangaPins", "").split(',').filter { it.isNotEmpty() }.toSet()
+    private fun togglePin(key: String) { val now = pinned(); prefs.putS("mangaPins", (if (key in now) now - key else now + key).joinToString(",")); show() }
+
+    // ---- one search across the sources ----
+
+    private fun leaveEverywhere() { everywhere = ""; everyRound++; status.text = ""; show() }
+
+    private fun searchEverywhere(q: String) {
+        val wanted = q.trim()
+        if (wanted.isEmpty()) return
+        val pins = pinned()
+        val last = prefs.getS("mangaFrom", "")
+        val adult = prefs.getB("mangaAdult", false)
+        // the pinned and the last used first, then the languages a reader here is likely to read; twelve is enough to wait for
+        val asked = browsable().filter { it.key in pins || it.key == last || it.key == "mangadex" || (it.lang.lowercase() in setOf("ar", "en", "all", "multi") && (adult || !it.adult)) }
+            .sortedBy { if (it.key in pins) 0 else if (it.key == last) 1 else 2 }.take(12)
+        everywhere = wanted; everyFound.clear()
+        for (f in asked) everyFound[f.key] = L.t("waiting...", "بالانتظار...") to emptyList()
+        val mine = ++everyRound
+        status.text = ""; show()
+        val app = applicationContext
+        val defs = ShelfStore.installed(this, prefs).associateBy { it.id }
+        bg("shelf-everywhere", app) {
+            for (f in asked) {
+                if (mine != everyRound) return@bg
+                main.post { if (mine == everyRound) foundIn(f.key, L.t("searching...", "أدوّر..."), emptyList()) }
+                var why = ""
+                val def = defs[f.key]
+                val found = try {
+                    if (f.key.startsWith("ext:")) ExtSeries.browse(app, f.key, wanted, 1).first
+                    else if (def == null) MangaSource.parseSearch(ShelfStore.text(app, MangaSource.searchUrl(wanted)))
+                    else MangaSource.parseItems(ShelfStore.scrape(app, MangaSource.searchAddress(def, wanted), MangaSource.searchJs(def)))
+                } catch (e: Throwable) { Swallow.note(e); why = failure(f.key, e); emptyList() }
+                main.post { if (mine == everyRound) foundIn(f.key, why.ifEmpty { if (found.isEmpty()) L.t("nothing", "ما في شي") else "" }, found.take(15)) }
+            }
+        }
+    }
+
+    /** Ends a running search across the sources; what has not answered says so instead of waiting for ever. */
+    private fun stopEverywhere() {
+        everyRound++
+        val pending = setOf(L.t("waiting...", "بالانتظار..."), L.t("searching...", "أدوّر..."))
+        for (key in everyFound.keys.toList()) if (everyFound[key]?.first in pending) foundIn(key, L.t("stopped", "توقف"), emptyList())
+    }
+
+    private fun foundIn(key: String, word: String, found: List<MangaSource.Found>) {
+        everyFound[key] = word to found
+        everyRows[key]?.let { fill(it, key) }
+    }
+
+    private fun fill(box: LinearLayout, key: String) {
+        val (word, found) = everyFound[key] ?: return
+        box.removeAllViews()
+        if (word.isNotEmpty()) box.addView(words(word, 12f, Night.faint).apply { maxLines = 3 })
+        if (found.isEmpty()) return
+        val row = LinearLayout(this)
+        val have = ShelfStore.all(this).map { it.id }.toSet()
+        for (f in found) {
+            val card = LinearLayout(this); card.orientation = LinearLayout.VERTICAL
+            val picture = ImageView(this); picture.scaleType = ImageView.ScaleType.CENTER_CROP; picture.background = box(Night.field, Night.rule, 10); picture.clipToOutline = true
+            card.addView(picture, LinearLayout.LayoutParams(-1, dp(146)))
+            show(picture, null, f.cover, key.startsWith("ext:"))
+            card.addView(words(f.title, 12f, Night.white).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+            if (inLibrary(have, key, f)) card.addView(words(L.t("in your library", "بمكتبتك"), 11f, Night.cyan))
+            card.setOnClickListener { stopEverywhere(); follow(key, refOf(key, f), f.title, f.cover) }; press(card)
+            row.addView(card, LinearLayout.LayoutParams(dp(102), -2).apply { marginEnd = dp(9) })
+        }
+        box.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+    }
+
+    private fun searchedEverywhere() {
+        val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(12), 0, dp(12), dp(24))
+        val top = LinearLayout(this); top.gravity = Gravity.CENTER_VERTICAL
+        top.addView(pill("\u2190") { leaveEverywhere() })
+        top.addView(words(everywhere, 15f, Night.white, true).apply { maxLines = 1; setPadding(dp(10), 0, 0, 0) })
+        column.addView(top)
+        val names = browsable().associate { it.key to it.name + "  (" + ExtIndex.langName(it.lang, L.ar) + ")" }
+        everyRows.clear()
+        for (key in everyFound.keys) {
+            column.addView(header(names[key] ?: continue))
+            val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL
+            everyRows[key] = box; fill(box, key)
+            column.addView(box)
+        }
+        val scroll = ScrollView(this); scroll.addView(column)
+        body.addView(scroll, -1, -1)
+    }
+
+    private fun refOf(source: String, f: MangaSource.Found) = if (source == "mangadex") f.ref + "|" + prefs.getS("mangaDexLang", "en") else f.ref
+    private fun inLibrary(have: Set<String>, source: String, f: MangaSource.Found) = "s" + ShelfStore.idFor("$source:${Shelf.key(refOf(source, f))}") in have
 
     private fun discover() {
         val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL
-        val defs = ShelfStore.installed(this, prefs)
-        val all = listOf("mangadex" to "MangaDex") + defs.map { it.id to it.name } + extSources()
-        if (all.none { it.first == from }) { from = "mangadex"; results = emptyList() }
-        val sourceName = all.first { it.first == from }.second
+        val here = browsable().first { it.key == from }
+        val top = LinearLayout(this); top.gravity = Gravity.CENTER_VERTICAL; top.setPadding(dp(12), 0, dp(12), dp(6))
+        top.addView(pill("\u2190") { leaveSource() })
+        top.addView(icon(here.name, here.icon), LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(8) })
+        top.addView(words(here.name, 15f, Night.white, true).apply { maxLines = 1; setPadding(dp(8), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (here.adult) top.addView(adultMark())
+        if (from == "mangadex") top.addView(pill(L.t("Chapters: ", "الفصول: ") + prefs.getS("mangaDexLang", "en")) {
+            choose(L.t("Chapter language", "لغة الفصول"), listOf("en" to "English", "ar" to "العربية", "ja" to "日本語", "ko" to "한국어", "zh" to "中文")
+                .map { (tag, n) -> n to { prefs.putS("mangaDexLang", tag); show() } })
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        column.addView(top)
         val bar = LinearLayout(this); bar.gravity = Gravity.CENTER_VERTICAL; bar.setPadding(dp(12), 0, dp(12), dp(6))
         val field = EditText(this); field.hint = L.t("Search by name", "دوّر بالاسم"); field.setText(lastQuery); field.setSingleLine()
         field.setTextColor(Night.white); field.setHintTextColor(Night.faint); field.textSize = 14f
@@ -639,23 +832,33 @@ class ShelfActivity : Activity() {
         bar.addView(field, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(pill(L.t("Search", "بحث"), true) { search(field.text.toString()) })
         column.addView(bar)
-        val row = LinearLayout(this); row.setPadding(dp(12), 0, dp(12), dp(4))
-        row.addView(pill(L.t("From: ", "من: ") + sourceName) {
-            choose(L.t("Search in", "دوّر في"), all.map { (id, n) -> n to { from = id; round++; results = emptyList(); more = false; status.text = ""; show() } })
-        })
-        if (from == "mangadex") row.addView(pill(L.t("Chapters in: ", "لغة الفصول: ") + prefs.getS("mangaDexLang", "en")) {
-            choose(L.t("Chapter language", "لغة الفصول"), listOf("en" to "English", "ar" to "العربية", "ja" to "日本語", "ko" to "한국어", "zh" to "中文")
-                .map { (tag, n) -> n to { prefs.putS("mangaDexLang", tag); show() } })
-        }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(8), 0, 0, 0) })
-        column.addView(row)
+        if (from.startsWith("ext:")) {
+            val which = LinearLayout(this); which.setPadding(dp(12), 0, dp(12), dp(4))
+            fun choice(label: String, newest: Boolean) = which.addView(pill(label, latest == newest && lastQuery.isEmpty()) { latest = newest; results = emptyList(); search("") },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            choice(L.t("Popular", "المشهورة"), false)
+            choice(L.t("Latest", "الأحدث"), true)
+            column.addView(which)
+        }
         body.addView(column, -1, -1)
+        addCards = null
         if (results.isEmpty()) {
-            column.addView(words(L.t("Search for a manga or manhwa, or press Search with nothing for popular ones.", "دوّر على مانجا أو مانهوا، أو اضغط بحث فاضي للمشهورة."), 13f, Night.faint).apply { setPadding(dp(16), dp(20), dp(16), 0) })
+            column.addView(words(L.t("Type a name, or press Search with nothing for popular titles.", "اكتب اسم، أو اضغط بحث فاضي للمشهورة."), 13f, Night.faint).apply { setPadding(dp(16), dp(20), dp(16), 0) })
         } else {
-            if (more) column.addView(pill(L.t("Next page", "الصفحة التالية")) { search(lastQuery, page + 1) })
-            val bare = from.startsWith("ext:")
-            grid(results.map { f -> Card(f.title, "", null, f.cover, 0, { follow(from, if (from == "mangadex") f.ref + "|" + prefs.getS("mangaDexLang", "en") else f.ref, f.title, f.cover) }, bare = bare) }, column)
-            if (from == "mangadex") column.addView(words("MangaDex.org \u00B7 " + L.t("chapters by their scanlation groups", "الفصول من فرق الترجمة أصحابها"), 10.5f, Night.faint).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(4)) })
+            val source = from
+            val have = ShelfStore.all(this).map { it.id }.toSet()
+            fun card(f: MangaSource.Found) = Card(f.title, if (inLibrary(have, source, f)) L.t("\u2713 in your library", "\u2713 بمكتبتك") else "", null, f.cover, 0,
+                { follow(source, refOf(source, f), f.title, f.cover) }, bare = source.startsWith("ext:"))
+            val cards = results.map(::card).toMutableList()
+            val g = grid(cards, column)
+            addCards = { fresh -> cards.addAll(fresh.map(::card)); (g.adapter as BaseAdapter).notifyDataSetChanged() }
+            g.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+                override fun onScrollStateChanged(v: android.widget.AbsListView?, state: Int) {}
+                override fun onScroll(v: android.widget.AbsListView?, first: Int, visible: Int, total: Int) {
+                    if (more && loadingRound != round && total > 0 && visible > 0 && first + visible >= total - 6) search(lastQuery, page + 1)
+                }
+            })
+            if (source == "mangadex") column.addView(words("MangaDex.org \u00B7 " + L.t("chapters by their scanlation groups", "الفصول من فرق الترجمة أصحابها"), 10.5f, Night.faint).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(4)) })
         }
     }
 
@@ -668,22 +871,36 @@ class ShelfActivity : Activity() {
         val query = lastQuery
         if (def != null && lastQuery.isEmpty()) { toast(L.t("Type a name first.", "اكتب اسم أول.")); return }
         status.text = L.t("Searching...", "أدوّر...")
+        val newest = latest
+        loadingRound = mine
         bg("shelf-search", app) {
             var why = ""
             var next = false
             val found = try {
-                if (source.startsWith("ext:")) ExtSeries.browse(app, source, query, wanted).also { next = it.second }.first
+                if (source.startsWith("ext:")) ExtSeries.browse(app, source, query, wanted, newest).also { next = it.second }.first
                 else if (def == null) MangaSource.parseSearch(ShelfStore.text(app, MangaSource.searchUrl(query)))
-                else MangaSource.parseItems(ShelfStore.scrape(app, MangaSource.searchAddress(def, lastQuery), MangaSource.searchJs(def)))
-            } catch (e: Throwable) { Swallow.note(e); why = ApiErrors.clean(e, L.ar); emptyList() }
+                else MangaSource.parseItems(ShelfStore.scrape(app, MangaSource.searchAddress(def, query), MangaSource.searchJs(def)))
+            } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); emptyList() }
             main.post {
                 if (mine != round || isDestroyed) return@post
-                results = found; page = wanted; more = next
-                status.text = why.ifEmpty { if (found.isEmpty()) L.t("Nothing found.", "ما لقيت شي.") else "" }
-                if (tab == BROWSE && !browsingSources && open == null) show()
+                loadingRound = -1
+                if (wanted > 1) {        // the next page joins the list, which stays where the finger left it
+                    val known = results.map { it.ref }.toSet()
+                    val fresh = found.filter { it.ref !in known }
+                    results = results + fresh; page = wanted; more = next && fresh.isNotEmpty()
+                    status.text = why
+                    addCards?.invoke(fresh)
+                } else {
+                    results = found; page = wanted; more = next
+                    status.text = why.ifEmpty { if (found.isEmpty()) L.t("Nothing found.", "ما لقيت شي.") else "" }
+                    if (tab == BROWSE && !browsingSources && open == null) show()
+                }
             }
         }
     }
+
+    /** An extension's own words say more about what went wrong than a general message. */
+    private fun failure(source: String, e: Throwable): String = (if (source.startsWith("ext:")) e.message?.take(300) else null) ?: ApiErrors.clean(e, L.ar)
 
     private fun follow(source: String, ref: String, title: String, cover: String) {
         val mine = ++round
@@ -691,10 +908,14 @@ class ShelfActivity : Activity() {
         status.text = L.t("Getting the chapters...", "أجيب الفصول...")
         bg("shelf-follow", app) {
             var why = ""
-            val s = try { ShelfStore.follow(app, source, ref, title, cover) } catch (e: Throwable) { Swallow.note(e); why = ApiErrors.clean(e, L.ar); null }
+            val s = try { ShelfStore.follow(app, source, ref, title, cover) } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); null }
             main.post {
                 if (mine != round || isDestroyed) return@post
-                if (s == null) { status.text = why.ifEmpty { L.t("I found no chapters there. For MangaDex try another chapter language.", "ما لقيت فصول. بـ MangaDex جرب لغة فصول ثانية.") }; return@post }
+                if (s == null) {
+                    status.text = why.ifEmpty { if (source == "mangadex") L.t("MangaDex has no chapters in this language. Try another one.", "مانجا دكس ما بيها فصول بهاللغة. جرب لغة ثانية.")
+                        else L.t("This source returned no chapters. Try another source, or update the extension.", "هالمصدر ما رجّع فصول. جرب مصدر ثاني أو حدّث الإضافة.") }
+                    return@post
+                }
                 status.text = if (s.fresh > 0) L.t("${s.fresh} new chapters.", "${s.fresh} فصل جديد.") else ""
                 tab = LIBRARY; openSeries(s.id)
             }
@@ -704,31 +925,44 @@ class ShelfActivity : Activity() {
     // ---- sources and repositories ----
 
     private fun sources() {
-        val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(14), dp(4), dp(14), dp(30))
-        fun card(title: String, sub: String, action: String, strong: Boolean, click: () -> Unit) {
-            val row = LinearLayout(this); row.gravity = Gravity.CENTER_VERTICAL; row.background = box(Night.field, Night.rule, 12); row.setPadding(dp(14), dp(12), dp(10), dp(12))
-            val text = LinearLayout(this); text.orientation = LinearLayout.VERTICAL
-            text.addView(words(title, 14.5f, Night.white)); text.addView(words(sub, 11.5f, Night.faint))
-            row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
-            if (action.isNotEmpty()) row.addView(pill(action, strong) { click() })
-            column.addView(row, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) })
+        val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(12), 0, dp(12), dp(30))
+        val known = catalog()
+        val mine = ExtStore.installed(this)
+        if (mine.isNotEmpty()) column.addView(header(L.t("Installed", "المنزّلة")))
+        for (e in mine) {
+            val info = known[e.pkg]
+            val newer = info != null && info.code > e.code
+            val langs = e.sources.map { ExtIndex.langName(it.lang, L.ar) }.distinct()
+            column.addView(entry(e.name, langs.take(4).joinToString("، ") + (if (langs.size > 4) " +${langs.size - 4}" else "") + "  \u2022 " + e.version, info?.icon.orEmpty(), info?.adult == true,
+                if (newer) L.t("Update", "حدّث") else L.t("Remove", "شيل"), newer,
+                { if (newer) install(ExtStore.repos(prefs).firstNotNullOf { r -> ExtStore.cached(this, r)?.takeIf { repo -> repo.list.any { it.pkg == e.pkg } } }, info!!) else { ExtStore.uninstall(this, e.pkg); show() } },
+                { choose(e.name, listOf(L.t("Browse it", "تصفحها") to { e.sources.firstOrNull()?.let { browsingSources = false; openSource(ExtSeries.sourceKey(e.pkg, it.id)) } ?: Unit },
+                    L.t("Remove", "شيلها") to { ExtStore.uninstall(this, e.pkg); show() })) }), spaced())
         }
-        column.addView(pill(L.t("+ Add a repository address", "+ أضف رابط مستودع"), true) { addRepo() }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(12)) })
-        card("MangaDex", L.t("Built in.", "مدمج."), "", false) {}
+        column.addView(header(L.t("Repositories", "المستودعات")))
+        for (r in ExtStore.repos(prefs)) {
+            val repo = ExtStore.cached(this, r)
+            val count = repo?.list.orEmpty().count { ExtIndex.supported(it) }
+            column.addView(entry(repo?.name?.ifEmpty { null } ?: L.t("Repository", "مستودع"), L.t("$count extensions", "$count إضافة") + "  \u2022 " + r.substringAfter("//").take(60), "", false,
+                L.t("Open", "افتح"), true, { extOpen = r; extQuery = ""; show() }) { extOpen = r; extQuery = ""; show() }, spaced())
+        }
+        column.addView(pill(L.t("+ Add a Mihon repository link", "+ أضف رابط مستودع Mihon"), true) { addExtRepo() }, spaced())
+        // Capri's own site descriptions, for those who have them
+        column.addView(header(L.t("Site descriptions (Capri)", "أوصاف المواقع (كابري)")))
         val on = ShelfStore.installed(this, prefs).map { it.id }.toSet()
-        for (d in ShelfStore.available(this, prefs)) card(d.name, d.lang + "  " + BrowserKit.shown(d.base), if (d.id in on) L.t("Remove", "شيل") else L.t("Install", "نزّل"), d.id !in on) {
-            ShelfStore.setInstalled(prefs, d.id, d.id !in on); show()
-        }
-        for (r in ShelfStore.repos(prefs)) card(L.t("Repository", "مستودع"), r, L.t("Delete", "احذف"), false) { ShelfStore.removeRepo(this, prefs, r); show() }
-        column.addView(words(L.t("Mihon extensions", "إضافات Mihon"), 12f, Night.cyan, true).apply { setPadding(dp(2), dp(12), 0, dp(6)) })
-        column.addView(pill(L.t("+ Add a Mihon repository link", "+ أضف رابط مستودع Mihon"), true) { addExtRepo() }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) })
-        for (e in ExtStore.installed(this)) card(e.name, e.version + "  \u2022 " + L.t("${e.sources.size} sources", "${e.sources.size} مصدر"), L.t("Remove", "شيل"), false) { ExtStore.uninstall(this, e.pkg); show() }
-        for (r in ExtStore.repos(prefs)) card(ExtStore.cached(this, r)?.name?.ifEmpty { null } ?: L.t("Repository", "مستودع"), r, L.t("Open", "افتح"), true) { extOpen = r; extQuery = ""; show() }
-        column.addView(words(L.t("A source here is only a description of a site (addresses and selectors), never an app or code. Add repositories you trust, and only read what you have the right to read. Mihon extensions are programs: they run in a locked process with no permissions and none of your files.",
-            "المصدر هنا وصف لموقع بس (روابط ومحددات)، مو تطبيق ولا كود. أضف المستودعات اللي تثق بيها، واقرا اللي يحق لك تقراه. إضافات Mihon برامج: تشتغل بعملية مقفلة بدون صلاحيات ولا وصول لملفاتك."), 11.5f, Night.faint).apply { setPadding(0, dp(10), 0, 0) })
-        val scroll = android.widget.ScrollView(this); scroll.addView(column)
-        column.layoutAnimation = entrance()
+        for (d in ShelfStore.available(this, prefs)) column.addView(entry(d.name, ExtIndex.langName(d.lang, L.ar) + "  \u2022 " + BrowserKit.shown(d.base), "", false,
+            if (d.id in on) L.t("Remove", "شيل") else L.t("Install", "نزّل"), d.id !in on, { ShelfStore.setInstalled(prefs, d.id, d.id !in on); show() }) {}, spaced())
+        for (r in ShelfStore.repos(prefs)) column.addView(entry(L.t("Repository", "مستودع"), r, "", false, L.t("Delete", "احذف"), false, { ShelfStore.removeRepo(this, prefs, r); show() }) {}, spaced())
+        column.addView(pill(L.t("+ Add a description list", "+ أضف قائمة أوصاف")) { addRepo() }, spaced())
+        column.addView(words(L.t("Add repositories you trust, and only read what you have the right to read. Mihon extensions are programs: they run in a locked process with no permissions and none of your files.",
+            "أضف المستودعات اللي تثق بيها، واقرا اللي يحق لك تقراه. إضافات Mihon برامج: تشتغل بعملية مقفلة بدون صلاحيات ولا وصول لملفاتك."), 11.5f, Night.faint).apply { setPadding(0, dp(10), 0, 0) })
+        val scroll = ScrollView(this); scroll.addView(column)
         body.addView(scroll, -1, -1)
+    }
+
+    private fun install(repo: ExtStore.Repo, e: ExtIndex.Ext) = work(L.t("Installing ${e.name}...", "أنزّل ${e.name}...")) { app ->
+        ExtStore.install(app, repo, e)
+        L.t("${e.name} is ready. You'll find it under Sources.", "${e.name} جاهزة. تلقاها بالمصادر.")
     }
 
     private fun addRepo() = ask(L.t("Repository address (a .json list)", "رابط المستودع (ملف .json)"), "https://", "") { a ->
@@ -773,56 +1007,67 @@ class ShelfActivity : Activity() {
     private fun extensions() {
         val repo = ExtStore.cached(this, extOpen)
         val address = extOpen
+        // a list saved by an older Capri has no icons: read it again once
+        if (repo != null && repo.list.isNotEmpty() && repo.list.all { it.icon.isEmpty() } && refreshed.add(address))
+            work(L.t("Reading the repository...", "أقرا المستودع...")) { app -> ExtStore.add(app, prefs, address); "" }
         val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(12), 0, dp(12), 0)
         val bar = LinearLayout(this); bar.setPadding(0, 0, 0, dp(6))
-        fun add(label: String, click: () -> Unit) = bar.addView(pill(label) { click() }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(6), 0) })
-        add("\u2190") { extOpen = ""; show() }
-        add(L.t("Refresh", "حدّث")) { work(L.t("Reading the repository...", "أقرا المستودع...")) { app -> ExtStore.add(app, prefs, address); "" } }
+        fun add(label: String, strong: Boolean = false, click: () -> Unit) = bar.addView(pill(label, strong) { click() }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(6), 0) })
         val adult = prefs.getB("mangaAdult", false)
-        add(if (adult) L.t("18+ shown", "+18 ظاهرة") else L.t("18+ hidden", "+18 مخفية")) { prefs.putB("mangaAdult", !adult); show() }
+        val usable = repo?.list.orEmpty().filter { ExtIndex.supported(it) }
+        val every = usable.filter { adult || !it.adult }.sortedBy { it.name.lowercase() }
+        val langs = every.flatMap { e -> e.sources.map { it.lang.lowercase() } }.distinct().sortedBy { ExtIndex.rank(it, L.ar) }
+        val lang = prefs.getS("mangaExtLang", "")
+        add("\u2190") { extOpen = ""; show() }
+        add((if (lang.isEmpty()) L.t("All languages", "كل اللغات") else ExtIndex.langName(lang, L.ar)) + " \u25BE", lang.isNotEmpty()) {
+            choose(L.t("Language", "اللغة"), listOf("") .plus(langs).map { l -> (if (l.isEmpty()) L.t("All languages", "كل اللغات") else ExtIndex.langName(l, L.ar)) to { prefs.putS("mangaExtLang", l); show() } })
+        }
+        val hidden = usable.count { it.adult }
+        add(if (adult) L.t("+18 shown", "+18 ظاهرة") else L.t("+18 hidden ($hidden)", "+18 مخفية ($hidden)"), adult) { prefs.putB("mangaAdult", !adult); show() }
+        add(L.t("Refresh", "حدّث")) { work(L.t("Reading the repository...", "أقرا المستودع...")) { app -> ExtStore.add(app, prefs, address); "" } }
         add(L.t("Delete", "احذف")) { ExtStore.remove(this, prefs, address); extOpen = ""; show() }
-        column.addView(HorizontalScrollView(this).apply { addView(bar) })
-        val search = EditText(this); search.hint = L.t("Name or language (ar, en, ko...)", "الاسم أو اللغة (ar, en, ko...)"); search.setText(extQuery); search.setSingleLine(); search.textSize = 14f
+        column.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) })
+        val search = EditText(this); search.hint = L.t("Search by name", "دوّر بالاسم"); search.setText(extQuery); search.setSingleLine(); search.textSize = 14f
         search.setTextColor(Night.white); search.setHintTextColor(Night.faint)
         column.addView(search)
         val have = ExtStore.installed(this).associateBy { it.pkg }
-        val every = repo?.list.orEmpty().filter { ExtIndex.supported(it) && (adult || !it.adult) }.sortedBy { it.name.lowercase() }
-        var shown = every
+        var shown: List<Any> = emptyList()       // a heading (text) or an extension
+        fun arrange() {
+            val q = extQuery.trim().lowercase()
+            val match = every.filter { e -> (q.isEmpty() || q in e.name.lowercase()) && (lang.isEmpty() || e.sources.any { it.lang.lowercase() == lang }) }
+            val out = ArrayList<Any>()
+            fun part(title: String, list: List<ExtIndex.Ext>) { if (list.isNotEmpty()) { out.add("$title  (${list.size})"); out.addAll(list) } }
+            part(L.t("Updates", "إلها تحديث"), match.filter { e -> have[e.pkg]?.let { e.code > it.code } == true })
+            part(L.t("Installed", "المنزّلة"), match.filter { e -> have[e.pkg]?.let { e.code <= it.code } == true })
+            match.filter { it.pkg !in have }.groupBy { ExtIndex.group(it) }.toList().sortedBy { ExtIndex.rank(it.first, L.ar) }
+                .forEach { (code, list) -> part(ExtIndex.langName(code, L.ar), list) }
+            shown = out
+        }
         val adapter = object : BaseAdapter() {
             override fun getCount() = shown.size
             override fun getItem(p: Int) = shown[p]
             override fun getItemId(p: Int) = p.toLong()
             override fun getView(p: Int, old: View?, parent: ViewGroup?): View {
-                val e = shown[p]
-                val row = LinearLayout(this@ShelfActivity); row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(4), dp(10), 0, dp(10))
-                val text = LinearLayout(this@ShelfActivity); text.orientation = LinearLayout.VERTICAL
-                text.addView(words(e.name + if (e.adult) "  18+" else "", 14.5f, Night.white))
-                text.addView(words(e.sources.map { it.lang }.distinct().take(8).joinToString(" ") + "  " + e.version, 11.5f, Night.faint))
-                row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
-                val mine = have[e.pkg]
-                val label = when { mine == null -> L.t("Install", "نزّل"); e.code > mine.code -> L.t("Update", "حدّث"); else -> L.t("Installed", "منزّلة") }
-                row.addView(pill(label, mine == null || e.code > mine.code) {
-                    if (mine == null || e.code > mine.code) work(L.t("Installing ${e.name}...", "أنزّل ${e.name}...")) { app ->
-                        ExtStore.install(app, repo!!, e)
-                        L.t("${e.name} is ready. Find it under Search.", "${e.name} جاهزة. تلقاها بالبحث.")
-                    }
-                })
-                return row
+                val item = shown[p]
+                if (item !is ExtIndex.Ext) return header(item.toString())
+                val mine = have[item.pkg]
+                val needed = mine == null || item.code > mine.code
+                val names = item.sources.map { ExtIndex.langName(it.lang, L.ar) }.distinct()
+                val row = entry(item.name, names.take(4).joinToString("، ") + (if (names.size > 4) " +${names.size - 4}" else "") + "  \u2022 " + item.version, item.icon, item.adult,
+                    when { mine == null -> L.t("Install", "نزّل"); needed -> L.t("Update", "حدّث"); else -> L.t("Remove", "شيل") }, needed,
+                    { if (needed) install(repo!!, item) else { ExtStore.uninstall(this@ShelfActivity, item.pkg); show() } },
+                    { if (names.size > 4) toast(names.joinToString("، ")) })
+                return FrameLayout(this@ShelfActivity).apply { setPadding(0, 0, 0, dp(7)); addView(row, -1, -2) }
             }
-        }
-        fun filter() {
-            val q = extQuery.trim().lowercase()
-            shown = if (q.isEmpty()) every else every.filter { e -> q in e.name.lowercase() || e.sources.any { it.lang.lowercase() == q } }
-            adapter.notifyDataSetChanged()
         }
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(t: android.text.Editable?) { extQuery = t?.toString().orEmpty(); filter() }
+            override fun afterTextChanged(t: android.text.Editable?) { extQuery = t?.toString().orEmpty(); arrange(); adapter.notifyDataSetChanged() }
         })
-        filter()
+        arrange()
         if (every.isEmpty()) column.addView(words(L.t("Nothing to show. Press Refresh.", "ما في شي. اضغط حدّث."), 13f, Night.faint))
-        val list = ListView(this); list.adapter = adapter
+        val list = ListView(this); list.adapter = adapter; list.divider = null; list.dividerHeight = 0
         column.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         body.addView(column, -1, -1)
     }
@@ -855,13 +1100,13 @@ class ShelfActivity : Activity() {
         if (waiting.size > 30) column.addView(words(L.t("and ${waiting.size - 30} more", "و ${waiting.size - 30} غيرها"), 12f, Night.faint))
 
         label(L.t("Reading", "القراءة"))
-        val mode = ReaderKit.mode("", prefs.getS("readerMode", ReaderKit.RTL))
-        fun modeName(m: String) = when (m) { ReaderKit.RTL -> L.t("Right to left (manga)", "من اليمين (مانجا)"); ReaderKit.LTR -> L.t("Left to right", "من اليسار"); else -> L.t("Long scroll (manhwa)", "تمرير طويل (مانهوا)") }
+        val mode = ReaderKit.mode("", prefs.getS("readerMode", ReaderKit.WEBTOON))
+        fun modeName(m: String) = when (m) { ReaderKit.RTL -> L.t("Right to left (manga)", "من اليمين (مانجا)"); ReaderKit.LTR -> L.t("Left to right", "من اليسار"); else -> L.t("Scroll up and down", "نزول وصعود") }
         item(L.t("Default reading mode", "طريقة القراءة الافتراضية"), modeName(mode)) {
-            choose(L.t("Default reading mode", "طريقة القراءة الافتراضية"), listOf(ReaderKit.RTL, ReaderKit.LTR, ReaderKit.WEBTOON).map { m -> modeName(m) to { prefs.putS("readerMode", m); show() } })
+            choose(L.t("Default reading mode", "طريقة القراءة الافتراضية"), listOf(ReaderKit.WEBTOON, ReaderKit.RTL, ReaderKit.LTR).map { m -> modeName(m) to { prefs.putS("readerMode", m); show() } })
         }
-        val auto = prefs.getB("readerTranslate", true)
-        item(L.t("Translate while reading", "ترجم وأنا أقرا"), if (auto) L.t("On", "شغّال") else L.t("Off", "مطفي")) { prefs.putB("readerTranslate", !auto); show() }
+        val auto = prefs.getB("readerAuto", false)
+        item(L.t("Translate automatically while reading", "ترجم تلقائي وأنا أقرا"), if (auto) L.t("On", "شغّال") else L.t("Off. Use the Translate button in the reader.", "مطفي. استعمل زر ترجم بالقارئ.")) { prefs.putB("readerAuto", !auto); show() }
         item(L.t("Translation engines and single pages", "محركات الترجمة والصفحات المفردة"), L.t("Offline setup, self test, translate loose pages", "تجهيز الأوفلاين والفحص وترجمة صفحات بدون حفظ")) {
             startActivity(Intent(this, MangaActivity::class.java))
         }

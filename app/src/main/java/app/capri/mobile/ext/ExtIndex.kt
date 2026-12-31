@@ -6,12 +6,33 @@ import java.net.URL
 // Only lists are read here, no code. Pure, unit tested.
 object ExtIndex {
     class Src(val id: String, val name: String, val lang: String, val home: String = "")
-    class Ext(val name: String, val pkg: String, val apk: String, val lib: String, val code: Long, val version: String, val adult: Boolean, val sources: List<Src>)
+    class Ext(val name: String, val pkg: String, val apk: String, val lib: String, val code: Long, val version: String, val adult: Boolean, val sources: List<Src>, val icon: String = "")
 
     /** [list]: extensions when the file holds them; otherwise [next] is the address to read them from. [key] is the signer's fingerprint. */
     class Store(val name: String, val key: String, val list: List<Ext>?, val next: String = "", val nextIsStore: Boolean = false)
 
     fun supported(e: Ext) = e.lib == "1.6"
+
+    /** A source's language code as a name a person reads, in Arabic or in English. */
+    fun langName(code: String, ar: Boolean): String = when (code.lowercase()) {
+        "all", "multi" -> if (ar) "كل اللغات" else "Multi-language"
+        "", "other" -> if (ar) "غير محددة" else "Other"
+        else -> {
+            val screen = java.util.Locale.forLanguageTag(if (ar) "ar" else "en")
+            java.util.Locale.forLanguageTag(code).getDisplayName(screen).ifEmpty { code }
+        }
+    }
+
+    /** One language for an extension's place in the list: its own, or "multi" when its sources speak several. */
+    fun group(e: Ext): String = e.sources.map { it.lang.lowercase() }.distinct().let { l -> if (l.size == 1) l[0] else if (l.isEmpty()) "other" else "multi" }
+
+    /** The order of the language groups: the reader's own first, then English, then the rest by name, mixed ones last. */
+    fun rank(code: String, ar: Boolean): String = when (code) {
+        if (ar) "ar" else "en" -> "0"
+        if (ar) "en" else "ar" -> "1"
+        "all", "multi" -> "3"
+        else -> "2" + langName(code, ar)
+    }
 
     fun parse(bytes: ByteArray, address: String): Store {
         val first = bytes.firstOrNull { it.toInt() > 32 }?.toInt()?.toChar() ?: throw IllegalArgumentException("empty")
@@ -48,12 +69,12 @@ object ExtIndex {
         val res = obj(e["resources"])
         val warning = e["contentWarning"].toString()
         ext(str(e["name"]), str(e["packageName"]), join(address, str(res["apkUrl"])), str(e["extensionLib"]), str(e["versionCode"]).toLongOrNull() ?: 0, str(e["versionName"]),
-            warning.endsWith("NSFW") || warning == "3.0", items(e["sources"]).map { Src(str(it["id"]), str(it["name"]), str(it["language"]), str(it["homeUrl"])) })
+            warning.endsWith("NSFW") || warning == "3.0", items(e["sources"]).map { Src(str(it["id"]), str(it["name"]), str(it["language"]), str(it["homeUrl"])) }, join(address, str(res["iconUrl"])))
     }
 
-    private fun ext(name: String, pkg: String, apk: String, lib: String, code: Long, version: String, adult: Boolean, sources: List<Src>): Ext? =
+    private fun ext(name: String, pkg: String, apk: String, lib: String, code: Long, version: String, adult: Boolean, sources: List<Src>, icon: String): Ext? =
         if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+").matches(pkg) || pkg.length > 150 || !apk.startsWith("http")) null
-        else Ext(name.removePrefix("Tachiyomi: ").take(100), pkg, apk, lib, code, version.take(30), adult, sources.take(100))
+        else Ext(name.removePrefix("Tachiyomi: ").take(100), pkg, apk, lib, code, version.take(30), adult, sources.take(100), if (icon.startsWith("http") && icon.length < 500) icon else "")
 
     /** The old index.min.json. */
     fun parseOld(text: String, address: String): List<Ext> {
@@ -61,7 +82,7 @@ object ExtIndex {
         return items(root["a"]).mapNotNull { e ->
             val version = str(e["version"])
             ext(str(e["name"]), str(e["pkg"]), join(address, "apk/" + str(e["apk"])), version.substringBeforeLast('.'), str(e["code"]).toLongOrNull() ?: 0, version,
-                str(e["nsfw"]) == "1", items(e["sources"]).map { Src(str(it["id"]), str(it["name"]), str(it["lang"]), str(it["baseUrl"])) })
+                str(e["nsfw"]) == "1", items(e["sources"]).map { Src(str(it["id"]), str(it["name"]), str(it["lang"]), str(it["baseUrl"])) }, join(address, "icon/" + str(e["pkg"]) + ".png"))
         }
     }
 
@@ -131,12 +152,12 @@ object ExtIndex {
     }
 
     private fun protoExt(p: Proto, address: String): Ext? {
-        var name = ""; var pkg = ""; var apk = ""; var lib = ""; var code = 0L; var version = ""; var warning = 0L
+        var name = ""; var pkg = ""; var apk = ""; var lib = ""; var code = 0L; var version = ""; var warning = 0L; var icon = ""
         val sources = ArrayList<Src>()
         while (p.next()) when (p.field) {
             1 -> name = p.text()
             2 -> pkg = p.text()
-            3 -> p.bytes?.let { r -> while (r.next()) if (r.field == 1) apk = join(address, r.text()) }
+            3 -> p.bytes?.let { r -> while (r.next()) when (r.field) { 1 -> apk = join(address, r.text()); 2 -> icon = join(address, r.text()) } }
             4 -> lib = p.text()
             5 -> code = p.number
             6 -> version = p.text()
@@ -147,6 +168,6 @@ object ExtIndex {
                 sources.add(Src(id.toString(), sn, lang, home))
             }
         }
-        return ext(name, pkg, apk, lib, code, version, warning == 3L, sources)
+        return ext(name, pkg, apk, lib, code, version, warning == 3L, sources, icon)
     }
 }

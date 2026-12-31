@@ -327,29 +327,47 @@ object ShelfStore {
         return s
     }
 
-    /** Makes sure a chapter's page pictures are on the phone, downloading what is missing. */
-    fun ensurePages(ctx: Context, series: String, chapter: String, progress: (Int, Int) -> Unit = { _, _ -> }): List<File> {
+    private val pageLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    /** A chapter's pages: where each one goes, and how to fetch any one of them. */
+    class Pages(val files: List<File>, private val get: (Int) -> Boolean, private val complete: () -> Unit) {
+        /** Downloads page [i] if it isn't here yet. */
+        fun fetch(i: Int): Boolean = files.getOrNull(i)?.let { f -> synchronized(pageLocks.getOrPut(f.path) { Any() }) { f.isFile || get(i) } } == true
+
+        /** Once every page is here the chapter counts as downloaded. */
+        fun finish(): Boolean = (files.isNotEmpty() && files.all { it.isFile }).also { if (it) complete() }
+    }
+
+    /** Asks the source which pages a chapter has, without downloading them. Null when there are none. */
+    fun open(ctx: Context, series: String, chapter: String): Pages? {
         val have = pages(ctx, series, chapter)
-        if (have.isNotEmpty()) return have
-        val s = load(ctx, series) ?: return emptyList()
-        val c = s.chapters.firstOrNull { it.id == chapter } ?: return emptyList()
-        if (s.source == "files") return emptyList()
+        if (have.isNotEmpty()) return Pages(have, { false }, {})
+        val s = load(ctx, series) ?: return null
+        val c = s.chapters.firstOrNull { it.id == chapter } ?: return null
+        if (s.source == "files") return null
         val ext = if (s.source.startsWith("ext:")) ExtSeries.pages(ctx, s.source, c) else null
-        val addresses = ext?.map { it.image.ifEmpty { it.url } } ?: if (s.source == "mangadex") MangaSource.parsePages(text(ctx, MangaSource.pagesUrl(c.ref)))
-            else MangaSource.parsePageList(scrape(ctx, c.ref, MangaSource.pagesJs(if (s.source == "web") null else def(ctx, s.source))))
-        if (addresses.isEmpty()) return emptyList()
+        val addresses = (ext?.map { it.image.ifEmpty { it.url } } ?: if (s.source == "mangadex") MangaSource.parsePages(text(ctx, MangaSource.pagesUrl(c.ref)))
+            else MangaSource.parsePageList(scrape(ctx, c.ref, MangaSource.pagesJs(if (s.source == "web") null else def(ctx, s.source))))).take(PageFiles.MAX_PAGES)
+        if (addresses.isEmpty()) return null
         val d = chapterDir(ctx, series, chapter).also { it.mkdirs() }
-        val files = ArrayList<File>()
+        val files = addresses.indices.map { File(d, "w%04d".format(it)) }
+        return Pages(files, { n -> if (ext != null) ExtSeries.picture(ctx, s.source, ext[n], files[n]) else picture(ctx, addresses[n], c.ref, files[n]) }) {
+            setOrder(d, files)
+            edit(ctx, series) { x -> x.chapters.firstOrNull { it.id == chapter }?.pages = files.size }
+        }
+    }
+
+    /** Downloads a whole chapter: used only when the person asks for it (the download and translation queue). */
+    fun ensurePages(ctx: Context, series: String, chapter: String, progress: (Int, Int) -> Unit = { _, _ -> }): List<File> {
+        val p = open(ctx, series, chapter) ?: return emptyList()
         var failed = 0
-        for ((n, a) in addresses.take(PageFiles.MAX_PAGES).withIndex()) {
-            progress(n + 1, addresses.size)
-            val f = File(d, "w%04d".format(n))
-            if (f.isFile || (if (ext != null) ExtSeries.picture(ctx, s.source, ext[n], f) else picture(ctx, a, c.ref, f))) files.add(f) else failed++
+        for (n in p.files.indices) {
+            progress(n + 1, p.files.size)
+            if (!p.fetch(n)) failed++
         }
         // a chapter with holes is not marked complete: the next try fetches only what is missing
         if (failed > 0) throw Exception(L.t("$failed pages didn't download. Try again.", "$failed صفحة ما تنزلت. جرب مرة ثانية."))
-        setOrder(d, files)
-        edit(ctx, series) { x -> x.chapters.firstOrNull { it.id == chapter }?.pages = files.size }
-        return files
+        p.finish()
+        return p.files
     }
 }

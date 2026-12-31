@@ -56,7 +56,7 @@ object ExtStore {
     private fun save(ctx: Context, r: Repo) {
         fun q(s: String) = Shelf.quote(s)
         repoFile(ctx, r.address).writeText("{\"name\":" + q(r.name) + ",\"signingKey\":" + q(r.key) + ",\"extensions\":[" + r.list.joinToString(",") { e ->
-            "{\"name\":" + q(e.name) + ",\"packageName\":" + q(e.pkg) + ",\"resources\":{\"apkUrl\":" + q(e.apk) + "},\"extensionLib\":" + q(e.lib) + ",\"versionCode\":\"" + e.code +
+            "{\"name\":" + q(e.name) + ",\"packageName\":" + q(e.pkg) + ",\"resources\":{\"apkUrl\":" + q(e.apk) + ",\"iconUrl\":" + q(e.icon) + "},\"extensionLib\":" + q(e.lib) + ",\"versionCode\":\"" + e.code +
                 "\",\"versionName\":" + q(e.version) + ",\"contentWarning\":" + q(if (e.adult) "NSFW" else "SAFE") + ",\"sources\":[" +
                 e.sources.joinToString(",") { "{\"id\":" + q(it.id) + ",\"name\":" + q(it.name) + ",\"language\":" + q(it.lang) + "}" } + "]}"
         } + "]}")

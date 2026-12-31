@@ -8,7 +8,13 @@ object ReaderKit {
 
     enum class Act { PREVIOUS, NEXT, MENU }
 
-    fun mode(series: String, fallback: String): String = series.ifEmpty { fallback }.let { if (it == RTL || it == LTR || it == WEBTOON) it else RTL }
+    /** Which page to download next while reading: the one on screen, a few ahead, then the one behind. -1 when those are all here. */
+    fun nextToFetch(at: Int, count: Int, skip: (Int) -> Boolean): Int {
+        for (i in (at..at + 4) + listOf(at - 1)) if (i in 0 until count && !skip(i)) return i
+        return -1
+    }
+
+    fun mode(series: String, fallback: String): String = series.ifEmpty { fallback }.let { if (it == RTL || it == LTR || it == WEBTOON) it else WEBTOON }
 
     /** The sides turn the page, the middle shows the bars. In right-to-left books the left side goes forward. */
     fun tap(x: Float, width: Int, mode: String): Act {
