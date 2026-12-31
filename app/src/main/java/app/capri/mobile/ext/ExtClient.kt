@@ -19,6 +19,8 @@ object ExtClient {
     private var binder: IBinder? = null
     private var link: ServiceConnection? = null
     private var loaded = ""
+    /** The latest check a site asked for, for screens whose failure arrives without its reason (a picture that didn't come). */
+    @Volatile var lastCheck: SitePass.Needed? = null
     private val waiter = Executors.newCachedThreadPool()
 
     private fun connect(ctx: Context): IBinder {
@@ -46,18 +48,27 @@ object ExtClient {
         val ctx = context.applicationContext
         val ext = ExtStore.installed(ctx).firstOrNull { it.pkg == pkg } ?: throw Exception(L.t("That extension was removed.", "هالإضافة انحذفت."))
         val key = "$pkg:${ext.code}"
+        NetDns.fallback = Prefs(ctx).getB("mangaDns", true)
+        // the person's choices for this extension go along; the sandbox takes them when it loads the source
+        val kept = ExtStore.settings(ctx, pkg)
+        val asked = if (kept.isEmpty()) header else header.dropLast(1) + ",\"saved\":" + kept + "}"
         repeat(3) { attempt ->
             // another extension, or a newer version: start an empty room
             if (loaded.isNotEmpty() && loaded != key) { drop(ctx); Thread.sleep(400) }
             val way = connect(ctx)
-            val broker = ExtBroker()
+            val broker = ExtBroker(pass = { SitePass.find(ctx, pkg, it) })
             // the sandbox is not trusted to keep its own time: the wait for it happens on a thread that can be left behind
-            val job = waiter.submit<ExtWire?> { exchange(way, pkg, key, ext, header, broker) }
+            val job = waiter.submit<ExtWire?> { exchange(way, pkg, key, ext, asked, broker) }
             try {
                 val answer = job.get(130, TimeUnit.SECONDS)
                 if (answer != null) {
                     loaded = key
-                    (ModJson.readObject(answer.header)?.get("error") as? String)?.let { throw Exception(it) }
+                    val said = ModJson.readObject(answer.header)
+                    val failed = said?.get("error") as? String
+                    // a check page often shows up as an empty list rather than an error
+                    val empty = listOf("items", "chapters", "pages").any { (said?.get(it) as? List<*>)?.isEmpty() == true }
+                    broker.challenged?.let { if (failed != null || empty) { val need = SitePass.Needed(it, pkg); lastCheck = need; throw need } }
+                    failed?.let { throw Exception(ExtTrouble.words(it)) }
                     return answer
                 }
                 drop(ctx); Thread.sleep(500)          // it was holding another extension and is ending itself

@@ -6,6 +6,15 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 Not yet run on a phone.
 
+- **"Unable to resolve host":** when the phone's network cannot find a source's site, Capri asks Cloudflare or Google over an encrypted connection (like Mihon's DNS over HTTPS). Switch it off under Manga, More. It cannot help with a site that is gone, or one blocked in other ways.
+- **Source settings (the gear button):** a source's own choices, such as its address, mirror, language or picture quality, are shown and kept.
+- **Errors in plain words,** with what to try.
+- **Site checks, answered by you:** when a source's site asks if you are human (Cloudflare and the like), Capri offers "Open in the browser and verify". You pass the check yourself; only the anti-bot proof is kept, for that extension and that site, and none of your sign-ins. The 🌐 button on a source and "Open on the site" on a series open it at any time. Some sites may still refuse.
+- **Manhwa stays sharp:** very tall pages are cut into pieces instead of being shrunk until the words blur, both on screen and for translation.
+- **Extension covers load:** they are asked for with the headers the source itself uses, many at once.
+- **Second seasons in order:** where chapter numbers repeat or are missing, the source's own order is used (check for new chapters once on series you already follow).
+- **Next chapter is ready early**, and a chapter or page that fails says why, in the middle of the screen, with what to do.
+- **Connections:** extensions now go through the same kind of connection Mihon uses (HTTP/2), and every address is checked again at the moment of connecting.
 - **Extensions start again:** today's extensions looked for parts Capri did not have ("UncaughtExceptionInterceptor must be present"). They are there now, with the newer compression and JavaScript libraries they call; cookies for a whole domain work inside the sandbox.
 - **Browse:** Popular and Latest, more titles as you scroll, pinned sources, one search across your sources, and a mark on titles already in your library.
 - **Zoom in the long scroll:** pinch or double-tap.

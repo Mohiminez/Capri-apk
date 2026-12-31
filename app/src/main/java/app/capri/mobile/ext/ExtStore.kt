@@ -77,7 +77,27 @@ object ExtStore {
         Installed(pkg, m["name"] as? String ?: pkg, m["version"] as? String ?: "", (m["code"] as? Double)?.toLong() ?: 0, m["classes"] as? String ?: return@mapNotNull null, file, sources)
     }.sortedBy { it.name.lowercase() }
 
-    fun uninstall(ctx: Context, pkg: String) { ExtClient.forget(ctx); apk(ctx, pkg).delete(); File(home(ctx), "$pkg.json").delete() }
+    /** The settings a person chose for an extension's sources, as the sandbox wrote them. */
+    private fun settingsFile(ctx: Context, pkg: String) = File(home(ctx), "$pkg.settings")
+    fun settings(ctx: Context, pkg: String): String = settingsFile(ctx, pkg).takeIf { it.isFile && it.length() < MAX_SETTINGS }?.readText() ?: ""
+    @Synchronized
+    fun keepSettings(ctx: Context, pkg: String, file: String, entries: String) {
+        val all = LinkedHashMap<String, String>()
+        (ModJson.readObject(settings(ctx, pkg)) ?: emptyMap()).forEach { (name, v) -> all[name] = json(v) }
+        (ModJson.readObject(entries) ?: return).forEach { (name, v) -> if (name == file) all[name] = json(v) }
+        val text = "{" + all.entries.joinToString(",") { Shelf.quote(it.key) + ":" + it.value } + "}"
+        if (text.length < MAX_SETTINGS) settingsFile(ctx, pkg).writeText(text)
+    }
+    fun json(v: Any?): String = when (v) {
+        is Map<*, *> -> "{" + v.entries.joinToString(",") { Shelf.quote(it.key.toString()) + ":" + json(it.value) } + "}"
+        is List<*> -> "[" + v.joinToString(",") { json(it) } + "]"
+        is String -> Shelf.quote(v)
+        null -> "null"
+        else -> v.toString()
+    }
+    private const val MAX_SETTINGS = 200_000
+
+    fun uninstall(ctx: Context, pkg: String) { settingsFile(ctx, pkg).delete(); ExtClient.forget(ctx); SitePass.forget(ctx, pkg); ExtSeries.forgetAbout(); apk(ctx, pkg).delete(); File(home(ctx), "$pkg.json").delete() }
 
     private fun signer(ctx: Context, pkg: String) = File(home(ctx), "$pkg.json").takeIf { it.isFile }?.let { ModJson.readObject(it.readText())?.get("signer") as? String }
 
@@ -108,7 +128,7 @@ object ExtStore {
             val print = prints.sorted().joinToString(",")
             signer(ctx, e.pkg)?.let { before -> if (before != print) throw Exception(L.t("This update is signed by someone else than the one you installed. Remove it first if you trust the new one.", "هالتحديث موقّع من غير اللي نزّلته أول. احذفها أول إذا تثق بالجديد.")) }
             ExtPack.clean(part, packed)
-            ExtClient.forget(ctx)
+            ExtClient.forget(ctx); ExtSeries.forgetAbout()
             // the working version is kept until the new one has proved itself
             oldInfo = info.takeIf { it.isFile }?.readText()
             oldApk.delete()

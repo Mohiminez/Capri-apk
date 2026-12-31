@@ -6,11 +6,13 @@ package app.capri.mobile
  * Pure, so it is unit tested.
  */
 object WhatsNew {
-    const val VERSION = 97
+    const val VERSION = 99
 
     class Item(val en: String, val ar: String)
 
     val items = listOf(
+        Item("MANGA: sites your network could not find can now open, and every source has its settings behind the gear button.", "المانجا: المواقع اللي شبكتك ما تلكاها صارت تنفتح، ولكل مصدر إعداداته بزر الترس."),
+        Item("MANGA: when a site asks if you are human, open it in the browser and pass the check yourself; sharp tall pages, covers that load, and seasons in order.", "المانجا: إذا الموقع طلب تحقق، افتحه بالمتصفح واعبره بنفسك؛ صفحات طويلة واضحة، وأغلفة تطلع، ومواسم مرتبة."),
         Item("MANGA: extensions start again; Popular and Latest, endless scrolling, pinned sources, search across all sources, and zoom while reading.", "المانجا: الإضافات ترجع تشتغل؛ المشهورة والأحدث، تمرير بلا توقف، مصادر مثبتة، بحث بكل المصادر، وتكبير أثناء القراءة."),
         Item("MANGA: browse your own sources (icons, languages, +18 mark), read by scrolling up and down, pages load as you go, and translation only when you ask.", "المانجا: تصفح مصادرك (أيقونات ولغات وعلامة +18)، اقرا نزول وصعود، الصفحات تتحمل وأنت تقرا، والترجمة بس لما تطلبها."),
         Item("TWO INTERFACES: pick the new or the classic one, and switch any time. Talk to her from the top of Home, and hold a tool to pin it.", "واجهتين: اختار الجديدة أو القديمة وبدّل بأي وقت. تكلمها من أعلى الرئيسية، وطوّل الضغط على أداة حتى تثبتها."),

@@ -85,6 +85,7 @@ class MangaWorkService : Service() {
         val app = applicationContext
         val prefs = Prefs(app)
         var failed = 0
+        var check: SitePass.Needed? = null
         var last: Job? = null
         var engine: MangaEngine? = null
         while (mine == round) {
@@ -116,13 +117,13 @@ class MangaWorkService : Service() {
                     } catch (e: Throwable) { Swallow.note(e); bad++ }
                 }
                 if (bad == 0) ShelfStore.edit(app, job.series) { x -> x.chapters.firstOrNull { it.id == job.chapter }?.translated = true } else failed++
-            } catch (e: Throwable) { Swallow.note(e); failed++ }
+            } catch (e: Throwable) { Swallow.note(e); failed++; if (e is SitePass.Needed) check = e }
         }
-        if (mine == round && last != null) {
-            val text = if (failed == 0) L.t("Ready to read.", "جاهزة للقراءة.") else L.t("Finished, but $failed chapter(s) have pages left. Start again to complete them.", "خلصت، بس $failed فصل بيه صفحات ناقصة. شغّلها مرة ثانية تكمل.")
+        if (mine == round && (last != null || check != null)) {
+            val text = check?.message.orEmpty().ifEmpty { if (failed == 0) L.t("Ready to read.", "جاهزة للقراءة.") else L.t("Finished, but $failed chapter(s) have pages left. Start again to complete them.", "خلصت، بس $failed فصل بيه صفحات ناقصة. شغّلها مرة ثانية تكمل.") }
             try {
                 (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(32, Notification.Builder(this, "capri_manga").setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("Capri").setContentText(text).setAutoCancel(true)
+                    .setContentTitle("Capri").setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true)
                     .setContentIntent(PendingIntent.getActivity(this, 2, Intent(this, ShelfActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build())
             } catch (e: Exception) { Swallow.note(e) }
         }

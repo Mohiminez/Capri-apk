@@ -52,6 +52,68 @@ object ExtSeries {
         return Got(text(m, "cover"), chapters)
     }
 
+    /** [base] is the site; [page] a series' own page when one was asked for. */
+    class About(val base: String, val page: String, val latest: Boolean, val headers: List<Pair<String, String>>)
+    private val abouts = java.util.concurrent.ConcurrentHashMap<String, About>()
+
+    fun about(ctx: Context, source: String, ref: String = ""): About {
+        if (ref.isEmpty()) abouts[source]?.let { return it }
+        val m = map(ask(ctx, source, "about", if (ref.isEmpty()) "" else "\"url\":" + q(Shelf.key(ref)) + ",\"memo\":" + q(ref.substringAfter('\t', ""))))
+        val heads = (m["headers"] as? List<*>).orEmpty().mapNotNull { h -> (h as? List<*>)?.let { p -> ((p.getOrNull(0) as? String) ?: return@mapNotNull null) to ((p.getOrNull(1) as? String) ?: return@mapNotNull null) } }
+        return About(text(m, "base", 500), text(m, "page"), m["latest"] != false, heads.take(40)).also { if (ref.isEmpty()) abouts[source] = it }
+    }
+
+    /** What is known without asking the sandbox; null until the source was asked once. */
+    fun known(source: String) = abouts[source]
+    fun forgetAbout() = abouts.clear()
+
+    private val PICTURE_HEADERS = setOf("referer", "origin", "user-agent", "accept", "accept-language", "cookie")
+
+    private fun picture(b: ByteArray) = b.size > 12 && (b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() || b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() ||
+        String(b, 0, 4, Charsets.ISO_8859_1).let { it == "RIFF" || it == "GIF8" } || String(b, 4, 8, Charsets.ISO_8859_1).startsWith("ftyp"))
+
+    /**
+     * A cover, asked for straight from Capri with the source's own headers: many sites refuse a picture asked without them, and going this
+     * way, many covers can load at once. When that fails the source fetches it itself inside the sandbox.
+     */
+    fun coverBytes(ctx: Context, source: String, url: String): ByteArray? {
+        val about = try { about(ctx, source) } catch (e: Exception) { Swallow.note(e); null }
+        if (url.startsWith("http")) {
+            val heads = about?.headers.orEmpty().filter { it.first.lowercase() in PICTURE_HEADERS }.toMutableList()
+            if (heads.none { it.first.equals("referer", true) }) about?.base?.takeIf { it.isNotEmpty() }?.let { heads.add("Referer" to it.trimEnd('/') + "/") }
+            val head = "{\"method\":\"GET\",\"url\":" + q(url) + ",\"headers\":[" + heads.joinToString(",") { "[" + q(it.first) + "," + q(it.second) + "]" } + "]}"
+            val got = ExtNet.fetch(ExtWire(head), pass = { SitePass.find(ctx, pkg(source), it) })
+            val code = (ModJson.readObject(got.header)?.get("code") as? Double)?.toInt()
+            if (code == 200 && picture(got.body)) return got.body
+        }
+        return cover(ctx, source, url)?.takeIf { it.isNotEmpty() }
+    }
+
+    /** One choice a source offers. [type] is "switch", "list", "many" or "text". */
+    class Setting(val key: String, val type: String, val title: String, val summary: String, val value: String, val on: Boolean, val chosen: List<String>,
+                  val entries: List<String>, val values: List<String>)
+
+    fun settings(ctx: Context, source: String): List<Setting> {
+        val m = map(ask(ctx, source, "settings"))
+        fun list(x: Map<*, *>, k: String) = (x[k] as? List<*>).orEmpty().filterIsInstance<String>().take(500).map { it.take(500) }
+        return items(m, "items").take(100).map { Setting(text(it, "key", 200), text(it, "type", 10), text(it, "title", 300), text(it, "summary", 600), text(it, "value", 2000), it["on"] == true,
+            list(it, "chosen"), list(it, "entries"), list(it, "values")) }
+    }
+
+    /** Saves one choice and restarts the sandbox, so parts of the source that read it once read it again. */
+    fun choose(ctx: Context, source: String, key: String, value: String? = null, on: Boolean? = null, chosen: List<String>? = null) {
+        val more = "\"key\":" + q(key) + when {
+            on != null -> ",\"on\":$on"
+            chosen != null -> ",\"chosen\":[" + chosen.joinToString(",") { q(it) } + "]"
+            else -> ",\"value\":" + q(value.orEmpty())
+        }
+        val answer = ask(ctx, source, "set", more)
+        val m = map(answer)
+        val saved = m["saved"] as? Map<*, *> ?: return
+        ExtStore.keepSettings(ctx, pkg(source), text(m, "file", 100), "{" + saved.entries.joinToString(",") { q(it.key.toString()) + ":" + ExtStore.json(it.value) } + "}")
+        ExtClient.forget(ctx); forgetAbout(); NetDns.forget()
+    }
+
     fun cover(ctx: Context, source: String, url: String): ByteArray? = try { ask(ctx, source, "cover", "\"url\":" + q(url)).body } catch (e: Exception) { Swallow.note(e); null }
 
     fun pages(ctx: Context, source: String, c: Shelf.Chapter): List<Page> {

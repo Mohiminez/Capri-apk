@@ -148,4 +148,24 @@ class ShelfTest {
         assertTrue(ExtIndex.rank("en", true) < ExtIndex.rank("ja", true))
         assertTrue(ExtIndex.rank("ja", true) < ExtIndex.rank("all", true))
     }
+
+    @Test fun tallPagesAreCutNotShrunk() {
+        assertEquals(1, PageMath.sample(800, 30000)); assertEquals(2, PageMath.sample(3000, 4000)); assertEquals(2, PageMath.sample(800, 60000))
+        val cuts = PageMath.slices(5000, 1)
+        assertEquals(listOf(0 to 2048, 2048 to 4096, 4096 to 5000), cuts)
+        assertEquals(1, PageMath.slices(1200, 1).size)
+    }
+
+    @Test fun aSecondSeasonKeepsTheSourcesOrder() {
+        fun c(id: String, number: Double) = Shelf.Chapter(id, "Chapter $number", number, "/$id")
+        val s = Shelf.Series("s1", "t", "ext:a:1", "r")
+        val newestFirst = listOf(c("s2c2", 2.0), c("s2c1", 1.0), c("s1c2", 2.0), c("s1c1", 1.0))
+        s.chapters.addAll(newestFirst); Shelf.place(s, newestFirst)
+        assertEquals(listOf("s1c1", "s1c2", "s2c1", "s2c2"), Shelf.sorted(s.chapters).map { it.id })
+        assertEquals(3, Shelf.fromJson(Shelf.toJson(s))!!.chapters.first { it.id == "s2c2" }.order)
+        // numbers that do not repeat still decide, whatever order the source used
+        val plain = Shelf.Series("s2", "t", "ext:a:1", "r")
+        val upside = listOf(c("a", 1.0), c("b", 2.0)); plain.chapters.addAll(upside); Shelf.place(plain, upside)
+        assertEquals(listOf("a", "b"), Shelf.sorted(plain.chapters).map { it.id })
+    }
 }

@@ -147,6 +147,9 @@
         </activity>
 
 
+        <!-- a site's "are you human?" page, answered by the person for a manga source -->
+        <activity android:name=".VerifyActivity" android:exported="false" android:taskAffinity="app.capri.manga" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <activity android:name=".BrowserActivity" android:exported="false" android:launchMode="singleTop" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PictureActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop"

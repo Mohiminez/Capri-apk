@@ -33,7 +33,7 @@ object MangaCache {
         File(dir, "$key.txt").writeText(lines.joinToString("\n") { esc(it.first) + "\t" + esc(it.second) })
     }
 
-    private const val MAX_PIXELS = 14_000_000L
+    private const val MAX_PIXELS = 24_000_000L      // a manhwa strip of 800 by 30,000 keeps its full size, so its words stay readable
 
     /** Everything that changes how a page comes out. The reader and the background translator must agree on it. */
     fun settings(ctx: android.content.Context, prefs: Prefs) = listOf("translateTo", "translateFrom", "translateGlossary").joinToString("|") { prefs.getS(it, "") } +

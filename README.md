@@ -42,7 +42,7 @@
 
 ## New in 0.8.2++ / الجديد
 
-- **Mihon extensions / إضافات Mihon:** add your repository link, install and read; each extension runs locked away from your data. / حط رابط المستودع ونزّل واقرا، وكل إضافة محبوسة بعيد عن بياناتك.
+- **Mihon extensions / إضافات Mihon:** add your repository link, install and read; each extension runs locked away from your data, and a site that asks for a human check is opened in the browser for you to pass. / حط رابط المستودع ونزّل واقرا، وكل إضافة محبوسة بعيد عن بياناتك، وإذا الموقع طلب تحقق تعبره أنت بالمتصفح.
 - **Reader and library like Mihon / قارئ ومكتبة مثل Mihon:** reading directions and webtoon scroll, zoom, updates, history, categories, downloads and backup. / اتجاهات القراءة وتمرير المانهوا والزوم والتحديثات والسجل والتصنيفات والتنزيلات والنسخ الاحتياطي.
 - **Manga library / مكتبة المانجا:** add chapter files or follow series, translate in the background, read with covers and your place kept. Capri's own source repositories are data only: [format](docs/manga-sources.md). MangaDex content belongs to its scanlation groups.
 
@@ -233,7 +233,7 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 
 <!-- AUTO:facts -->
 - Latest build: **0.8.2++** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **801**
+- Animation clips: **30**; unit tests: **807**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
@@ -315,6 +315,7 @@ Other source files (generated):
 | `ExtSandboxService.kt` | - |
 | `ExtSeries.kt` | What the library asks an installed extension: a series with its chapters, a chapter's pages, a picture. "ex... |
 | `ExtStore.kt` | Stores and installed extensions on disk. Extensions are not installed into Android: the APK file is kept in... |
+| `ExtTrouble.kt` | What a failure inside a source means, in words a reader can act on. Pure. |
 | `ExtWire.kt` | One message across the sandbox wall, in either direction: a JSON header and raw bytes. Pure, unit tested. |
 | `Extras.kt` | "Ask Capri" in the text-selection menu and in the Share sheet: select anything, anywhere, and she explains... |
 | `Faith.kt` | Capri is for everyone, so the Islamic features (prayer times, qibla, Hijri date, prayer reminders) are an o... |
@@ -374,11 +375,13 @@ Other source files (generated):
 | `ModJson.kt` | - |
 | `Mods.kt` | A mod is a small .json file of look-and-feel settings: colours, a few extra personality lines, a nickname,... |
 | `MusicApps.kt` | "play Blinding Lights on Spotify", "شغل لي اغنية على انغامي": the song AND the app it should play in. |
+| `NetDns.kt` | Finding a site's address. The phone's own lookup comes first. Some networks refuse to answer for manga site... |
 | `NetGate.kt` | The gatekeeper for addresses that come from outside (source repositories, site pages): only the public web.... |
 | `OfflineTranslate.kt` | - |
 | `Onboarding.kt` | - |
 | `Openings.kt` | - |
 | `Overlays.kt` | "Circle the send button": a glowing frame that pulses around something on the screen for a few seconds. It... |
+| `PageArt.kt` | The long scroll's pictures. A manhwa page can be tens of thousands of pixels tall: shrinking it to fit in o... |
 | `PageFiles.kt` | Turns what you hand her (pictures, a CBZ/ZIP, a PDF) into numbered page files in a folder. |
 | `PhoneHealth.kt` | "Why is my phone slow?": a plain verdict from numbers the phone already has. Pure (no Android), unit tested... |
 | `PictureActivity.kt` | - |
@@ -409,6 +412,7 @@ Other source files (generated):
 | `Shelf.kt` | The manga library: series, their chapters, where you stopped. Pure (no Android), unit tested. |
 | `ShelfActivity.kt` | - |
 | `ShelfStore.kt` | The library on disk and on the network. Everything here blocks: call from a worker thread. |
+| `SitePass.kt` | "Are you human?" pages (Cloudflare and the like). Capri never answers them: the person does, in a browser s... |
 | `SizeTrial.kt` | - |
 | `Skills.kt` | Custom commands you write yourself, one per line:   phrase => what she does or says |
 | `SkinStack.kt` | Stacking skins, the rules (pure, unit tested). A ".capri-skin" from capri-desktop is a zip with skin.json a... |
@@ -438,6 +442,7 @@ Other source files (generated):
 | `Undo.kt` | - |
 | `Updater.kt` | Asks GitHub whether a newer release exists. Only reads public data; nothing about you is sent. |
 | `Util.kt` | coerceIn() throws when the range is empty (a tiny screen, a view that isn't measured yet). These two never... |
+| `VerifyActivity.kt` | The site's "are you human?" page, shown to the person, who answers it. Capri only watches for the proof the... |
 | `VoiceBlend.kt` | - |
 | `VoiceFollowUp.kt` | - |
 | `VoiceFx.kt` | - |

@@ -45,6 +45,6 @@ object NetGate {
     /** The text check plus where the name really points. Call from a worker thread. */
     fun check(address: String) {
         if (!allowedUrl(address)) throw SecurityException("blocked address")
-        if (InetAddress.getAllByName(URL(address).host).any { !public(it) }) throw SecurityException("blocked address")
+        if (NetDns.lookup(URL(address).host).any { !public(it) }) throw SecurityException("blocked address")
     }
 }

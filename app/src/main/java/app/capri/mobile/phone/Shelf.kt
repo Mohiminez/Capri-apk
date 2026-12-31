@@ -3,7 +3,7 @@ package app.capri.mobile
 // The manga library: series, their chapters, where you stopped. Pure (no Android), unit tested.
 object Shelf {
     class Chapter(val id: String, var name: String, var number: Double, var ref: String, var at: Int = 0, var pages: Int = 0, var read: Boolean = false, var translated: Boolean = false, var opened: Long = 0,
-                  var found: Long = 0, var mark: Boolean = false)
+                  var found: Long = 0, var mark: Boolean = false, var order: Int = -1)
 
     /** [source]: "files", "mangadex", "web" or the id of a source from a repository. */
     class Series(val id: String, var title: String, var source: String, var ref: String, var cover: String = "", val chapters: MutableList<Chapter> = ArrayList(), var opened: Long = 0, var fresh: Int = 0,
@@ -33,7 +33,23 @@ object Shelf {
 
     fun label(number: Double) = if (number < 0) "" else if (number == Math.floor(number)) number.toLong().toString() else number.toString()
 
-    fun sorted(chapters: List<Chapter>): List<Chapter> = chapters.sortedWith(compareBy({ if (it.number < 0) Double.MAX_VALUE else it.number }, { it.name }))
+    /**
+     * By number. But where numbers repeat (a second season starting again at 1) or are missing, and the source gave its own order,
+     * that order is the true one.
+     */
+    fun sorted(chapters: List<Chapter>): List<Chapter> {
+        val ordered = chapters.isNotEmpty() && chapters.all { it.order >= 0 }
+        val unsure = ordered && chapters.size - chapters.map { it.number }.filter { it >= 0 }.distinct().size > chapters.size / 20
+        return if (unsure) chapters.sortedBy { it.order } else chapters.sortedWith(compareBy({ if (it.number < 0) Double.MAX_VALUE else it.number }, { it.name }))
+    }
+
+    /** [newestFirst] is a source's chapter list as it gave it; each chapter remembers its place, the oldest being 0. */
+    fun place(s: Series, newestFirst: List<Chapter>) {
+        val places = HashMap<String, Int>()
+        for ((i, c) in newestFirst.asReversed().withIndex()) places[key(c.ref)] = i
+        // one that left the source keeps the place it had
+        for (c in s.chapters) places[key(c.ref)]?.let { c.order = it }
+    }
 
     fun step(s: Series, id: String, by: Int): Chapter? {
         val list = sorted(s.chapters)
@@ -103,7 +119,7 @@ object Shelf {
         ",\"status\":" + quote(s.status) + ",\"category\":" + quote(s.category) + ",\"mode\":" + quote(s.mode) + ",\"added\":" + s.added + ",\"chapters\":[" +
         s.chapters.joinToString(",") { c ->
             "{\"id\":" + quote(c.id) + ",\"name\":" + quote(c.name) + ",\"number\":" + c.number + ",\"ref\":" + quote(c.ref) + ",\"at\":" + c.at + ",\"pages\":" + c.pages +
-                ",\"read\":" + c.read + ",\"translated\":" + c.translated + ",\"opened\":" + c.opened + ",\"found\":" + c.found + ",\"mark\":" + c.mark + "}"
+                ",\"read\":" + c.read + ",\"translated\":" + c.translated + ",\"opened\":" + c.opened + ",\"found\":" + c.found + ",\"mark\":" + c.mark + ",\"order\":" + c.order + "}"
         } + "]}"
 
     private fun safeId(id: String) = id.isNotEmpty() && id.length <= 80 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
@@ -120,7 +136,7 @@ object Shelf {
             val cid = c["id"] as? String ?: continue
             if (!safeId(cid)) continue
             s.chapters.add(Chapter(cid, c["name"] as? String ?: "", num(c["number"]), c["ref"] as? String ?: "", num(c["at"]).toInt(), num(c["pages"]).toInt(),
-                c["read"] == true, c["translated"] == true, num(c["opened"]).toLong(), num(c["found"]).toLong(), c["mark"] == true))
+                c["read"] == true, c["translated"] == true, num(c["opened"]).toLong(), num(c["found"]).toLong(), c["mark"] == true, (c["order"] as? Double)?.toInt() ?: -1))
         }
         return s
     }

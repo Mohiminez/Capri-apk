@@ -16,7 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
 import java.net.URL
 
 /** Written the way an extension is written: it only knows the Mihon classes. */
@@ -107,24 +106,72 @@ class ExtTest {
         assertTrue(try { ExtWire.read(ByteArrayInputStream(byteArrayOf(127, -1, -1, -1))); false } catch (e: IllegalArgumentException) { true })
     }
 
-    private class Fake(url: URL, val status: Int, val where: String? = null) : HttpURLConnection(url) {
-        val sent = HashMap<String, String>()
-        override fun connect() {}
-        override fun disconnect() {}
-        override fun usingProxy() = false
-        override fun getResponseCode() = status
-        override fun addRequestProperty(k: String, v: String) { sent[k] = v }
-        override fun getHeaderField(name: String) = if (name == "Location") where else null
-        override fun getHeaderFields(): Map<String?, List<String>> = mapOf("Content-Type" to listOf("text/plain"))
-        override fun getContentEncoding(): String? = null
-        override fun getInputStream() = ByteArrayInputStream("ok".toByteArray())
-    }
+    private class Fake(val url: URL, val sent: Map<String, String>)
 
     private fun fetch(url: String, check: (String) -> Unit, vararg answers: Pair<Int, String?>): Pair<Map<String, Any?>, List<Fake>> {
         val made = ArrayList<Fake>()
         val request = ExtWire("{\"method\":\"GET\",\"url\":\"$url\",\"headers\":[[\"Cookie\",\"k=1\"],[\"Host\",\"evil\"],[\"Accept\",\"*/*\"]]}")
-        val w = ExtNet.fetch(request, check) { u -> Fake(u, answers[made.size].first, answers[made.size].second).also { made.add(it) } }
+        val w = ExtNet.fetch(request, check, transport = { _, u, h, _, _ ->
+            val (code, where) = answers[made.size]; made.add(Fake(u, h.toMap()))
+            ExtNet.Reply(code, listOfNotNull("Content-Type" to "text/plain", where?.let { "Location" to it }), ByteArrayInputStream("ok".toByteArray()))
+        })
         return map(w) to made
+    }
+
+    @Test fun aBlockedNameIsAskedForSecurelyAndOnlyThen() {
+        val own = NetDns.system; val asking = NetDns.ask
+        try {
+            val asked = ArrayList<String>()
+            NetDns.ask = { asked.add(it); if (it.endsWith("type=A")) """{"Status":0,"Answer":[{"type":5,"data":"cdn.example."},{"type":1,"data":"93.184.216.34"},{"type":1,"data":"evil.example"}]}""" else """{"Status":0}""" }
+            fun ip(s: String) = java.net.InetAddress.getByName(s)
+            NetDns.fallback = true; NetDns.forget()
+            NetDns.system = { listOf(ip("93.184.216.99")) }
+            assertEquals("93.184.216.99", NetDns.lookup("fine.example").single().hostAddress); assertTrue(asked.isEmpty())
+            NetDns.system = { throw java.net.UnknownHostException(it) }
+            assertEquals("93.184.216.34", NetDns.lookup("blocked.example").single().hostAddress)
+            NetDns.system = { listOf(ip("10.0.0.1")) }                      // an answer that leads nowhere
+            assertEquals("93.184.216.34", NetDns.lookup("sunk.example").single().hostAddress)
+            NetDns.fallback = false; NetDns.forget(); asked.clear()
+            NetDns.system = { throw java.net.UnknownHostException(it) }
+            assertTrue(try { NetDns.lookup("blocked.example"); false } catch (e: java.net.UnknownHostException) { true }); assertTrue(asked.isEmpty())
+        } finally { NetDns.system = own; NetDns.ask = asking; NetDns.fallback = true; NetDns.forget() }
+    }
+
+    @Test fun failuresSayWhatToDo() {
+        val said = ExtTrouble.words("IOException: UnknownHostException: Unable to resolve host \"a.example\": No address associated with hostname")
+        assertTrue("a.example" in said && "Exception" !in said)
+        assertTrue("404" in ExtTrouble.words("HttpException: HTTP error 404"))
+        assertEquals("IllegalStateException: odd", ExtTrouble.words("IllegalStateException: odd"))
+    }
+
+    @Test fun chosenSettingsGoToTheSandboxAndComeBackTheSame() {
+        val p = MemoryPrefs()
+        p.edit().putString("domain", "https://new.example").putBoolean("adult", true).putInt("q", 3).putLong("t", 5L).putStringSet("g", mutableSetOf("a")).apply()
+        val written = ExtHost.written(p)
+        val read = ModJson.readObject(written)!!
+        assertEquals(listOf("s", "https://new.example"), read["domain"]); assertEquals(listOf("b", true), read["adult"]); assertEquals(listOf("l", "5"), read["t"])
+        assertEquals(written, ExtStore.json(read).replace("3.0", "3"))
+    }
+
+    @Test fun sitePassesCarryOnlyProofAndStayOnTheirSite() {
+        assertEquals("cf_clearance=a; __cf_bm=b; __ddg1_=c", SitePass.proof("session=secret; cf_clearance=a; __cf_bm=b; login=x; __ddg1_=c; cf_clearance_not=1"))
+        assertTrue(SitePass.covers("site.example", "cdn.site.example")); assertTrue(SitePass.covers("www.site.example", "site.example"))
+        assertTrue(!SitePass.covers("site.example", "evilsite.example")); assertTrue(!SitePass.covers("cdn.site.example", "site.example"))
+        val pass = SitePass.Pass("site.example", "cf_clearance=new", "Browser/1")
+        val dressed = SitePass.dress(listOf("User-Agent" to "Old", "sec-ch-ua" to "x", "Cookie" to "a=1; cf_clearance=old", "Referer" to "r"), pass).toMap()
+        assertEquals("Browser/1", dressed["User-Agent"]); assertEquals("a=1; cf_clearance=new", dressed["Cookie"]); assertEquals("r", dressed["Referer"]); assertTrue("sec-ch-ua" !in dressed)
+
+        assertTrue(SitePass.challenged(403, listOf("cf-mitigated" to "challenge"), ByteArray(0)))
+        assertTrue(SitePass.challenged(503, listOf("Server" to "cloudflare"), "<title>Just a moment...</title>".toByteArray()))
+        assertTrue(!SitePass.challenged(403, listOf("Server" to "cloudflare"), "you may not come in from your country".toByteArray()))
+        assertTrue(!SitePass.challenged(200, listOf("Server" to "cloudflare"), "challenge-platform".toByteArray()))
+
+        // a redirect to another site goes without the pass
+        val seen = ArrayList<Map<String, String>>()
+        ExtNet.fetch(ExtWire("{\"method\":\"GET\",\"url\":\"https://site.example/a\",\"headers\":[]}"), { }, pass = { if (SitePass.covers("site.example", it.host)) pass else null }, transport = { _, _, h, _, _ ->
+            seen.add(h.toMap()); ExtNet.Reply(if (seen.size == 1) 302 else 200, if (seen.size == 1) listOf("Location" to "https://other.example/b") else emptyList(), null)
+        })
+        assertEquals("cf_clearance=new", seen[0]["Cookie"]); assertTrue("Cookie" !in seen[1]); assertTrue("User-Agent" !in seen[1])
     }
 
     @Test fun theBrokerChecksEveryStepAndKeepsSecretsHome() {

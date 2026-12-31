@@ -17,7 +17,6 @@ import android.view.WindowManager
 import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.SeekBar
@@ -62,6 +61,14 @@ class ReaderActivity : Activity() {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
+    private val arts = object : android.util.LruCache<String, PageArt>((Runtime.getRuntime().maxMemory() / 3).toInt()) {
+        override fun sizeOf(key: String, value: PageArt) = value.bytes
+    }
+    private lateinit var help: LinearLayout
+    private class Ready(val chapter: String, val pages: ShelfStore.Pages, val at: Long)
+    @Volatile private var prepared: Ready? = null      // the next chapter, asked for before it is needed
+    private var preparing = ""
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
     private fun button(label: String, click: () -> Unit) = TextView(this).apply {
@@ -92,7 +99,7 @@ class ReaderActivity : Activity() {
             override fun onScroll(v: AbsListView?, first: Int, visible: Int, total: Int) {
                 if (mode != ReaderKit.WEBTOON || files.isEmpty()) return
                 // the last page counts once its picture is really on the screen, not while empty placeholders fill it
-                val end = (v?.getChildAt(files.size - 1 - first) as? ImageView)?.let { it.drawable != null && it.bottom <= v.height } == true
+                val end = (v?.getChildAt(files.size - 1 - first) as? PageView)?.let { it.hasArt && it.bottom <= v.height } == true
                 val page = if (end) files.size - 1 else first.coerceAtMost(files.size - 1)
                 if (page != at) { at = page; progress(); load(); translate() }
             }
@@ -126,6 +133,9 @@ class ReaderActivity : Activity() {
         modeButton = button("") { chooseMode() }
         bottom.addView(modeButton)
         root.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        help = LinearLayout(this); help.orientation = LinearLayout.VERTICAL; help.gravity = Gravity.CENTER_HORIZONTAL
+        help.setPadding(dp(24), dp(20), dp(24), dp(20)); help.setBackgroundColor(0xF0101018.toInt()); help.visibility = View.GONE; help.isClickable = true
+        root.addView(help, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         setContentView(root)
         bars(false)
         open(intent.getStringExtra("shelf").orEmpty(), intent.getStringExtra("chapter").orEmpty())
@@ -156,17 +166,21 @@ class ReaderActivity : Activity() {
         val c = s.chapters.firstOrNull { it.id == wanted } ?: Shelf.resume(s) ?: run { finish(); return }
         val mine = ++session
         working++
-        series = id; chapter = c.id; files = emptyList(); source = null; nextButton.visibility = View.INVISIBLE; strip.reset(); broken.clear(); translating = asked ?: (c.translated || prefs.getB("readerAuto", false)); failed.clear(); ready.clear(); cache.evictAll()
+        series = id; chapter = c.id; files = emptyList(); source = null; nextButton.visibility = View.INVISIBLE; strip.reset(); broken.clear(); translating = asked ?: (c.translated || prefs.getB("readerAuto", false)); failed.clear(); ready.clear(); cache.evictAll(); arts.evictAll(); help.visibility = View.GONE
         mode = ReaderKit.mode(s.mode, prefs.getS("readerMode", ReaderKit.WEBTOON))
         title.text = s.title + "\n" + L.t("Chapter ", "الفصل ") + Shelf.label(c.number) + (if (c.name.isEmpty()) "" else " \u00B7 " + c.name)
         zoom.set(null); webtoon.notifyDataSetChanged()
         status.text = L.t("Opening...", "أفتح..."); bars(true)
+        // page addresses often carry a short-lived key: an old answer is asked again
+        val early = prepared?.takeIf { it.chapter == c.id && System.currentTimeMillis() - it.at < 10 * 60_000 }?.pages
+        prepared = null
         bg("reader-open", applicationContext) {
             var why = ""
-            val found = try { ShelfStore.open(applicationContext, id, c.id) } catch (e: Throwable) { Swallow.note(e); why = e.message?.take(300) ?: ApiErrors.clean(e, L.ar); null }
+            var check: String? = null
+            val found = early ?: try { ShelfStore.open(applicationContext, id, c.id) } catch (e: Throwable) { Swallow.note(e); why = e.message?.take(300) ?: ApiErrors.clean(e, L.ar); check = (e as? SitePass.Needed)?.url; null }
             runOnUiThread {
                 if (mine != session || isDestroyed) return@runOnUiThread
-                if (found == null) { status.text = why.ifEmpty { L.t("This chapter has no pages here.", "هالفصل ما بيه صفحات.") }; return@runOnUiThread }
+                if (found == null) { status.text = ""; showHelp(why.ifEmpty { L.t("This chapter has no pages here.", "هالفصل ما بيه صفحات.") }, check) { open(id, c.id) }; return@runOnUiThread }
                 source = found; files = found.files
                 status.text = ""
                 at = c.at.coerceIn(0, files.size - 1)
@@ -184,7 +198,8 @@ class ReaderActivity : Activity() {
     private fun load() {
         val pages = source ?: return
         val now = session
-        if (loading == now || nextMissing() < 0) return
+        if (loading == now) return
+        if (nextMissing() < 0) { prepare(); return }
         loading = now
         bg("reader-load", applicationContext) {
             while (now == session) {
@@ -200,14 +215,20 @@ class ReaderActivity : Activity() {
     }
 
     private fun arrived(i: Int, ok: Boolean) {
-        if (!ok) { if (i == at) status.text = L.t("Page ${i + 1} didn't download. Tap it to try again.", "صفحة ${i + 1} ما تنزلت. اضغطها حتى أعيد المحاولة."); if (mode == ReaderKit.WEBTOON) fill(i); return }
+        if (!ok) {
+            if (i == at) {
+                status.text = L.t("Page ${i + 1} didn't download. Tap it to try again.", "صفحة ${i + 1} ما تنزلت. اضغطها حتى أعيد المحاولة.")
+                ExtClient.lastCheck?.takeIf { it.pkg == pkg() }?.let { need -> showHelp(need.message.orEmpty(), need.url) { broken.clear(); load() } }
+            }
+            if (mode == ReaderKit.WEBTOON) fill(i); return
+        }
         if (mode == ReaderKit.WEBTOON) fill(i) else if (i == at) { status.text = ""; draw(false, 0) }
         translate()
     }
 
     /** Redraws one page of the long scroll, if it is on screen. */
     private fun fill(i: Int) {
-        val child = strip.getChildAt(i - strip.firstVisiblePosition) as? ImageView ?: return
+        val child = strip.getChildAt(i - strip.firstVisiblePosition) as? PageView ?: return
         webtoon.getView(i, child, strip)
     }
 
@@ -345,22 +366,79 @@ class ReaderActivity : Activity() {
         override fun getItem(p: Int) = files[p]
         override fun getItemId(p: Int) = p.toLong()
         override fun getView(p: Int, old: View?, parent: ViewGroup?): View {
-            val v = old as? ImageView ?: ImageView(this@ReaderActivity).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER }
+            val v = old as? PageView ?: PageView(this@ReaderActivity)
             v.minimumHeight = dp(320)
             v.layoutParams = AbsListView.LayoutParams(-1, -2)
             val f = shownFile(p) ?: return v
             v.tag = f.path
-            val have = cache.get(f.path)
-            if (have != null) { v.setImageBitmap(have); return v }
-            v.setImageDrawable(null)
+            val have = arts.get(f.path)
+            if (have != null) { v.set(have); return v }
+            v.set(null)
             if (!f.isFile) return v
             val now = session
             bg("reader-strip", applicationContext) {
-                val b = bitmap(f)
-                runOnUiThread { if (now == session && v.tag == f.path) v.setImageBitmap(b) }
+                val art = try { arts.get(f.path) ?: PageArt.load(f)?.also { arts.put(f.path, it) } } catch (e: OutOfMemoryError) { arts.evictAll(); Swallow.note(e); null }
+                runOnUiThread { if (now == session && v.tag == f.path) v.set(art) }
             }
             return v
         }
+    }
+
+    // ---- the next chapter, and a source that stops ----
+
+    /** Near the end of a chapter that is all here: ask for the next one's first pages, so it opens at once. */
+    private fun prepare() {
+        if (files.isEmpty() || at < files.size - 4 || preparing == chapter) return
+        preparing = chapter
+        val id = series; val here = chapter; val now = session
+        bg("reader-next", applicationContext) {
+            try {
+                val s = ShelfStore.load(applicationContext, id) ?: return@bg
+                val next = Shelf.step(s, here, 1) ?: return@bg
+                val pages = ShelfStore.open(applicationContext, id, next.id) ?: return@bg
+                if (now != session) return@bg
+                prepared = Ready(next.id, pages, System.currentTimeMillis())
+                for (i in 0 until minOf(3, pages.files.size)) if (now == session) pages.fetch(i)
+            } catch (e: Throwable) { Swallow.note(e) }
+        }
+    }
+
+    private fun source(): String = ShelfStore.load(this, series)?.source.orEmpty()
+    private fun pkg() = source().takeIf { it.startsWith("ext:") }?.split(':')?.getOrNull(1).orEmpty()
+
+    private var afterCheck: (() -> Unit)? = null
+
+    /** What went wrong, in the middle of the page, with what can be done about it. */
+    private fun showHelp(why: String, check: String?, again: () -> Unit) {
+        help.removeAllViews()
+        help.addView(TextView(this).apply { text = why; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+        fun add(label: String, click: () -> Unit) = help.addView(button(label) { click() }.apply {
+            setTextColor(Night.cyan)
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Night.field); setStroke(dp(1), Night.rule) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(10), 0, 0) })
+        val from = source()
+        if (from.startsWith("ext:")) add(L.t("Open in the browser and verify", "افتح المتصفح وتحقق")) {
+            val app = applicationContext
+            val name = pkg()
+            bg("reader-site", app) {
+                val address = check ?: try { ExtSeries.about(app, from).base } catch (e: Throwable) { Swallow.note(e); "" }
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    if (!NetGate.allowedUrl(address)) { toast(L.t("This source didn't say where its site is.", "هالمصدر ما گال وين موقعه.")); return@runOnUiThread }
+                    afterCheck = { help.visibility = View.GONE; again() }
+                    startActivityForResult(VerifyActivity.intent(this, name, address), 71)
+                }
+            }
+        }
+        add(L.t("Try again", "أعد المحاولة")) { help.visibility = View.GONE; again() }
+        add(L.t("Close", "سدّها")) { help.visibility = View.GONE }
+        help.visibility = View.VISIBLE
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(request: Int, result: Int, data: android.content.Intent?) {
+        super.onActivityResult(request, result, data)
+        if (request == 71 && result == RESULT_OK) afterCheck?.also { afterCheck = null }?.invoke()
     }
 
     // ---- menus ----
@@ -383,7 +461,7 @@ class ReaderActivity : Activity() {
                     val source = files.getOrNull(i) ?: return@setItems
                     val done = ShelfStore.done(this, series, chapter)
                     val key = MangaCache.key(source, MangaCache.settings(this, prefs))
-                    File(done, "$key.txt").delete(); ready.remove(i); failed.remove(i); cache.evictAll()
+                    File(done, "$key.txt").delete(); ready.remove(i); failed.remove(i); cache.evictAll(); arts.evictAll()
                     translating = true; working++; refresh()
                 }
                 1 -> save(f)

@@ -3,5 +3,33 @@ package androidx.preference
 
 import android.content.Context
 
-open class Preference(val context: Context)
-class PreferenceScreen(context: Context) : Preference(context)
+open class Preference(val context: Context) {
+    var key: String? = null
+    var title: CharSequence? = null
+    var summary: CharSequence? = null
+    var isVisible = true
+    fun callChangeListener(v: Any?) = true
+}
+class PreferenceScreen(context: Context) : Preference(context) { val preferenceCount = 0; fun getPreference(i: Int): Preference = throw IndexOutOfBoundsException() }
+class ListPreference(context: Context) : Preference(context) { var value: String? = null; var entries: Array<CharSequence>? = null; var entryValues: Array<CharSequence>? = null }
+class MultiSelectListPreference(context: Context) : Preference(context) { var values: MutableSet<String>? = null; var entries: Array<CharSequence>? = null; var entryValues: Array<CharSequence>? = null }
+class EditTextPreference(context: Context) : Preference(context) { var text: String? = null }
+abstract class TwoStatePreference(context: Context) : Preference(context) { var isChecked = false }
+abstract class PreferenceDataStore {
+    open fun getString(key: String, d: String?): String? = d
+    open fun getStringSet(key: String, d: MutableSet<String>?): MutableSet<String>? = d
+    open fun getBoolean(key: String, d: Boolean) = d
+    open fun getInt(key: String, d: Int) = d
+    open fun getLong(key: String, d: Long) = d
+    open fun getFloat(key: String, d: Float) = d
+    open fun putString(key: String, v: String?) {}
+    open fun putStringSet(key: String, v: MutableSet<String>?) {}
+    open fun putBoolean(key: String, v: Boolean) {}
+    open fun putInt(key: String, v: Int) {}
+    open fun putLong(key: String, v: Long) {}
+    open fun putFloat(key: String, v: Float) {}
+}
+class PreferenceManager(context: Context) {
+    var preferenceDataStore: PreferenceDataStore? = null
+    fun createPreferenceScreen(context: Context) = PreferenceScreen(context)
+}

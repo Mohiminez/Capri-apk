@@ -65,7 +65,7 @@ class ShelfActivity : Activity() {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
-    private class Card(val title: String, val note: String, val file: File?, val url: String, val progress: Int, val click: () -> Unit, val hold: () -> Unit = {}, val badge: Int = 0, val bare: Boolean = false)
+    private class Card(val title: String, val note: String, val file: File?, val url: String, val progress: Int, val click: () -> Unit, val hold: () -> Unit = {}, val badge: Int = 0, val ext: String = "")
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -371,6 +371,7 @@ class ShelfActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
         if (result != RESULT_OK) return
+        if (request == CHECK) { afterCheck?.also { afterCheck = null }?.invoke(); return }
         if (request == BACKUP) { data?.data?.let { backup(it) }; return }
         if (request == RESTORE) { data?.data?.let { restore(it) }; return }
         if (request != PICK) return
@@ -414,6 +415,15 @@ class ShelfActivity : Activity() {
         val entries = ArrayList<Pair<String, () -> Unit>>()
         entries.add(L.t("Translate all chapters", "ترجم كل الفصول") to { translate(s, s.chapters.filter { !it.translated }) })
         if (s.source != "files") entries.add(L.t("Check for new chapters", "شيّك على فصول جديدة") to { refresh(s) })
+        if (s.source.startsWith("ext:")) entries.add(L.t("Open on the site (and verify)", "افتحها بالموقع (وتحقق)") to {
+            val app = applicationContext
+            status.text = L.t("Opening the site...", "أفتح الموقع...")
+            bg("shelf-site", app) {
+                val page = try { ExtSeries.about(app, s.source, s.ref).let { it.page.ifEmpty { it.base } } } catch (e: Throwable) { Swallow.note(e); "" }
+                main.post { if (!isDestroyed) { status.text = ""; openCheck(s.source, page) { refresh(s) } } }
+            }
+            Unit
+        })
         entries.add(L.t("Change the name", "غيّر الاسم") to { rename(s) })
         entries.add(L.t("Category", "التصنيف") to { setCategory(s) })
         entries.add(L.t("Mark all as unread", "علّم الكل غير مقروء") to { ShelfStore.edit(this, s.id) { x -> x.chapters.forEach { it.read = false; it.at = 0 } }; show() })
@@ -542,7 +552,8 @@ class ShelfActivity : Activity() {
 
     // ---- covers ----
 
-    private fun show(view: ImageView, file: File?, url: String, bare: Boolean = false) {
+    /** [ext] names the extension source a cover address came from: it is asked for the way that source asks. */
+    private fun show(view: ImageView, file: File?, url: String, ext: String = "") {
         val key = if (file != null) file.path + file.lastModified() else url
         view.tag = key
         covers.get(key)?.let { view.setImageBitmap(it); return }
@@ -556,7 +567,11 @@ class ShelfActivity : Activity() {
                     if (f == null) {
                         f = File(File(cacheDir, "covers").also { it.mkdirs() }, ShelfStore.idFor(url))
                         // addresses given by an extension are fetched without the browser's cookies
-                        if (!f.isFile) { if (bare) f.writeBytes(ShelfStore.bytes(app, url)) else if (!ShelfStore.picture(app, url, url, f)) return@execute }
+                        if (!f.isFile) {
+                            if (ext == BARE) f.writeBytes(ShelfStore.bytes(app, url))
+                            else if (ext.isNotEmpty()) { val got = ExtSeries.coverBytes(app, ext, url) ?: return@execute; val part = File(f.path + ".part"); part.writeBytes(got); part.renameTo(f) }
+                            else if (!ShelfStore.picture(app, url, url, f)) return@execute
+                        }
                     }
                     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(f.path, o)
@@ -592,7 +607,7 @@ class ShelfActivity : Activity() {
                         FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(6), dp(6), dp(6), 0) })
                     card.addView(frame, LinearLayout.LayoutParams(-1, dp(158)))
                 } else card.addView(picture, LinearLayout.LayoutParams(-1, dp(158)))
-                show(picture, c.file?.takeIf { it.isFile }, c.url, c.bare)
+                show(picture, c.file?.takeIf { it.isFile }, c.url, c.ext)
                 if (c.progress > 0) card.addView(ProgressBar(this@ShelfActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100; progress = c.progress; progressTintList = android.content.res.ColorStateList.valueOf(Night.cyan)
                 }, LinearLayout.LayoutParams(-1, dp(5)))
@@ -628,6 +643,11 @@ class ShelfActivity : Activity() {
     private var results: List<MangaSource.Found> = emptyList()
     private var latest = false                // browsing what is new instead of what is popular
     private var loadingRound = -1             // the round a next page is on its way for
+    private var trouble: Trouble? = null      // why the source being browsed gave nothing
+    private val everyChecks = HashMap<String, String>()     // in the all-sources search: who asked for a check, and where
+    private var afterCheck: (() -> Unit)? = null
+
+    private class Trouble(val source: String, val why: String, val url: String?)
     private var addCards: ((List<MangaSource.Found>) -> Unit)? = null
     private var everywhere = ""               // a search across the sources; empty when there is none
     private var everyRound = 0
@@ -664,7 +684,7 @@ class ShelfActivity : Activity() {
         if (url.startsWith("http")) {
             val picture = ImageView(this); picture.scaleType = ImageView.ScaleType.FIT_CENTER
             box.addView(picture, -1, -1)
-            show(picture, null, url, bare = true)
+            show(picture, null, url, BARE)
         }
         return box
     }
@@ -736,7 +756,7 @@ class ShelfActivity : Activity() {
         // the pinned and the last used first, then the languages a reader here is likely to read; twelve is enough to wait for
         val asked = browsable().filter { it.key in pins || it.key == last || it.key == "mangadex" || (it.lang.lowercase() in setOf("ar", "en", "all", "multi") && (adult || !it.adult)) }
             .sortedBy { if (it.key in pins) 0 else if (it.key == last) 1 else 2 }.take(12)
-        everywhere = wanted; everyFound.clear()
+        everywhere = wanted; everyFound.clear(); everyChecks.clear()
         for (f in asked) everyFound[f.key] = L.t("waiting...", "بالانتظار...") to emptyList()
         val mine = ++everyRound
         status.text = ""; show()
@@ -752,7 +772,7 @@ class ShelfActivity : Activity() {
                     if (f.key.startsWith("ext:")) ExtSeries.browse(app, f.key, wanted, 1).first
                     else if (def == null) MangaSource.parseSearch(ShelfStore.text(app, MangaSource.searchUrl(wanted)))
                     else MangaSource.parseItems(ShelfStore.scrape(app, MangaSource.searchAddress(def, wanted), MangaSource.searchJs(def)))
-                } catch (e: Throwable) { Swallow.note(e); why = failure(f.key, e); emptyList() }
+                } catch (e: Throwable) { Swallow.note(e); why = failure(f.key, e); if (e is SitePass.Needed) main.post { if (mine == everyRound) everyChecks[f.key] = e.url }; emptyList() }
                 main.post { if (mine == everyRound) foundIn(f.key, why.ifEmpty { if (found.isEmpty()) L.t("nothing", "ما في شي") else "" }, found.take(15)) }
             }
         }
@@ -774,6 +794,7 @@ class ShelfActivity : Activity() {
         val (word, found) = everyFound[key] ?: return
         box.removeAllViews()
         if (word.isNotEmpty()) box.addView(words(word, 12f, Night.faint).apply { maxLines = 3 })
+        everyChecks[key]?.let { url -> box.addView(pill(L.t("Open in the browser and verify", "افتح المتصفح وتحقق"), true) { stopEverywhere(); openCheck(key, url) { searchEverywhere(everywhere) } }, LinearLayout.LayoutParams(-2, -2)) }
         if (found.isEmpty()) return
         val row = LinearLayout(this)
         val have = ShelfStore.all(this).map { it.id }.toSet()
@@ -781,7 +802,7 @@ class ShelfActivity : Activity() {
             val card = LinearLayout(this); card.orientation = LinearLayout.VERTICAL
             val picture = ImageView(this); picture.scaleType = ImageView.ScaleType.CENTER_CROP; picture.background = box(Night.field, Night.rule, 10); picture.clipToOutline = true
             card.addView(picture, LinearLayout.LayoutParams(-1, dp(146)))
-            show(picture, null, f.cover, key.startsWith("ext:"))
+            show(picture, null, f.cover, if (key.startsWith("ext:")) key else "")
             card.addView(words(f.title, 12f, Night.white).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
             if (inLibrary(have, key, f)) card.addView(words(L.t("in your library", "بمكتبتك"), 11f, Night.cyan))
             card.setOnClickListener { stopEverywhere(); follow(key, refOf(key, f), f.title, f.cover) }; press(card)
@@ -819,6 +840,9 @@ class ShelfActivity : Activity() {
         top.addView(icon(here.name, here.icon), LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(8) })
         top.addView(words(here.name, 15f, Night.white, true).apply { maxLines = 1; setPadding(dp(8), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
         if (here.adult) top.addView(adultMark())
+        if (from.startsWith("ext:")) top.addView(pill("\u2699") { sourceSettings(from) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        // the site itself, in a browser screen: to pass its check, or just to look
+        if (from.startsWith("ext:")) top.addView(pill("\uD83C\uDF10") { openCheck(from, null) { search(lastQuery) } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         if (from == "mangadex") top.addView(pill(L.t("Chapters: ", "الفصول: ") + prefs.getS("mangaDexLang", "en")) {
             choose(L.t("Chapter language", "لغة الفصول"), listOf("en" to "English", "ar" to "العربية", "ja" to "日本語", "ko" to "한국어", "zh" to "中文")
                 .map { (tag, n) -> n to { prefs.putS("mangaDexLang", tag); show() } })
@@ -837,18 +861,20 @@ class ShelfActivity : Activity() {
             fun choice(label: String, newest: Boolean) = which.addView(pill(label, latest == newest && lastQuery.isEmpty()) { latest = newest; results = emptyList(); search("") },
                 LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
             choice(L.t("Popular", "المشهورة"), false)
-            choice(L.t("Latest", "الأحدث"), true)
+            if (ExtSeries.known(from)?.latest != false) choice(L.t("Latest", "الأحدث"), true)
             column.addView(which)
         }
         body.addView(column, -1, -1)
         addCards = null
-        if (results.isEmpty()) {
+        val wrong = trouble?.takeIf { it.source == from }
+        if (results.isEmpty() && wrong != null) column.addView(troublePanel(wrong))
+        else if (results.isEmpty()) {
             column.addView(words(L.t("Type a name, or press Search with nothing for popular titles.", "اكتب اسم، أو اضغط بحث فاضي للمشهورة."), 13f, Night.faint).apply { setPadding(dp(16), dp(20), dp(16), 0) })
         } else {
             val source = from
             val have = ShelfStore.all(this).map { it.id }.toSet()
             fun card(f: MangaSource.Found) = Card(f.title, if (inLibrary(have, source, f)) L.t("\u2713 in your library", "\u2713 بمكتبتك") else "", null, f.cover, 0,
-                { follow(source, refOf(source, f), f.title, f.cover) }, bare = source.startsWith("ext:"))
+                { follow(source, refOf(source, f), f.title, f.cover) }, ext = if (source.startsWith("ext:")) source else "")
             val cards = results.map(::card).toMutableList()
             val g = grid(cards, column)
             addCards = { fresh -> cards.addAll(fresh.map(::card)); (g.adapter as BaseAdapter).notifyDataSetChanged() }
@@ -871,16 +897,18 @@ class ShelfActivity : Activity() {
         val query = lastQuery
         if (def != null && lastQuery.isEmpty()) { toast(L.t("Type a name first.", "اكتب اسم أول.")); return }
         status.text = L.t("Searching...", "أدوّر...")
+        trouble = null
         val newest = latest
         loadingRound = mine
         bg("shelf-search", app) {
             var why = ""
             var next = false
+            var check: String? = null
             val found = try {
                 if (source.startsWith("ext:")) ExtSeries.browse(app, source, query, wanted, newest).also { next = it.second }.first
                 else if (def == null) MangaSource.parseSearch(ShelfStore.text(app, MangaSource.searchUrl(query)))
                 else MangaSource.parseItems(ShelfStore.scrape(app, MangaSource.searchAddress(def, query), MangaSource.searchJs(def)))
-            } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); emptyList() }
+            } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); check = (e as? SitePass.Needed)?.url; emptyList() }
             main.post {
                 if (mine != round || isDestroyed) return@post
                 loadingRound = -1
@@ -890,9 +918,11 @@ class ShelfActivity : Activity() {
                     results = results + fresh; page = wanted; more = next && fresh.isNotEmpty()
                     status.text = why
                     addCards?.invoke(fresh)
+                    check?.let { url -> askToCheck(source, why, url) { search(query, wanted) } }
                 } else {
                     results = found; page = wanted; more = next
-                    status.text = why.ifEmpty { if (found.isEmpty()) L.t("Nothing found.", "ما لقيت شي.") else "" }
+                    status.text = if (why.isNotEmpty()) "" else if (found.isEmpty()) L.t("Nothing found.", "ما لقيت شي.") else ""
+                    if (why.isNotEmpty()) trouble = Trouble(source, why, check)
                     if (tab == BROWSE && !browsingSources && open == null) show()
                 }
             }
@@ -908,9 +938,15 @@ class ShelfActivity : Activity() {
         status.text = L.t("Getting the chapters...", "أجيب الفصول...")
         bg("shelf-follow", app) {
             var why = ""
-            val s = try { ShelfStore.follow(app, source, ref, title, cover) } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); null }
+            var check: String? = null
+            val s = try { ShelfStore.follow(app, source, ref, title, cover) } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); check = (e as? SitePass.Needed)?.url; null }
             main.post {
                 if (mine != round || isDestroyed) return@post
+                if (s == null && source.startsWith("ext:") && why.isNotEmpty()) {
+                    status.text = ""
+                    askToCheck(source, why, check) { follow(source, ref, title, cover) }
+                    return@post
+                }
                 if (s == null) {
                     status.text = why.ifEmpty { if (source == "mangadex") L.t("MangaDex has no chapters in this language. Try another one.", "مانجا دكس ما بيها فصول بهاللغة. جرب لغة ثانية.")
                         else L.t("This source returned no chapters. Try another source, or update the extension.", "هالمصدر ما رجّع فصول. جرب مصدر ثاني أو حدّث الإضافة.") }
@@ -920,6 +956,95 @@ class ShelfActivity : Activity() {
                 tab = LIBRARY; openSeries(s.id)
             }
         }
+    }
+
+    // ---- a source's own settings (its address, language, picture quality and so on) ----
+
+    private fun sourceSettings(source: String) {
+        val app = applicationContext
+        status.text = L.t("Reading the source's settings...", "أقرا إعدادات المصدر...")
+        bg("shelf-settings", app) {
+            var why = ""
+            val list = try { ExtSeries.settings(app, source) } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); null }
+            main.post {
+                if (isDestroyed) return@post
+                status.text = why
+                if (list == null) return@post
+                if (list.isEmpty()) { toast(L.t("This source has no settings.", "هالمصدر ما عنده إعدادات.")); return@post }
+                choose(L.t("Source settings", "إعدادات المصدر"), list.map { s -> (s.title.ifEmpty { s.key } + settingNow(s)) to { change(source, s) } })
+            }
+        }
+    }
+
+    private fun settingNow(s: ExtSeries.Setting) = "\n" + when (s.type) {
+        "switch" -> if (s.on) L.t("On", "شغّال") else L.t("Off", "مطفي")
+        "list" -> s.entries.getOrNull(s.values.indexOf(s.value)) ?: s.value
+        "many" -> s.values.indices.filter { s.values[it] in s.chosen }.mapNotNull { s.entries.getOrNull(it) }.joinToString("، ").ifEmpty { "-" }
+        else -> s.value.ifEmpty { "-" }
+    }.take(80)
+
+    private fun change(source: String, s: ExtSeries.Setting) {
+        fun send(value: String? = null, on: Boolean? = null, chosen: List<String>? = null) {
+            val app = applicationContext
+            status.text = L.t("Saving...", "أحفظ...")
+            bg("shelf-settings", app) {
+                var why = ""
+                try { ExtSeries.choose(app, source, s.key, value, on, chosen) } catch (e: Throwable) { Swallow.note(e); why = failure(source, e) }
+                main.post {
+                    if (isDestroyed) return@post
+                    status.text = why
+                    if (why.isEmpty()) { results = emptyList(); trouble = null; search(lastQuery) }
+                }
+            }
+        }
+        val title = s.title.ifEmpty { s.key }
+        when (s.type) {
+            "switch" -> send(on = !s.on)
+            "list" -> choose(title, s.values.indices.map { i -> (s.entries.getOrNull(i) ?: s.values[i]) to { send(value = s.values[i]) } })
+            "many" -> {
+                val ticked = BooleanArray(s.values.size) { s.values[it] in s.chosen }
+                darkDialog(AlertDialog.Builder(this).setTitle(title)
+                    .setMultiChoiceItems(Array(s.values.size) { s.entries.getOrNull(it) ?: s.values[it] }, ticked) { _, i, on -> ticked[i] = on }
+                    .setPositiveButton(L.t("Save", "احفظ")) { _, _ -> send(chosen = s.values.filterIndexed { i, _ -> ticked[i] }) }
+                    .setNegativeButton(L.t("Cancel", "إلغاء"), null).create())
+            }
+            else -> ask(title, s.summary.take(120), s.value) { send(value = it) }
+        }
+    }
+
+    // ---- when a source is stopped ----
+
+    /** Opens the source's site (the page that asked for a check, when known) for the person, then carries on with [then]. */
+    private fun openCheck(source: String, url: String?, then: () -> Unit) {
+        val pkg = source.split(':').getOrElse(1) { "" }
+        fun go(address: String) {
+            if (!NetGate.allowedUrl(address)) { toast(L.t("This source didn't say where its site is.", "هالمصدر ما گال وين موقعه.")); return }
+            afterCheck = then
+            startActivityForResult(VerifyActivity.intent(this, pkg, address), CHECK)
+        }
+        if (url != null) { go(url); return }
+        val app = applicationContext
+        status.text = L.t("Opening the site...", "أفتح الموقع...")
+        bg("shelf-site", app) {
+            val base = try { ExtSeries.about(app, source).base } catch (e: Throwable) { Swallow.note(e); "" }
+            main.post { if (!isDestroyed) { status.text = ""; go(base) } }
+        }
+    }
+
+    private fun askToCheck(source: String, why: String, url: String?, again: () -> Unit) {
+        darkDialog(AlertDialog.Builder(this).setMessage(why)
+            .setPositiveButton(L.t("Open in the browser and verify", "افتح المتصفح وتحقق")) { _, _ -> openCheck(source, url, again) }
+            .setNeutralButton(L.t("Try again", "أعد المحاولة")) { _, _ -> again() }
+            .setNegativeButton(L.t("Close", "سدّها"), null).create())
+    }
+
+    private fun troublePanel(t: Trouble): View {
+        val panel = LinearLayout(this); panel.orientation = LinearLayout.VERTICAL; panel.gravity = Gravity.CENTER_HORIZONTAL; panel.setPadding(dp(24), dp(36), dp(24), dp(12))
+        panel.addView(words(t.why, 13.5f, Night.white).apply { gravity = Gravity.CENTER })
+        fun add(label: String, strong: Boolean, click: () -> Unit) = panel.addView(pill(label, strong) { click() }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(12), 0, 0) })
+        if (t.source.startsWith("ext:")) add(L.t("Open in the browser and verify", "افتح المتصفح وتحقق"), true) { openCheck(t.source, t.url) { search(lastQuery) } }
+        add(L.t("Try again", "أعد المحاولة"), false) { search(lastQuery) }
+        return panel
     }
 
     // ---- sources and repositories ----
@@ -1111,6 +1236,13 @@ class ShelfActivity : Activity() {
             startActivity(Intent(this, MangaActivity::class.java))
         }
 
+        label(L.t("Connection", "الاتصال"))
+        val dns = prefs.getB("mangaDns", true)
+        item(L.t("Encrypted address lookup (DNS over HTTPS)", "بحث مشفر عن العناوين (DNS over HTTPS)"),
+            if (dns) L.t("On. Only when your network can't find a source's site, Cloudflare or Google is asked for its address.", "شغّال. بس لما شبكتك ما تلكى موقع المصدر، ينسأل Cloudflare أو Google عن عنوانه.") else L.t("Off", "مطفي")) {
+            prefs.putB("mangaDns", !dns); NetDns.fallback = !dns; NetDns.forget(); show()
+        }
+
         label(L.t("Backup", "النسخ الاحتياطي"))
         item(L.t("Back up the library", "انسخ المكتبة احتياطياً"), L.t("The list, your reading places and sources. Page pictures are not included.", "القائمة وأماكن قراءتك والمصادر. صور الصفحات مو ضمنها.")) {
             val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "capri-manga-backup.json")
@@ -1155,6 +1287,8 @@ class ShelfActivity : Activity() {
         private const val UPDATES = 1
         private const val HISTORY = 2
         private const val BROWSE = 3
+        private const val CHECK = 71
+        private const val BARE = "-"
         private const val MORE = 4
         @Volatile private var checking = false
     }

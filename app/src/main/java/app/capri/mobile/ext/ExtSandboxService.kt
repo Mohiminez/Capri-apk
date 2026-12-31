@@ -61,6 +61,7 @@ class ExtSandboxService : Service() {
                     val job = worker.submit<ExtWire> {
                         if (loaded.isEmpty()) {
                             ExtHost.prepare(applicationContext as? Application) { ask(it) }
+                            ExtHost.restore(header)          // before the sources are made: some read their settings at once
                             sources = ExtHost.load(open(apk!!), pkg, classes)
                             loaded = key
                         }

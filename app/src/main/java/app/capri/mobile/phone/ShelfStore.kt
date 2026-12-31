@@ -294,7 +294,7 @@ object ShelfStore {
         val s = old ?: Shelf.Series(id, title, source, ref, added = System.currentTimeMillis())
         var picture = if (ext) "" else coverUrl       // an extension's addresses are never fetched with the browser's cookies
         var extCover: ByteArray? = null
-        val found = if (ext) ExtSeries.read(ctx, source, ref, s).also { got -> if (got.cover.isNotEmpty() && !cover(ctx, s).isFile) extCover = ExtSeries.cover(ctx, source, got.cover) }.chapters
+        val found = if (ext) ExtSeries.read(ctx, source, ref, s).also { got -> if (got.cover.isNotEmpty() && !cover(ctx, s).isFile) extCover = ExtSeries.coverBytes(ctx, source, got.cover) }.chapters
         else if (source == "mangadex") dexFeed(ctx, ref) else webSeries(ctx, source, ref).also { p ->
             if (s.title.isBlank()) s.title = p.title
             if (picture.isBlank()) picture = p.cover
@@ -308,6 +308,7 @@ object ShelfStore {
         if (found.isEmpty() && old == null) return null
         val stamp = if (old != null) System.currentTimeMillis() else 0L
         val added = Shelf.merge(s, found, stamp, !ext)
+        if (ext) Shelf.place(s, found)
         if (old != null) s.fresh += added else s.opened = System.currentTimeMillis()
         if (s.title.isBlank()) s.title = L.t("Untitled", "بدون اسم")
         dir(ctx, id).mkdirs()
@@ -318,7 +319,7 @@ object ShelfStore {
         extCover?.let { val f = File(dir(ctx, id), "cover.src"); f.writeBytes(it); setCover(ctx, id, f); f.delete() }
         synchronized(lock) {
             load(ctx, id)?.let { now ->
-                Shelf.merge(now, found, stamp, !ext); if (old != null) now.fresh = s.fresh
+                Shelf.merge(now, found, stamp, !ext); if (ext) Shelf.place(now, found); if (old != null) now.fresh = s.fresh
                 if (now.about.isBlank()) { now.about = s.about; now.author = s.author; now.status = s.status }
                 write(ctx, now); return now
             }
