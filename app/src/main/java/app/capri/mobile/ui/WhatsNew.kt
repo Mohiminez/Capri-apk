@@ -6,11 +6,12 @@ package app.capri.mobile
  * Pure, so it is unit tested.
  */
 object WhatsNew {
-    const val VERSION = 99
+    const val VERSION = 100
 
     class Item(val en: String, val ar: String)
 
     val items = listOf(
+        Item("UPDATES: Capri now tells you when a new version is out and gives you the link. MANGA: source filters and a fresher look.", "التحديثات: كابري صارت تعلمك لما ينزل تحديث وتعطيك الرابط. المانجا: فلاتر المصادر وشكل أحلى."),
         Item("MANGA: sites your network could not find can now open, and every source has its settings behind the gear button.", "المانجا: المواقع اللي شبكتك ما تلكاها صارت تنفتح، ولكل مصدر إعداداته بزر الترس."),
         Item("MANGA: when a site asks if you are human, open it in the browser and pass the check yourself; sharp tall pages, covers that load, and seasons in order.", "المانجا: إذا الموقع طلب تحقق، افتحه بالمتصفح واعبره بنفسك؛ صفحات طويلة واضحة، وأغلفة تطلع، ومواسم مرتبة."),
         Item("MANGA: extensions start again; Popular and Latest, endless scrolling, pinned sources, search across all sources, and zoom while reading.", "المانجا: الإضافات ترجع تشتغل؛ المشهورة والأحدث، تمرير بلا توقف، مصادر مثبتة، بحث بكل المصادر، وتكبير أثناء القراءة."),

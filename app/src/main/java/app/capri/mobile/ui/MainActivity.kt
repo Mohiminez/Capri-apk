@@ -2054,7 +2054,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        page.post { if (!offerSafeMode() && !offerInterface()) showNewsOnce() }
+        page.post { if (!offerSafeMode() && !offerInterface()) { showNewsOnce(); UpdateNotice.onOpen(this) } }
         page.post { checkTextSizeTrial() }
         page.post { sendFirstJob() }
         // switched on in settings but never connected (after an update, or a stopped service): reconnect by itself

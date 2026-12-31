@@ -115,7 +115,10 @@ def main():
         body = ch[ch.index("\n## ") + 1:]
         m = re.match(r"## [^\n]*\n.*?(?=\n## |\Z)", body, re.S)
         os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
-        open(os.path.join(ROOT, "dist/release-notes.md"), "w", encoding="utf-8").write(m.group(0).strip() + "\n" if m else "")
+        # the app reads this hidden line to know that the release is newer than itself, even under the same version number
+        run = os.environ.get("GITHUB_RUN_NUMBER", "")
+        mark = "\n<!-- capri-build:%s -->\n" % run if run.isdigit() else ""
+        open(os.path.join(ROOT, "dist/release-notes.md"), "w", encoding="utf-8").write((m.group(0).strip() + "\n" if m else "") + mark)
 
 
 if __name__ == "__main__":

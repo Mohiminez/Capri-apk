@@ -321,6 +321,7 @@ object ShelfStore {
             load(ctx, id)?.let { now ->
                 Shelf.merge(now, found, stamp, !ext); if (ext) Shelf.place(now, found); if (old != null) now.fresh = s.fresh
                 if (now.about.isBlank()) { now.about = s.about; now.author = s.author; now.status = s.status }
+                if (s.genre.isNotEmpty()) now.genre = s.genre
                 write(ctx, now); return now
             }
             write(ctx, s)

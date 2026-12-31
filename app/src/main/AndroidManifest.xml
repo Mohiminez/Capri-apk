@@ -147,6 +147,8 @@
         </activity>
 
 
+        <meta-data android:name="capriBuild" android:value="${capriBuild}" />
+        <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- a site's "are you human?" page, answered by the person for a manga source -->
         <activity android:name=".VerifyActivity" android:exported="false" android:taskAffinity="app.capri.manga" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />

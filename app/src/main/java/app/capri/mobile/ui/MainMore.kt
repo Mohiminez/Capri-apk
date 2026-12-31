@@ -180,6 +180,7 @@ internal fun MainActivity.buildMore() {
         }
         btn(dg, t("CLEAR LAST ERROR", "امسح آخر خطأ")) { CrashLog.clear(this); toast(t("Cleared.", "انمسح.")); showTab(tab) }
     }
+    toggle(dg, t("Tell me when a new version is out", "علّمني لما ينزل تحديث"), "autoUpdate", true)
     btn(dg, t("CHECK FOR UPDATES", "شوف في تحديث")) {
         toast(t("Checking...", "أتحقق..."))
         bg("update", this) {

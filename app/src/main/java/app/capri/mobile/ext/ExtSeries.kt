@@ -26,8 +26,11 @@ object ExtSeries {
     private fun link(m: Map<*, *>) = text(m, "url").replace("\t", "")
 
     /** An empty [query] asks for the popular ones. The second value says whether there is another page. */
-    fun browse(ctx: Context, source: String, query: String, page: Int, latest: Boolean = false): Pair<List<MangaSource.Found>, Boolean> {
-        val m = map(ask(ctx, source, "browse", "\"page\":$page,\"latest\":$latest,\"query\":" + q(query)))
+    fun filters(ctx: Context, source: String): List<Filters.Node> = Filters.read((map(ask(ctx, source, "filters"))["items"] as? List<*>).orEmpty())
+
+    /** [filters] is what [Filters.states] wrote; when given, the source is searched with them, with or without words. */
+    fun browse(ctx: Context, source: String, query: String, page: Int, latest: Boolean = false, filters: String = ""): Pair<List<MangaSource.Found>, Boolean> {
+        val m = map(ask(ctx, source, "browse", "\"page\":$page,\"latest\":$latest,\"query\":" + q(query) + if (filters.isEmpty()) "" else ",\"filters\":$filters"))
         return items(m, "items").take(200).map { MangaSource.Found(link(it) + "\t" + memo(it), text(it, "title", 300), text(it, "cover")) } to (m["next"] == true)
     }
 
@@ -42,6 +45,7 @@ object ExtSeries {
         if (s.title.isBlank()) s.title = text(m, "title", 300)
         if (s.about.isBlank()) s.about = text(m, "about", 1500)
         if (s.author.isBlank()) s.author = text(m, "author", 120)
+        text(m, "genre", 400).takeIf { it.isNotBlank() }?.let { s.genre = it }
         s.status = when ((m["status"] as? Double)?.toInt()) { 1 -> "ongoing"; 2, 4 -> "completed"; 5 -> "cancelled"; 6 -> "hiatus"; else -> "" }
         val chapters = items(m, "chapters").take(5000).map { c ->
             val url = link(c)

@@ -233,7 +233,7 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 
 <!-- AUTO:facts -->
 - Latest build: **0.8.2++** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **807**
+- Animation clips: **30**; unit tests: **809**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
@@ -321,6 +321,7 @@ Other source files (generated):
 | `Faith.kt` | Capri is for everyone, so the Islamic features (prayer times, qibla, Hijri date, prayer reminders) are an o... |
 | `FastCapture.kt` | Fast eyes for games. Accessibility screenshots are limited to about one a second; a screen-capture stream g... |
 | `Favourites.kt` | - |
+| `Filters.kt` | A source's search filters (genres, order, status...) as plain data: written inside the sandbox, chosen on C... |
 | `FirstRunActivity.kt` | - |
 | `FreshContext.kt` | - |
 | `Fx.kt` | - |
@@ -440,6 +441,7 @@ Other source files (generated):
 | `UiSound.kt` | - |
 | `UiTranslate.kt` | - |
 | `Undo.kt` | - |
+| `UpdateNotice.kt` | Tells the person, without being asked, that a newer build is out, with its download link: a window when the... |
 | `Updater.kt` | Asks GitHub whether a newer release exists. Only reads public data; nothing about you is sent. |
 | `Util.kt` | coerceIn() throws when the range is empty (a tiny screen, a view that isn't measured yet). These two never... |
 | `VerifyActivity.kt` | The site's "are you human?" page, shown to the person, who answers it. Capri only watches for the proof the... |

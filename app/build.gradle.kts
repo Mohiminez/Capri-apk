@@ -23,6 +23,8 @@ android {
         val (major, minor, patch) = parts
         // the base went up once (2.0m to 2.1m) so a lower shown number still installs over an earlier build
         versionCode = 2_100_000 + major * 10_000 + minOf(minor, 99) * 100 + minOf(patch, 99)
+        // which GitHub run built this APK: two builds can show the same version, and the app must still know which is newer
+        manifestPlaceholders["capriBuild"] = System.getenv("GITHUB_RUN_NUMBER") ?: "0"
         versionName = (if (patch != 0) "$major.$minor.$patch" else if (minor != 0) "$major.$minor" else "$major") + plus
     }
     // One fixed key for every build, so a new APK installs over the old one (a fresh random key each build would say "App not installed").

@@ -7,7 +7,7 @@ object Shelf {
 
     /** [source]: "files", "mangadex", "web" or the id of a source from a repository. */
     class Series(val id: String, var title: String, var source: String, var ref: String, var cover: String = "", val chapters: MutableList<Chapter> = ArrayList(), var opened: Long = 0, var fresh: Int = 0,
-                 var about: String = "", var author: String = "", var status: String = "", var category: String = "", var mode: String = "", var added: Long = 0) {
+                 var about: String = "", var author: String = "", var status: String = "", var category: String = "", var mode: String = "", var added: Long = 0, var genre: String = "") {
         val unread get() = chapters.count { !it.read }
     }
 
@@ -116,7 +116,7 @@ object Shelf {
 
     fun toJson(s: Series): String = "{\"id\":" + quote(s.id) + ",\"title\":" + quote(s.title) + ",\"source\":" + quote(s.source) + ",\"ref\":" + quote(s.ref) +
         ",\"cover\":" + quote(s.cover) + ",\"opened\":" + s.opened + ",\"fresh\":" + s.fresh + ",\"about\":" + quote(s.about) + ",\"author\":" + quote(s.author) +
-        ",\"status\":" + quote(s.status) + ",\"category\":" + quote(s.category) + ",\"mode\":" + quote(s.mode) + ",\"added\":" + s.added + ",\"chapters\":[" +
+        ",\"status\":" + quote(s.status) + ",\"category\":" + quote(s.category) + ",\"mode\":" + quote(s.mode) + ",\"added\":" + s.added + ",\"genre\":" + quote(s.genre) + ",\"chapters\":[" +
         s.chapters.joinToString(",") { c ->
             "{\"id\":" + quote(c.id) + ",\"name\":" + quote(c.name) + ",\"number\":" + c.number + ",\"ref\":" + quote(c.ref) + ",\"at\":" + c.at + ",\"pages\":" + c.pages +
                 ",\"read\":" + c.read + ",\"translated\":" + c.translated + ",\"opened\":" + c.opened + ",\"found\":" + c.found + ",\"mark\":" + c.mark + ",\"order\":" + c.order + "}"
@@ -131,7 +131,7 @@ object Shelf {
         fun num(v: Any?) = (v as? Double) ?: 0.0
         val s = Series(id, m["title"] as? String ?: "", m["source"] as? String ?: "files", m["ref"] as? String ?: "", m["cover"] as? String ?: "",
             opened = num(m["opened"]).toLong(), fresh = num(m["fresh"]).toInt(), about = m["about"] as? String ?: "", author = m["author"] as? String ?: "",
-            status = m["status"] as? String ?: "", category = m["category"] as? String ?: "", mode = m["mode"] as? String ?: "", added = num(m["added"]).toLong())
+            status = m["status"] as? String ?: "", category = m["category"] as? String ?: "", mode = m["mode"] as? String ?: "", added = num(m["added"]).toLong(), genre = m["genre"] as? String ?: "")
         for (c in (m["chapters"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()) {
             val cid = c["id"] as? String ?: continue
             if (!safeId(cid)) continue

@@ -116,6 +116,7 @@ class ShelfActivity : Activity() {
         root.addView(nav)
         setContentView(root)
         take(intent)
+        UpdateNotice.onOpen(this)
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); intent = i; take(i) }
@@ -424,6 +425,9 @@ class ShelfActivity : Activity() {
             }
             Unit
         })
+        if (s.source != "files") entries.add(L.t("Look for it in other sources", "دوّر عليها بمصادر ثانية") to {
+            open = null; tab = BROWSE; browsingSources = false; from = ""; searchEverywhere(s.title)
+        })
         entries.add(L.t("Change the name", "غيّر الاسم") to { rename(s) })
         entries.add(L.t("Category", "التصنيف") to { setCategory(s) })
         entries.add(L.t("Mark all as unread", "علّم الكل غير مقروء") to { ShelfStore.edit(this, s.id) { x -> x.chapters.forEach { it.read = false; it.at = 0 } }; show() })
@@ -474,7 +478,22 @@ class ShelfActivity : Activity() {
         side.addView(pill(L.t("Translate all", "ترجم الكل")) { translate(s, s.chapters.filter { !it.translated }) }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, 0) })
         if (s.source != "files") side.addView(pill(L.t("\u21BB New chapters", "\u21BB فصول جديدة")) { refresh(s) }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, 0) })
         upper.addView(side, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(upper)
+        // the cover again, very small stretched very wide, is a soft wash behind the header
+        val stage = FrameLayout(this)
+        val wash = ImageView(this); wash.scaleType = ImageView.ScaleType.CENTER_CROP; wash.alpha = 0.3f
+        ShelfStore.cover(this, s).takeIf { it.isFile }?.let { f -> wash.setImageBitmap(BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 24 })) }
+        stage.addView(wash, FrameLayout.LayoutParams(-1, 0))
+        upper.setPadding(dp(8), dp(10), dp(8), dp(10))
+        stage.addView(upper, -1, -2)
+        upper.addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ -> if (wash.layoutParams.height != b - t) { wash.layoutParams = FrameLayout.LayoutParams(-1, b - t); wash.post { wash.requestLayout() } } }
+        top.addView(stage)
+        val tags = s.genre.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(20)
+        if (tags.isNotEmpty()) {
+            val line = LinearLayout(this); line.setPadding(0, dp(10), 0, 0)
+            for (tag in tags) line.addView(words(tag, 11.5f, Night.cyan).apply { background = box(Night.field, Night.rule, 10); setPadding(dp(10), dp(4), dp(10), dp(4)) },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+            top.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(line) })
+        }
         if (s.about.isNotEmpty()) top.addView(words(s.about, 12.5f, Night.faint).apply {
             setPadding(0, dp(10), 0, 0); ellipsize = android.text.TextUtils.TruncateAt.END; maxLines = if (aboutOpen) 100 else 3
             setOnClickListener { aboutOpen = !aboutOpen; maxLines = if (aboutOpen) 100 else 3 }
@@ -599,19 +618,23 @@ class ShelfActivity : Activity() {
                 val c = cards[p]
                 val card = LinearLayout(this@ShelfActivity); card.orientation = LinearLayout.VERTICAL
                 val picture = ImageView(this@ShelfActivity); picture.scaleType = ImageView.ScaleType.CENTER_CROP
-                picture.background = box(Night.field, Night.rule, 12); picture.clipToOutline = true
-                if (c.badge > 0) {
-                    val frame = FrameLayout(this@ShelfActivity)
-                    frame.addView(picture, -1, -1)
-                    frame.addView(words(c.badge.toString(), 11f, Night.ground, true).apply { background = box(Night.cyan, Night.cyan, 8); setPadding(dp(6), dp(1), dp(6), dp(1)) },
-                        FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(6), dp(6), dp(6), 0) })
-                    card.addView(frame, LinearLayout.LayoutParams(-1, dp(158)))
-                } else card.addView(picture, LinearLayout.LayoutParams(-1, dp(158)))
+                val frame = FrameLayout(this@ShelfActivity)
+                frame.background = box(Night.field, Night.rule, 12); frame.clipToOutline = true
+                frame.addView(picture, -1, -1)
+                // the name sits on the picture, over a shade that keeps it readable on any cover
+                val name = words(c.title, 12f, android.graphics.Color.WHITE, true).apply {
+                    maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(7), dp(18), dp(7), dp(6))
+                    background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00000000, 0xE6000000.toInt()))
+                    setShadowLayer(3f, 0f, 1f, android.graphics.Color.BLACK)
+                }
+                frame.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                if (c.badge > 0) frame.addView(words(c.badge.toString(), 11f, Night.ground, true).apply { background = box(Night.cyan, Night.cyan, 8); setPadding(dp(6), dp(1), dp(6), dp(1)) },
+                    FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(6), dp(6), dp(6), 0) })
+                card.addView(frame, LinearLayout.LayoutParams(-1, dp(172)))
                 show(picture, c.file?.takeIf { it.isFile }, c.url, c.ext)
                 if (c.progress > 0) card.addView(ProgressBar(this@ShelfActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100; progress = c.progress; progressTintList = android.content.res.ColorStateList.valueOf(Night.cyan)
                 }, LinearLayout.LayoutParams(-1, dp(5)))
-                card.addView(words(c.title, 12.5f, Night.white).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(2), dp(4), dp(2), 0) })
                 if (c.note.isNotEmpty()) card.addView(words(c.note, 11f, Night.faint).apply { setPadding(dp(2), 0, 0, 0) })
                 return card
             }
@@ -646,6 +669,10 @@ class ShelfActivity : Activity() {
     private var trouble: Trouble? = null      // why the source being browsed gave nothing
     private val everyChecks = HashMap<String, String>()     // in the all-sources search: who asked for a check, and where
     private var afterCheck: (() -> Unit)? = null
+
+    private var filters: List<Filters.Node> = emptyList()     // the source's own search filters, as last chosen
+    private var filtersFor = ""
+    private var filtering = ""                                 // the chosen states while results are filtered; empty otherwise
 
     private class Trouble(val source: String, val why: String, val url: String?)
     private var addCards: ((List<MangaSource.Found>) -> Unit)? = null
@@ -855,10 +882,12 @@ class ShelfActivity : Activity() {
         field.setOnEditorActionListener { v, _, _ -> search(v.text.toString()); true }
         bar.addView(field, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(pill(L.t("Search", "بحث"), true) { search(field.text.toString()) })
+        if (from.startsWith("ext:")) bar.addView(pill(L.t("Filters", "فلاتر") + if (filtering.isNotEmpty() && filtersFor == from) " \u2713" else "", filtering.isNotEmpty() && filtersFor == from) { openFilters(from) },
+            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         column.addView(bar)
         if (from.startsWith("ext:")) {
             val which = LinearLayout(this); which.setPadding(dp(12), 0, dp(12), dp(4))
-            fun choice(label: String, newest: Boolean) = which.addView(pill(label, latest == newest && lastQuery.isEmpty()) { latest = newest; results = emptyList(); search("") },
+            fun choice(label: String, newest: Boolean) = which.addView(pill(label, latest == newest && lastQuery.isEmpty() && filtering.isEmpty()) { latest = newest; filtering = ""; results = emptyList(); search("") },
                 LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
             choice(L.t("Popular", "المشهورة"), false)
             if (ExtSeries.known(from)?.latest != false) choice(L.t("Latest", "الأحدث"), true)
@@ -898,6 +927,8 @@ class ShelfActivity : Activity() {
         if (def != null && lastQuery.isEmpty()) { toast(L.t("Type a name first.", "اكتب اسم أول.")); return }
         status.text = L.t("Searching...", "أدوّر...")
         trouble = null
+        if (filtersFor != source) filtering = ""
+        val chosen = filtering
         val newest = latest
         loadingRound = mine
         bg("shelf-search", app) {
@@ -905,7 +936,7 @@ class ShelfActivity : Activity() {
             var next = false
             var check: String? = null
             val found = try {
-                if (source.startsWith("ext:")) ExtSeries.browse(app, source, query, wanted, newest).also { next = it.second }.first
+                if (source.startsWith("ext:")) ExtSeries.browse(app, source, query, wanted, newest, chosen).also { next = it.second }.first
                 else if (def == null) MangaSource.parseSearch(ShelfStore.text(app, MangaSource.searchUrl(query)))
                 else MangaSource.parseItems(ShelfStore.scrape(app, MangaSource.searchAddress(def, query), MangaSource.searchJs(def)))
             } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); check = (e as? SitePass.Needed)?.url; emptyList() }
@@ -954,6 +985,88 @@ class ShelfActivity : Activity() {
                 }
                 status.text = if (s.fresh > 0) L.t("${s.fresh} new chapters.", "${s.fresh} فصل جديد.") else ""
                 tab = LIBRARY; openSeries(s.id)
+            }
+        }
+    }
+
+    // ---- the source's search filters ----
+
+    private fun openFilters(source: String) {
+        if (filtersFor == source && filters.isNotEmpty()) { showFilters(source); return }
+        val app = applicationContext
+        status.text = L.t("Reading the filters...", "أقرا الفلاتر...")
+        bg("shelf-filters", app) {
+            var why = ""
+            val list = try { ExtSeries.filters(app, source) } catch (e: Throwable) { Swallow.note(e); why = failure(source, e); null }
+            main.post {
+                if (isDestroyed || from != source) return@post
+                status.text = why
+                if (list == null) return@post
+                if (list.isEmpty()) { toast(L.t("This source has no filters.", "هالمصدر ما عنده فلاتر.")); return@post }
+                filters = list; filtersFor = source; filtering = ""
+                showFilters(source)
+            }
+        }
+    }
+
+    private fun showFilters(source: String) {
+        val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(18), dp(8), dp(18), dp(8))
+        filters.forEach { addFilter(column, it) }
+        val scroll = ScrollView(this); scroll.addView(column)
+        darkDialog(AlertDialog.Builder(this).setTitle(L.t("Filters", "الفلاتر")).setView(scroll)
+            .setPositiveButton(L.t("Apply", "طبّق")) { _, _ -> if (from == source) { filtering = Filters.states(filters); results = emptyList(); search(lastQuery) } }
+            .setNeutralButton(L.t("Reset", "صفّر")) { _, _ -> filters = emptyList(); filtering = ""; results = emptyList(); search(lastQuery) }
+            .setNegativeButton(L.t("Cancel", "إلغاء"), null).create())
+    }
+
+    private fun addFilter(into: LinearLayout, f: Filters.Node) {
+        fun row(v: View) = into.addView(v, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, dp(4)) })
+        fun tappable(label: () -> String, click: (TextView) -> Unit) = words(label(), 14f, Night.white).apply { setPadding(0, dp(7), 0, dp(7)); setOnClickListener { click(this); text = label() } }
+        when (f.type) {
+            "header" -> row(words(f.name, 12.5f, Night.faint))
+            "separator" -> into.addView(View(this).apply { setBackgroundColor(Night.rule) }, LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(8), 0, dp(8)) })
+            "check" -> row(tappable({ (if (f.state == true) "\u2611  " else "\u2610  ") + f.name }) { f.state = f.state != true })
+            "tri" -> row(tappable({ (when (f.state) { 1 -> "\u2705  "; 2 -> "\u274C  "; else -> "\u2610  " }) + f.name }) { f.state = (((f.state as? Int) ?: 0) + 1) % 3 })
+            "text" -> {
+                val field = EditText(this); field.hint = f.name; field.setText(f.state as? String ?: ""); field.setSingleLine(); field.textSize = 14f
+                field.setTextColor(Night.white); field.setHintTextColor(Night.faint)
+                field.addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(t: android.text.Editable?) { f.state = t?.toString().orEmpty() }
+                })
+                row(field)
+            }
+            "select" -> {
+                lateinit var shown: TextView
+                shown = words("", 14f, Night.cyan)
+                fun label() = f.name + ":  " + f.values.getOrElse((f.state as? Int) ?: 0) { "-" } + "  \u25BE"
+                shown.text = label(); shown.setPadding(0, dp(7), 0, dp(7))
+                shown.setOnClickListener { choose(f.name, f.values.mapIndexed { i, v -> v to { f.state = i; shown.text = label() } }) }
+                row(shown)
+            }
+            "sort" -> {
+                row(words(f.name, 12.5f, Night.faint))
+                val lines = ArrayList<TextView>()
+                fun label(i: Int): String { val s = f.state as? Pair<*, *>; return (if (s?.first == i) (if (s.second == true) "\u2191  " else "\u2193  ") else "     ") + f.values[i] }
+                for (i in f.values.indices) {
+                    val line = words(label(i), 14f, Night.white); line.setPadding(0, dp(7), 0, dp(7))
+                    line.setOnClickListener {
+                        val s = f.state as? Pair<*, *>
+                        f.state = i to (s?.first == i && s.second != true)
+                        lines.forEachIndexed { n, t -> t.text = label(n) }
+                    }
+                    lines.add(line); row(line)
+                }
+            }
+            "group" -> {
+                val inside = LinearLayout(this); inside.orientation = LinearLayout.VERTICAL; inside.setPadding(dp(10), 0, dp(10), 0); inside.visibility = View.GONE
+                // built when first opened: some groups hold hundreds of genres
+                row(tappable({ (if (inside.visibility == View.VISIBLE) "\u25BE  " else "\u25B8  ") + f.name }) {
+                    if (inside.childCount == 0) f.children.forEach { c -> addFilter(inside, c) }
+                    inside.visibility = if (inside.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                }.apply { setTextColor(Night.cyan) })
+                into.addView(inside)
             }
         }
     }

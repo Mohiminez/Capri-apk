@@ -6,6 +6,9 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 Not yet run on a phone.
 
+- **Capri tells you about updates:** when a newer build is out, a window on opening the app (and a notification while it is closed) gives the download link. It works for new builds under the same version number too. Older installs cannot know yet: install this one by hand once. Switch it off under More.
+- **Source filters:** genres, order, status and whatever else a source offers, behind the Filters button.
+- **A fresher manga screen:** names on the covers, the cover washed behind a series, its genres, and "Look for it in other sources".
 - **"Unable to resolve host":** when the phone's network cannot find a source's site, Capri asks Cloudflare or Google over an encrypted connection (like Mihon's DNS over HTTPS). Switch it off under Manga, More. It cannot help with a site that is gone, or one blocked in other ways.
 - **Source settings (the gear button):** a source's own choices, such as its address, mirror, language or picture quality, are shown and kept.
 - **Errors in plain words,** with what to try.

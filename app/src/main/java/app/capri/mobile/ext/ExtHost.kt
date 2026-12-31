@@ -190,10 +190,13 @@ object ExtHost {
                 val file = "source_" + source.id
                 ExtWire("{\"file\":" + q(file) + ",\"saved\":{" + q(file) + ":" + written(store) + "}}")
             }
+            "filters" -> ExtWire("{\"items\":" + Filters.write(source.getFilterList()) + "}")
             "browse" -> {
                 val page = (m["page"] as? Double)?.toInt() ?: 1
                 val query = text("query")
-                val found = if (query.isEmpty()) (if (m["latest"] == true) source.getLatestUpdates(page) else source.getPopularManga(page)) else source.getSearchManga(page, query, source.getFilterList())
+                val chosen = m["filters"] as? List<*>
+                val found = if (chosen != null) source.getSearchManga(page, query, source.getFilterList().also { Filters.apply(it.list, chosen) })
+                    else if (query.isEmpty()) (if (m["latest"] == true) source.getLatestUpdates(page) else source.getPopularManga(page)) else source.getSearchManga(page, query, source.getFilterList())
                 ExtWire("{\"next\":" + found.hasNextPage + ",\"items\":[" + found.mangas.joinToString(",") { mangaJson(it) } + "]}")
             }
             "series" -> {
@@ -204,7 +207,7 @@ object ExtHost {
                 // details may come back without what the listing already knew
                 val title = try { details.title } catch (e: Exception) { asked.title }
                 ExtWire("{\"title\":" + q(title.ifEmpty { asked.title }) + ",\"cover\":" + q(details.thumbnail_url) + ",\"about\":" + q(details.description) +
-                    ",\"author\":" + q(details.author) + ",\"status\":" + details.status + ",\"chapters\":[" + chapters.take(5000).joinToString(",") { c ->
+                    ",\"author\":" + q(details.author) + ",\"genre\":" + q(try { details.genres.joinToString(", ") } catch (e: Throwable) { "" }) + ",\"status\":" + details.status + ",\"chapters\":[" + chapters.take(5000).joinToString(",") { c ->
                         "{\"url\":" + q(c.url) + ",\"name\":" + q(c.name) + ",\"number\":" + ((c.number?.toDoubleOrNull() ?: c.chapter_number.toDouble()).takeIf { !it.isNaN() && !it.isInfinite() } ?: -1.0) +
                             ",\"date\":" + c.date_upload + ",\"memo\":" + q(c.memo.toString()) + "}"
                     } + "]}")

@@ -1,6 +1,7 @@
 package app.capri.mobile
 
 import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -135,6 +136,30 @@ class ExtTest {
             NetDns.system = { throw java.net.UnknownHostException(it) }
             assertTrue(try { NetDns.lookup("blocked.example"); false } catch (e: java.net.UnknownHostException) { true }); assertTrue(asked.isEmpty())
         } finally { NetDns.system = own; NetDns.ask = asking; NetDns.fallback = true; NetDns.forget() }
+    }
+
+    @Test fun aNewerBuildIsNoticedUnderTheSameNumber() {
+        assertEquals(57, Updater.buildIn("## notes\n<!-- capri-build:57 -->\n")); assertEquals(0, Updater.buildIn("notes"))
+        assertTrue(Updater.isNewer("v0.8.2++", "0.8.2++", 57, 56)); assertTrue(!Updater.isNewer("v0.8.2++", "0.8.2++", 56, 56))
+        assertTrue(!Updater.isNewer("v0.8.2++", "0.8.2++", 57, 0)); assertTrue(Updater.isNewer("v0.9", "0.8.2++", 0, 56))
+        assertTrue(!Updater.isNewer("v0.8.1", "0.8.2++", 99, 56))
+    }
+
+    @Test fun filtersGoOutAsDataAndComeBackOnTheSourcesList() {
+        class Pick : Filter.Select<String>("Status", arrayOf("any", "done"))
+        class Genre(n: String) : Filter.TriState(n)
+        class Genres : Filter.Group<Genre>("Genres", listOf(Genre("action"), Genre("drama")))
+        class Order : Filter.Sort("Order", arrayOf("new", "name"))
+        class Adult : Filter.CheckBox("Adult")
+        class Author : Filter.Text("Author")
+        fun fresh() = FilterList(Filter.Header("h"), Pick(), Genres(), Order(), Adult(), Author())
+        val nodes = Filters.read(ModJson.readObject("{\"items\":" + Filters.write(fresh()) + "}")!!["items"] as List<*>)
+        assertEquals(listOf("header", "select", "group", "sort", "check", "text"), nodes.map { it.type })
+        nodes[1].state = 1; nodes[2].children[1].state = 2; nodes[3].state = 1 to true; nodes[4].state = true; nodes[5].state = "kim"
+        val chosen = ModJson.readObject("{\"s\":" + Filters.states(nodes) + "}")!!["s"] as List<*>
+        val list = fresh(); Filters.apply(list.list, chosen)
+        assertEquals(1, list[1].state); assertEquals(2, ((list[2] as Filter.Group<*>).state[1] as Filter.TriState).state)
+        assertEquals(Filter.Sort.Selection(1, true), list[3].state); assertEquals(true, list[4].state); assertEquals("kim", list[5].state)
     }
 
     @Test fun failuresSayWhatToDo() {
