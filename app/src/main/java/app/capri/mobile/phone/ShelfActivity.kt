@@ -408,6 +408,18 @@ class ShelfActivity : Activity() {
         status.text = L.t("Translating in the background...", "أترجم بالخلفية...")
     }
 
+    private fun downloadAhead(s: Shelf.Series) {
+        fun get(count: Int) {
+            val wanted = Shelf.ahead(s, s.chapters.size).filter { !downloaded(s, it) }.take(count)
+            if (wanted.isEmpty()) { toast(L.t("Nothing left to download.", "ما بقى شي ينتزل.")); return }
+            MangaWorkService.add(applicationContext, s.id, wanted.map { it.id }, false)
+            status.text = L.t("Downloading ${wanted.size} in the background...", "أنزّل ${wanted.size} بالخلفية...")
+        }
+        choose(L.t("From where you are", "من وين ما وصلت"), listOf(
+            L.t("Next chapter", "الفصل الجاي") to { get(1) }, L.t("Next 5", "الخمسة الجاية") to { get(5) },
+            L.t("Next 10", "العشرة الجاية") to { get(10) }, L.t("All unread", "كل غير المقروء") to { get(Int.MAX_VALUE) }))
+    }
+
     private fun rename(s: Shelf.Series) = ask(L.t("Name", "الاسم"), s.title, s.title) { t ->
         if (t.isNotEmpty()) { ShelfStore.edit(this, s.id) { it.title = t }; show() }
     }
@@ -416,6 +428,7 @@ class ShelfActivity : Activity() {
         val entries = ArrayList<Pair<String, () -> Unit>>()
         entries.add(L.t("Translate all chapters", "ترجم كل الفصول") to { translate(s, s.chapters.filter { !it.translated }) })
         if (s.source != "files") entries.add(L.t("Check for new chapters", "شيّك على فصول جديدة") to { refresh(s) })
+        if (s.source != "files") entries.add(L.t("Download the next ones", "نزّل الفصول الجاية") to { downloadAhead(s) })
         if (s.source.startsWith("ext:")) entries.add(L.t("Open on the site (and verify)", "افتحها بالموقع (وتحقق)") to {
             val app = applicationContext
             status.text = L.t("Opening the site...", "أفتح الموقع...")
@@ -501,6 +514,14 @@ class ShelfActivity : Activity() {
         val chips = LinearLayout(this); chips.setPadding(0, dp(10), 0, 0)
         fun chip(label: String, on: Boolean, click: () -> Unit) = chips.addView(pill(label, on) { click() }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(6), 0) })
         chip(if (ascending) L.t("\u2191 Oldest first", "\u2191 الأقدم أول") else L.t("\u2193 Newest first", "\u2193 الأحدث أول"), false) { prefs.putB("mangaAscending", !ascending); listAt = 0; listTop = 0; chapterList = null; show() }
+        if (chapters.size > 20) chip(L.t("Go to chapter", "روح لفصل"), false) {
+            ask(L.t("Chapter number", "رقم الفصل"), "", "") { typed ->
+                // digits typed on an Arabic keyboard count too
+                val number = typed.map { if (it.isDigit()) Character.digit(it, 10).toString() else it.toString() }.joinToString("").replace('\u066B', '.').toDoubleOrNull()
+                val at = number?.let { Shelf.nearest(chapters, it) } ?: -1
+                if (at < 0) toast(L.t("No such chapter.", "ما لقيت هالرقم.")) else { listAt = at + 1; listTop = 0; chapterList = null; show() }
+            }
+        }
         for ((n, label) in listOf(L.t("All", "الكل"), L.t("Unread", "غير مقروء"), L.t("Bookmarked", "المعلّمة"), L.t("Downloaded", "المنزّلة")).withIndex())
             chip(label, chapterFilter == n) { chapterFilter = n; show() }
         top.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
@@ -944,8 +965,8 @@ class ShelfActivity : Activity() {
                 if (mine != round || isDestroyed) return@post
                 loadingRound = -1
                 if (wanted > 1) {        // the next page joins the list, which stays where the finger left it
-                    val known = results.map { it.ref }.toSet()
-                    val fresh = found.filter { it.ref !in known }
+                    val known = results.map { Shelf.key(it.ref) }.toSet()        // the note after the address may differ between pages
+                    val fresh = found.filter { Shelf.key(it.ref) !in known }
                     results = results + fresh; page = wanted; more = next && fresh.isNotEmpty()
                     status.text = why
                     addCards?.invoke(fresh)

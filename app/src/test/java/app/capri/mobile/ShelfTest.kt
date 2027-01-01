@@ -168,4 +168,13 @@ class ShelfTest {
         val upside = listOf(c("a", 1.0), c("b", 2.0)); plain.chapters.addAll(upside); Shelf.place(plain, upside)
         assertEquals(listOf("a", "b"), Shelf.sorted(plain.chapters).map { it.id })
     }
+
+    @Test fun jumpingAndDownloadingAheadPickTheRightChapters() {
+        val s = Shelf.Series("s1", "x", "web", "r")
+        for (n in listOf(3, 1, 2, 5, 4)) s.chapters.add(Shelf.Chapter("c$n", "", n.toDouble(), "u$n", read = n < 3))
+        val shown = Shelf.sorted(s.chapters)
+        assertEquals(3, Shelf.nearest(shown, 4.0)); assertEquals(4, Shelf.nearest(shown, 99.0))
+        assertEquals(-1, Shelf.nearest(emptyList(), 1.0))
+        assertEquals(listOf("c3", "c4"), Shelf.ahead(s, 2).map { it.id })
+    }
 }

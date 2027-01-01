@@ -6,6 +6,8 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 Not yet run on a phone.
 
+- Fixed: series from extension sources did not open ("Invalid URL host"). The title and the address of each search result were swapped.
+- Series page: "Go to chapter" for long series, and "Download the next ones" (1, 5, 10 or all unread) in its menu.
 - **Capri tells you about updates:** when a newer build is out, a window on opening the app (and a notification while it is closed) gives the download link. It works for new builds under the same version number too. Older installs cannot know yet: install this one by hand once. Switch it off under More.
 - **Source filters:** genres, order, status and whatever else a source offers, behind the Filters button.
 - **A fresher manga screen:** names on the covers, the cover washed behind a series, its genres, and "Look for it in other sources".

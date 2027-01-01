@@ -65,6 +65,17 @@ object Shelf {
         return list.drop(list.indexOf(last) + 1).firstOrNull { !it.read } ?: last
     }
 
+    /** Where chapter [number] is in a list as shown: that number exactly, else the closest; -1 when nothing there is numbered. */
+    fun nearest(shown: List<Chapter>, number: Double): Int =
+        shown.indices.filter { shown[it].number >= 0 }.minByOrNull { Math.abs(shown[it].number - number) } ?: -1
+
+    /** The next [count] unread chapters from where the reader is, in reading order. */
+    fun ahead(s: Series, count: Int): List<Chapter> {
+        val from = resume(s) ?: return emptyList()
+        val list = sorted(s.chapters)
+        return list.drop(list.indexOf(from).coerceAtLeast(0)).filter { !it.read }.take(count)
+    }
+
     /** Adds the chapters that are new (by address); returns how many. */
     fun key(ref: String) = ref.substringBefore('\t')          // extensions keep extra data after a tab, which may change
 

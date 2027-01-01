@@ -31,7 +31,12 @@ object ExtSeries {
     /** [filters] is what [Filters.states] wrote; when given, the source is searched with them, with or without words. */
     fun browse(ctx: Context, source: String, query: String, page: Int, latest: Boolean = false, filters: String = ""): Pair<List<MangaSource.Found>, Boolean> {
         val m = map(ask(ctx, source, "browse", "\"page\":$page,\"latest\":$latest,\"query\":" + q(query) + if (filters.isEmpty()) "" else ",\"filters\":$filters"))
-        return items(m, "items").take(200).map { MangaSource.Found(link(it) + "\t" + memo(it), text(it, "title", 300), text(it, "cover")) } to (m["next"] == true)
+        return listing(m) to (m["next"] == true)
+    }
+
+    /** The sandbox's answer as cards. Named on purpose: title and address are both strings, and swapped they still compile. */
+    internal fun listing(m: Map<String, Any?>) = items(m, "items").take(200).map {
+        MangaSource.Found(title = text(it, "title", 300), ref = link(it) + "\t" + memo(it), cover = text(it, "cover"))
     }
 
     /** The number in a name like "Vol.2 Ch.13.5", for sources that do not say it. */

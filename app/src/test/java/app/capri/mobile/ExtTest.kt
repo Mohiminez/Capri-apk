@@ -83,6 +83,9 @@ class ExtTest {
         val browse = map(ask("{\"op\":\"browse\",\"source\":\"$id\",\"page\":1,\"query\":\"\"}"))
         assertTrue("$browse", browse["next"] == true)
         assertEquals("/m/1", first(browse, "items")["url"])
+        // what Capri makes of that answer, and what it later asks the source for: the address, never the title
+        val card = ExtSeries.listing(browse).first()
+        assertEquals("One", card.title); assertEquals("/m/1", Shelf.key(card.ref))
         val headers = (asked.last()["headers"] as List<*>).map { val p = it as List<*>; p[0] as String to p[1] as String }.toMap()
         assertEquals("yes", headers["X-Added"]); assertTrue(headers["User-Agent"]!!.startsWith("Mozilla"))
 
@@ -259,6 +262,14 @@ class ExtTest {
         client.newCall(okhttp3.Request.Builder().url("https://site.test/popular").build()).execute().close()
         val headers = (asked.last()["headers"] as List<*>).map { (it as List<*>)[0] }
         assertTrue("$headers", "User-Agent" in headers)
+    }
+
+    /** Runs everywhere: a title in the address gave "Invalid URL host: site.comTitle" and no series opened. */
+    @Test fun aCardKeepsItsTitleAndItsAddressApart() {
+        val card = ExtSeries.listing(ModJson.readObject("{\"items\":[{\"url\":\"/manga/freeze\",\"title\":\"Please! Freeze!\",\"cover\":\"c.jpg\",\"memo\":\"{}\"}]}")!!).single()
+        assertEquals("Please! Freeze!", card.title)
+        assertEquals("/manga/freeze", Shelf.key(card.ref)); assertEquals("{}", card.ref.substringAfter('\t'))
+        assertEquals("c.jpg", card.cover)
     }
 
     @Test fun zoomStaysUnderTheFinger() {
