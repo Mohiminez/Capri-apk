@@ -233,7 +233,7 @@ GitHub → *Settings → Secrets and variables → Actions* → add `CAPRI_KEYST
 
 <!-- AUTO:facts -->
 - Latest build: **0.8.2++** (see [Releases](../../releases/latest) and the [Changelog](CHANGELOG.md))
-- Animation clips: **30**; unit tests: **811**
+- Animation clips: **30**; unit tests: **817**
 - Game skill packs: Fortnite (survival play) (Fortnite, Fortnite Battle Royale, فورت نايت), 2048 and number slides (2048, 2048 Puzzle, Threes, 1024), Idle and clicker games (Cookie Clicker, AdVenture Capitalist, Idle Miner Tycoon, Egg Inc, Tap Titans, Hay Day, Idle Heroes), Match-3 puzzles (Candy Crush, Candy Crush Saga, Gardenscapes, Homescapes, Bejeweled, Toon Blast, Royal Match, Toy Blast), Fighting, shooting and action games (Fortnite, PUBG Mobile, Call of Duty Mobile, Free Fire, Brawl Stars, Mobile Legends, Genshin Impact, Minecraft, Roblox, Among Us, Stumble Guys), Endless runners (Subway Surfers, Temple Run, Minion Rush, Sonic Dash, Crossy Road, Alto's Adventure, Jetpack Joyride, Geometry Dash), Tower defense (Bloons TD 6, BTD6, Kingdom Rush, Plants vs Zombies, Plants vs Zombies 2, Clash Royale, Bloons Tower Defense, Clash of Clans)
 - Music apps she can play in: Spotify, Anghami, Deezer, YouTube Music, Apple Music, SoundCloud, YouTube
 <!-- /AUTO:facts -->
@@ -356,9 +356,11 @@ Other source files (generated):
 | `MainVoice.kt` | The VOICE tab |
 | `Manga.kt` | - |
 | `MangaActivity.kt` | - |
+| `MangaBook.kt` | - |
 | `MangaCache.kt` | Translated pages are kept, so opening a chapter again is instant and costs her brain nothing. |
 | `MangaEngine.kt` | - |
 | `MangaModels.kt` | Runs the offline comic models. Every failure gives null, and the translator falls back to the built-in reader. |
+| `MangaNews.kt` | Looks for new chapters of the series you follow while the app is closed, and says so. Off until you switch... |
 | `MangaOverlay.kt` | - |
 | `MangaPack.kt` | The offline comic models: fetched once from Hugging Face, kept on the phone, used with no internet afterwards. |
 | `MangaSource.kt` | - |
@@ -464,7 +466,7 @@ Other source files (generated):
 
 ## Credits and licences / الشكر والتراخيص
 
-Based on **Capri** by Lachy — <https://github.com/lachydotmcg/capri-desktop>; art and animation by Capri's artist. The ONE VOICE idea comes from [CapriCore](https://github.com/CapriChooms/CapriCore). Capri is licensed **PolyForm Noncommercial 1.0.0** (`LICENSE.md`): do not sell it or use it in a paid product.
+Based on **Capri** by Lachy — <https://github.com/lachydotmcg/capri-desktop>; art and animation by Capri's artist. The ONE VOICE idea comes from [CapriCore](https://github.com/CapriChooms/CapriCore). Capri is licensed **PolyForm Noncommercial 1.0.0** (`LICENSE.md`): do not sell it or use it in a paid product. The Android app's own code also has a share-alike condition (`LICENSE-ADDITIONS.md`): if you give out a changed version, publish its complete source under the same terms.
 
 **Stockfish 16 and 11** (GPL-3, `app/src/main/cpp/stockfish16/COPYING.txt` and `stockfish/COPYING.txt`; engines) are bundled; the network is downloaded from official-stockfish/networks. GPL-3 and PolyForm Noncommercial do not combine for a public release: for personal use it does not matter; before publishing the APK, either settle the licence or build with `-PwithStockfish=false`.
 

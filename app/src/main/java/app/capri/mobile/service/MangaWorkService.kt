@@ -98,7 +98,7 @@ class MangaWorkService : Service() {
                 if (files.isEmpty()) { failed++; continue }
                 if (!job.translate) { last = job; continue }
                 // names and context carry over within a series only
-                if (engine == null || last?.series != job.series) engine = MangaEngine(app, prefs) { mine == round }
+                if (engine == null || last?.series != job.series) engine = MangaEngine(app, prefs, ShelfStore.book(app, s)) { mine == round }
                 last = job
                 val done = ShelfStore.done(app, job.series, job.chapter)
                 val setup = MangaCache.settings(app, prefs)
@@ -112,7 +112,7 @@ class MangaWorkService : Service() {
                         val bmp = MangaCache.decode(f) ?: throw Exception("not a picture")
                         val out = engine.translate(bmp)
                         if (mine != round) return
-                        if (out.problem.isEmpty()) MangaCache.store(done, key, out.picture, out.lines) else bad++
+                        if (out.problem.isEmpty()) MangaCache.store(done, key, out.picture, out.lines, out.regions) else bad++
                         out.picture.recycle(); bmp.recycle()
                     } catch (e: Throwable) { Swallow.note(e); bad++ }
                 }

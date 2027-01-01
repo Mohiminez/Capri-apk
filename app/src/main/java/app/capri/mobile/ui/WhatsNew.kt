@@ -6,11 +6,14 @@ package app.capri.mobile
  * Pure, so it is unit tested.
  */
 object WhatsNew {
-    const val VERSION = 101
+    const val VERSION = 103
 
     class Item(val en: String, val ar: String)
 
     val items = listOf(
+        Item("MANGA: new chapter notifications, auto-scroll and night comfort in the reader.", "المانجا: إشعار بالفصول الجديدة، وتمرير تلقائي وراحة للعين بالقارئ."),
+        Item("MANGA TRANSLATION: each series keeps its own names and style, and knows its story.", "ترجمة المانجا: لكل مانجا أسماءها وأسلوبها، والمترجم يعرف قصتها."),
+        Item("READER: correct a line in place, have the page read to you, or ask what happened so far.", "القارئ: صحّح السطر بمكانه، أو خليني أقرا الصفحة، أو اسأل شصار لحد هسه."),
         Item("Fixed: manga from extension sources did not open (Invalid URL host).", "انصلح: مانجا الإضافات ما كانت تفتح (Invalid URL host)."),
         Item("Manga: jump to a chapter number, and download the next chapters in one tap.", "المانجا: روح لرقم فصل مباشرة، ونزّل الفصول الجاية بضغطة."),
         Item("UPDATES: Capri now tells you when a new version is out and gives you the link. MANGA: source filters and a fresher look.", "التحديثات: كابري صارت تعلمك لما ينزل تحديث وتعطيك الرابط. المانجا: فلاتر المصادر وشكل أحلى."),

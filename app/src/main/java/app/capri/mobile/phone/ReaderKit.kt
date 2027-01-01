@@ -8,6 +8,17 @@ object ReaderKit {
 
     enum class Act { PREVIOUS, NEXT, MENU }
 
+    /** Self-scrolling: whole pixels to move after [ms], the fraction carried to the next step. [level] is 1..10. */
+    class Glide {
+        private var owed = 0f
+        fun step(level: Int, density: Float, ms: Long): Int {
+            // a long pause (a busy phone) must not turn into a jump
+            owed += level.coerceIn(1, 10) * 18f * density * ms.coerceIn(0, 60) / 1000f
+            val whole = owed.toInt(); owed -= whole
+            return whole
+        }
+    }
+
     /** Which page to download next while reading: the one on screen, a few ahead, then the one behind. -1 when those are all here. */
     fun nextToFetch(at: Int, count: Int, skip: (Int) -> Boolean): Int {
         for (i in (at..at + 4) + listOf(at - 1)) if (i in 0 until count && !skip(i)) return i

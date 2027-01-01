@@ -16,12 +16,14 @@ import java.io.ByteArrayOutputStream
  * the picture when it can see), wipe the old lettering and write the new one in the bubble. Without a brain the phone translates alone.
  * Everything blocks: call from a worker thread. Keep one engine per chapter so names and context carry over.
  */
-class MangaEngine(private val ctx: Context, private val prefs: Prefs, private val alive: () -> Boolean = { true }) {
+class MangaEngine(private val ctx: Context, private val prefs: Prefs, private val book: MangaBook = PrefBook(prefs), private val alive: () -> Boolean = { true }) {
     /** [boxes] = the parts of the picture that changed (l,t,r,b); [problem] = why the brain was not used, when it should have been. */
-    class Page(val picture: Bitmap, val lines: List<Pair<String, String>>, val how: String, val boxes: List<IntArray>, val problem: String)
+    class Page(val picture: Bitmap, val lines: List<Pair<String, String>>, val how: String, val boxes: List<IntArray>, val problem: String, val regions: List<Manga.Region>)
+
+    /** Writes a page again from its own original and corrected words; no reading and no brain. */
+    fun reletter(page: Bitmap, regions: List<Manga.Region>): Bitmap = letter(page, regions.filter { it.out.isNotBlank() }).first
 
     private val brain by lazy { Brain(ctx.applicationContext, prefs) }
-    private var earlier = ""
     private var reader = 0
     private var pictureRefused = 0
     private var say: (String) -> Unit = {}
@@ -84,9 +86,9 @@ class MangaEngine(private val ctx: Context, private val prefs: Prefs, private va
         val lines = Manga.dedupe(all)
         if (lines.isEmpty() && problem.isNotEmpty()) throw Exception(problem)
         if (targetName == "Arabic") for (r in lines) r.out = ArabicFix.polish(r.out)
-        earlier = (earlier + "\n" + lines.joinToString("\n") { it.out }).takeLast(900)
+        book.earlier = (book.earlier + "\n" + lines.joinToString("\n") { it.out }).takeLast(900)
         val (picture, boxes) = letter(page, lines)
-        return Page(picture, lines.map { it.text to it.out }, how, boxes, problem)
+        return Page(picture, lines.map { it.text to it.out }, how, boxes, problem, lines)
     }
 
     // Small letters are what the reader gets wrong most, so a narrow page is enlarged before reading.
@@ -133,9 +135,10 @@ class MangaEngine(private val ctx: Context, private val prefs: Prefs, private va
 
     // With the picture first; a brain that cannot see gets the text alone. Throws when no brain answers.
     private fun askBrain(tile: Bitmap, regions: List<Manga.Region>): List<Manga.Region>? {
-        val sys = Manga.system(targetName, prefs.getI("translateDialect", 0))
-        val cast = prefs.getS("mangaCast", "").lines().filter { it.isNotBlank() }.joinToString("; ")
-        val memory = Manga.memoryLine(prefs.getS("translateGlossary", ""), prefs.getS("mangaNames", "")) +
+        val sys = Manga.system(targetName, prefs.getI("translateDialect", 0), book.about, book.note)
+        val earlier = book.earlier
+        val cast = book.cast.lines().filter { it.isNotBlank() }.joinToString("; ")
+        val memory = Manga.memoryLine(prefs.getS("translateGlossary", ""), book.names) +
             if (cast.isEmpty()) "" else ". Character genders: $cast"
         var answer: Manga.Answer? = null
         if (!brain.isLocal() && pictureRefused < 2) {
@@ -165,19 +168,25 @@ class MangaEngine(private val ctx: Context, private val prefs: Prefs, private va
             missed = missed.filter { it.out.isBlank() && it.kind != "skip" }
             out.addAll(offline(missed, prefs.getS("translateFrom", "")))
         }
+        // the careful way costs one more request per page: the draft is read over by an editor
+        if (prefs.getB("mangaCareful", false) && out.isNotEmpty() && alive()) {
+            say(L.t("checking the wording", "أراجع الصياغة"))
+            try { Manga.review(out, Manga.parseAnswer(call(sys, Manga.reviewAsk(out, memory, earlier), null))) }
+            catch (e: Exception) { Swallow.note(e) }
+        }
         return out
     }
 
     private fun remember(answer: Manga.Answer) {
-        if (answer.names.isNotEmpty()) prefs.putS("mangaNames", Manga.remember(prefs.getS("mangaNames", ""), answer.names))
-        if (answer.genders.isNotEmpty()) prefs.putS("mangaCast", Manga.remember(prefs.getS("mangaCast", ""), answer.genders, 40))
+        if (answer.names.isNotEmpty()) book.names = Manga.remember(book.names, answer.names)
+        if (answer.genders.isNotEmpty()) book.cast = Manga.remember(book.cast, answer.genders, 40)
     }
 
     private fun offline(regions: List<Manga.Region>, from: String): List<Manga.Region> {
         val tgt = Lens.tag(targetName) ?: return emptyList()
         val fallback = Lens.tag(from) ?: "en"
-        val names = Glossary.parse(prefs.getS("mangaNames", "")).map { it.term }
-        val glossary = Glossary.parse(prefs.getS("translateGlossary", "") + "\n" + prefs.getS("mangaNames", ""))
+        val names = Glossary.parse(book.names).map { it.term }
+        val glossary = Glossary.parse(prefs.getS("translateGlossary", "") + "\n" + book.names)
         return regions.filter { r ->
             val src = OfflineTranslate.sourceOf(r.text, fallback)
             if (src == tgt || Lens.alreadyTarget(r.text, tgt)) return@filter false
@@ -191,8 +200,8 @@ class MangaEngine(private val ctx: Context, private val prefs: Prefs, private va
     // The model on the phone: small batches and numbered lines, which small models follow far better than JSON.
     private fun onPhone(path: String, regions: List<Manga.Region>, from: String): List<Manga.Region> {
         val system = MangaText.localSystem(targetName, prefs.getI("translateDialect", 0))
-        val memory = Manga.memoryLine(prefs.getS("translateGlossary", ""), prefs.getS("mangaNames", ""))
-        var last = earlier
+        val memory = Manga.memoryLine(prefs.getS("translateGlossary", ""), book.names)
+        var last = book.earlier
         val fallback = Lens.tag(from) ?: "en"
         for ((n, batch) in regions.chunked(6).withIndex()) {
             if (!alive()) break

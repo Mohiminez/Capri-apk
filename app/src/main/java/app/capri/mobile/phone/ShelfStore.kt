@@ -27,6 +27,9 @@ object ShelfStore {
     fun chapterDir(ctx: Context, series: String, chapter: String) = File(dir(ctx, series), chapter)
     fun done(ctx: Context, series: String, chapter: String) = File(chapterDir(ctx, series, chapter), "done").also { it.mkdirs() }
 
+    /** The translator's memory for this series. */
+    fun book(ctx: Context, s: Shelf.Series) = FileBook(dir(ctx, s.id), Manga.about(s.title, s.genre, s.about))
+
     fun idFor(text: String): String = MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).take(10).joinToString("") { "%02x".format(it.toInt() and 255) }
 
     fun load(ctx: Context, id: String): Shelf.Series? = synchronized(lock) {
@@ -132,7 +135,8 @@ object ShelfStore {
 
     /** The library list, repositories and installed sources. Page pictures are not included. */
     fun backup(ctx: Context, prefs: Prefs): String = "{\"capriManga\":1,\"repos\":" + Shelf.quote(prefs.getS("mangaRepos", "")) + ",\"sources\":" + Shelf.quote(prefs.getS("mangaSources", "")) + ",\"extRepos\":" + Shelf.quote(prefs.getS("mangaExtRepos", "")) +
-        ",\"series\":[" + all(ctx).joinToString(",") { Shelf.quote(Shelf.toJson(it)) } + "]}"
+        ",\"books\":[" + all(ctx).joinToString(",") { s -> val b = book(ctx, s); "[" + listOf(s.id, b.names, b.cast, b.note).joinToString(",") { Shelf.quote(it) } + "]" } +
+        "],\"series\":[" + all(ctx).joinToString(",") { Shelf.quote(Shelf.toJson(it)) } + "]}"
 
     /** Returns how many series came back, or -1 when the file is not a backup. Existing series keep their chapters and gain the reading state. */
     fun restore(ctx: Context, prefs: Prefs, text: String): Int {
@@ -156,6 +160,16 @@ object ShelfStore {
                 if (x.category.isEmpty()) x.category = s.category
             }
             n++
+        }
+        // the translator's names and notes, only where this phone has none of its own yet
+        for (entry in (m["books"] as? List<*>).orEmpty().filterIsInstance<List<*>>()) {
+            val p = entry.map { it as? String ?: "" }
+            if (p.size < 4) continue
+            val s = all(ctx).firstOrNull { it.id == p[0] } ?: continue       // only ids this library really has name a folder
+            val b = book(ctx, s)
+            if (b.names.isEmpty()) b.names = p[1]
+            if (b.cast.isEmpty()) b.cast = p[2]
+            if (b.note.isEmpty()) b.note = p[3]
         }
         return n
     }

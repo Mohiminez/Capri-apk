@@ -1,5 +1,6 @@
 package app.capri.mobile
 
+import android.os.Build
 import android.animation.ObjectAnimator
 import android.app.Activity
 import android.app.AlertDialog
@@ -420,6 +421,29 @@ class ShelfActivity : Activity() {
             L.t("Next 10", "العشرة الجاية") to { get(10) }, L.t("All unread", "كل غير المقروء") to { get(Int.MAX_VALUE) }))
     }
 
+    /** What the translator remembers about this series, yours to correct. */
+    private fun translationNotes(s: Shelf.Series) {
+        val book = ShelfStore.book(this, s)
+        val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(18), dp(6), dp(18), 0)
+        fun field(label: String, value: String, hint: String, lines: Int): EditText {
+            column.addView(words(label, 12.5f, Night.cyan).apply { setPadding(0, dp(10), 0, 0) })
+            return EditText(this).apply { setText(value); this.hint = hint; textSize = 14f; setTextColor(Night.white); setHintTextColor(Night.faint); minLines = lines; gravity = Gravity.TOP; column.addView(this) }
+        }
+        val names = field(L.t("Names, one per line", "الأسماء، كل اسم بسطر"), book.names, "Jin-Woo = جين وو", 3)
+        val cast = field(L.t("Who is male or female", "جنس الشخصيات"), book.cast, "جين وو = male", 2)
+        val note = field(L.t("Anything the translator should know", "أي شي تريد المترجم يعرفه"), book.note, L.t("e.g. the hero talks rudely", "مثلاً: البطل حچيه خشن"), 2)
+        val careful = android.widget.CheckBox(this).apply {
+            text = L.t("Careful translation (checks each page twice, all series; uses more of your brain's quota)", "ترجمة متأنية (يراجع كل صفحة مرتين، لكل المانجات، وتستهلك حصة أكثر)")
+            setTextColor(Night.white); textSize = 13f; isChecked = prefs.getB("mangaCareful", false)
+        }
+        column.addView(careful)
+        darkDialog(AlertDialog.Builder(this).setTitle(s.title).setView(android.widget.ScrollView(this).apply { addView(column) })
+            .setPositiveButton(L.t("Save", "احفظ")) { _, _ ->
+                book.names = names.text.toString(); book.cast = cast.text.toString(); book.note = note.text.toString(); prefs.putB("mangaCareful", careful.isChecked)
+                toast(L.t("Used for the pages translated from now on.", "تنطبق على الصفحات الي تنترجم من هسه."))
+            }.setNegativeButton(L.t("Cancel", "إلغاء"), null).create())
+    }
+
     private fun rename(s: Shelf.Series) = ask(L.t("Name", "الاسم"), s.title, s.title) { t ->
         if (t.isNotEmpty()) { ShelfStore.edit(this, s.id) { it.title = t }; show() }
     }
@@ -441,6 +465,7 @@ class ShelfActivity : Activity() {
         if (s.source != "files") entries.add(L.t("Look for it in other sources", "دوّر عليها بمصادر ثانية") to {
             open = null; tab = BROWSE; browsingSources = false; from = ""; searchEverywhere(s.title)
         })
+        entries.add(L.t("Translation: names and style", "الترجمة: الأسماء والأسلوب") to { translationNotes(s) })
         entries.add(L.t("Change the name", "غيّر الاسم") to { rename(s) })
         entries.add(L.t("Category", "التصنيف") to { setCategory(s) })
         entries.add(L.t("Mark all as unread", "علّم الكل غير مقروء") to { ShelfStore.edit(this, s.id) { x -> x.chapters.forEach { it.read = false; it.at = 0 } }; show() })
@@ -1368,6 +1393,14 @@ class ShelfActivity : Activity() {
         item(L.t("Translate automatically while reading", "ترجم تلقائي وأنا أقرا"), if (auto) L.t("On", "شغّال") else L.t("Off. Use the Translate button in the reader.", "مطفي. استعمل زر ترجم بالقارئ.")) { prefs.putB("readerAuto", !auto); show() }
         item(L.t("Translation engines and single pages", "محركات الترجمة والصفحات المفردة"), L.t("Offline setup, self test, translate loose pages", "تجهيز الأوفلاين والفحص وترجمة صفحات بدون حفظ")) {
             startActivity(Intent(this, MangaActivity::class.java))
+        }
+
+        val news = MangaNews.on(prefs)
+        item(L.t("Tell me about new chapters", "علمني بالفصول الجديدة"), if (news) L.t("On. Checked a few times a day, even with the app closed.", "شغّال. يشيّك كم مرة باليوم حتى لو التطبيق مسدود.") else L.t("Off", "مطفي")) {
+            prefs.putB("mangaNews", !news); MangaNews.schedule(applicationContext)
+            if (!news && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 12)
+            show()
         }
 
         label(L.t("Connection", "الاتصال"))

@@ -25,19 +25,36 @@ object MangaCache {
         val text = File(dir, "$key.txt")
         if (!text.isFile || !picture(dir, key).isFile) return null
         picture(dir, key).setLastModified(System.currentTimeMillis()); text.setLastModified(System.currentTimeMillis())
-        return text.readText().lines().filter { '\t' in it }.map { unesc(it.substringBefore('\t')) to unesc(it.substringAfter('\t')) }
+        return text.readText().lines().filter { '\t' in it }.map { val p = it.split('\t'); unesc(p[0]) to unesc(p[1]) }
+    }
+
+    /** The lines with their places on the page, for correcting them; null for a page kept before places were saved. */
+    fun regions(dir: File, key: String): List<Manga.Region>? {
+        val text = File(dir, "$key.txt").takeIf { it.isFile }?.readText() ?: return null
+        return text.lines().filter { '\t' in it }.map { line ->
+            val p = line.split('\t')
+            val at = p.getOrNull(2)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 4 } ?: return null
+            Manga.Region(at[0], at[1], at[2], at[3], unesc(p[0]), unesc(p[1]), p.getOrNull(3) ?: "speech").also { r ->
+                r.room = p.getOrNull(4)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 4 }?.toIntArray()
+            }
+        }
     }
 
     /** Call after [picture] was written; the lines file marks the page as complete. */
-    fun finish(dir: File, key: String, lines: List<Pair<String, String>>) {
-        File(dir, "$key.txt").writeText(lines.joinToString("\n") { esc(it.first) + "\t" + esc(it.second) })
+    fun finish(dir: File, key: String, lines: List<Pair<String, String>>, regions: List<Manga.Region> = emptyList()) {
+        val placed = regions.size == lines.size
+        File(dir, "$key.txt").writeText(lines.indices.joinToString("\n") { i ->
+            esc(lines[i].first) + "\t" + esc(lines[i].second) + if (!placed) "" else regions[i].let { r ->
+                "\t${r.l},${r.t},${r.r},${r.b}\t${r.kind.filter { it.isLetter() }}\t${r.room?.joinToString(",").orEmpty()}" }
+        })
     }
 
     private const val MAX_PIXELS = 24_000_000L      // a manhwa strip of 800 by 30,000 keeps its full size, so its words stay readable
 
     /** Everything that changes how a page comes out. The reader and the background translator must agree on it. */
     fun settings(ctx: android.content.Context, prefs: Prefs) = listOf("translateTo", "translateFrom", "translateGlossary").joinToString("|") { prefs.getS(it, "") } +
-        "|" + prefs.getI("translateDialect", 0) + "|" + prefs.getI("mangaEngine", 0) + "|" + prefs.getS("mangaFixes", "") +
+        // corrections are not part of this: one fixed bubble must not throw away every page already translated
+        "|" + prefs.getI("translateDialect", 0) + "|" + prefs.getI("mangaEngine", 0) + "|" +
         "|" + MangaPack.has(ctx, MangaPack.detector) + MangaPack.has(ctx, MangaPack.japanese)
 
     /** A page picture at a size the phone can hold; width is what keeps letters readable, so a long strip stays long. */
@@ -52,9 +69,9 @@ object MangaCache {
         })
     }
 
-    fun store(dir: File, key: String, page: android.graphics.Bitmap, lines: List<Pair<String, String>>) {
+    fun store(dir: File, key: String, page: android.graphics.Bitmap, lines: List<Pair<String, String>>, regions: List<Manga.Region> = emptyList()) {
         picture(dir, key).outputStream().use { page.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
-        finish(dir, key, lines)
+        finish(dir, key, lines, regions)
     }
 
     /** Drops the longest unread pages when the folder grows too big. */

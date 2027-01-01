@@ -105,6 +105,8 @@ class ReaderActivity : Activity() {
             }
         })
         holder.addView(zoom, -1, -1); holder.addView(strip, -1, -1)
+        // night comfort: laid over the page only, touches pass through
+        dimmer = View(this); warmer = View(this); root.addView(warmer, -1, -1); root.addView(dimmer, -1, -1); comfort()
 
         top = LinearLayout(this); top.setBackgroundColor(0xDD101018.toInt()); top.gravity = Gravity.CENTER_VERTICAL; top.fitsSystemWindows = true
         top.addView(button("\u2190") { finish() })
@@ -136,13 +138,20 @@ class ReaderActivity : Activity() {
         help = LinearLayout(this); help.orientation = LinearLayout.VERTICAL; help.gravity = Gravity.CENTER_HORIZONTAL
         help.setPadding(dp(24), dp(20), dp(24), dp(20)); help.setBackgroundColor(0xF0101018.toInt()); help.visibility = View.GONE; help.isClickable = true
         root.addView(help, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        glideBar = LinearLayout(this); glideBar.setBackgroundColor(0xCC101018.toInt()); glideBar.gravity = Gravity.CENTER_VERTICAL; glideBar.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        glideBar.addView(button("\u2212") { speed(-1) })
+        glideButton = button("") { gliding(!glide) }; glideBar.addView(glideButton)
+        glideBar.addView(button("+") { speed(1) })
+        glideBar.addView(button("\u2715") { gliding(false); glideBar.visibility = View.GONE })
+        glideBar.visibility = View.GONE
+        root.addView(glideBar, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(140)) })
         setContentView(root)
         bars(false)
         open(intent.getStringExtra("shelf").orEmpty(), intent.getStringExtra("chapter").orEmpty())
     }
 
-    override fun onPause() { super.onPause(); keep() }
-    override fun onDestroy() { session++; working++; super.onDestroy() }
+    override fun onPause() { super.onPause(); hush(); gliding(false); keep() }
+    override fun onDestroy() { session++; working++; try { tts?.shutdown() } catch (e: Exception) { Swallow.note(e) }; super.onDestroy() }
 
     override fun onKeyDown(code: Int, e: KeyEvent?): Boolean {
         if (code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_UP) {
@@ -166,6 +175,7 @@ class ReaderActivity : Activity() {
         val c = s.chapters.firstOrNull { it.id == wanted } ?: Shelf.resume(s) ?: run { finish(); return }
         val mine = ++session
         working++
+        hush()
         series = id; chapter = c.id; files = emptyList(); source = null; nextButton.visibility = View.INVISIBLE; strip.reset(); broken.clear(); translating = asked ?: (c.translated || prefs.getB("readerAuto", false)); failed.clear(); ready.clear(); cache.evictAll(); arts.evictAll(); help.visibility = View.GONE
         mode = ReaderKit.mode(s.mode, prefs.getS("readerMode", ReaderKit.WEBTOON))
         title.text = s.title + "\n" + L.t("Chapter ", "الفصل ") + Shelf.label(c.number) + (if (c.name.isEmpty()) "" else " \u00B7 " + c.name)
@@ -245,7 +255,7 @@ class ReaderActivity : Activity() {
         zoom.visibility = if (mode == ReaderKit.WEBTOON) View.GONE else View.VISIBLE
         strip.visibility = if (mode == ReaderKit.WEBTOON) View.VISIBLE else View.GONE
         seek.scaleX = if (mode == ReaderKit.RTL) -1f else 1f
-        if (mode == ReaderKit.WEBTOON) { webtoon.notifyDataSetChanged(); strip.setSelection(at) } else draw(false, 0)
+        if (mode == ReaderKit.WEBTOON) { webtoon.notifyDataSetChanged(); strip.setSelection(at) } else { gliding(false); glideBar.visibility = View.GONE; draw(false, 0) }
         nextButton.visibility = if (files.isEmpty()) View.INVISIBLE else View.VISIBLE
         progress(); load(); translate()
     }
@@ -322,8 +332,10 @@ class ReaderActivity : Activity() {
         val list = files
         val done = ShelfStore.done(this, series, chapter)
         val setup = MangaCache.settings(this, prefs)
+        val id = series
         bg("reader-translate", applicationContext) {
-            val engine = MangaEngine(applicationContext, prefs) { mine == working }
+            val book = ShelfStore.load(applicationContext, id)?.let { ShelfStore.book(applicationContext, it) }
+            val engine = MangaEngine(applicationContext, prefs, book ?: PrefBook(prefs)) { mine == working }
             while (mine == working) {
                 val i = wanted()
                 if (i < 0) break
@@ -335,11 +347,9 @@ class ReaderActivity : Activity() {
                         val bmp = MangaCache.decode(f) ?: throw Exception("not a picture")
                         val out = engine.translate(bmp) { s -> runOnUiThread { if (mine == working) status.text = L.t("Page ${i + 1}: ", "صفحة ${i + 1}: ") + s } }
                         if (mine != working) break
-                        if (out.problem.isEmpty()) MangaCache.store(done, key, out.picture, out.lines)
-                        else {                       // shown, but not kept: it is tried again next time
-                            MangaCache.picture(done, "$key-rough").outputStream().use { out.picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                            failed[i] = out.problem
-                        }
+                        // a rough page is kept under another name: shown now, tried again next time
+                        MangaCache.store(done, if (out.problem.isEmpty()) key else "$key-rough", out.picture, out.lines, out.regions)
+                        if (out.problem.isNotEmpty()) failed[i] = out.problem
                         ready[i] = MangaCache.picture(done, if (out.problem.isEmpty()) key else "$key-rough")
                         bmp.recycle(); out.picture.recycle()
                     } else ready[i] = MangaCache.picture(done, key)
@@ -454,9 +464,16 @@ class ReaderActivity : Activity() {
 
     private fun pageMenu(i: Int) {
         val f = shownFile(i)?.takeIf { it.isFile } ?: return
-        val items = arrayOf(L.t("Translate this page again", "ترجم هالصفحة من جديد"), L.t("Save this page", "احفظ هالصفحة"), L.t("Use as the cover", "خليها الغلاف"), L.t("Bookmark this chapter", "علّم هالفصل"))
+        val items = arrayOf(L.t("Translate this page again", "ترجم هالصفحة من جديد"), L.t("Save this page", "احفظ هالصفحة"), L.t("Use as the cover", "خليها الغلاف"), L.t("Bookmark this chapter", "علّم هالفصل"),
+            L.t("The page's words (see and correct)", "كلام الصفحة (شوف وصحّح)"), if (speaking()) L.t("Stop reading", "وقف القراءة") else L.t("Read it to me", "اقريها الي"),
+            L.t("What happened so far?", "شصار لحد هسه؟"), L.t("Scroll by itself", "تمرير تلقائي"), L.t("Night comfort (dim and warm)", "راحة العين (تعتيم ودفء)"))
         darkDialog(AlertDialog.Builder(this).setItems(items) { _, k ->
             when (k) {
+                4 -> words(i)
+                5 -> if (speaking()) hush() else readAloud(i)
+                6 -> recap(i)
+                7 -> if (mode != ReaderKit.WEBTOON) toast(L.t("For the up-and-down reading mode.", "يشتغل بطريقة القراءة نزول وصعود.")) else { bars(false); glideBar.visibility = View.VISIBLE; gliding(true) }
+                8 -> comfortDialog()
                 0 -> {
                     val source = files.getOrNull(i) ?: return@setItems
                     val done = ShelfStore.done(this, series, chapter)
@@ -469,6 +486,162 @@ class ReaderActivity : Activity() {
                 else -> { ShelfStore.edit(this, series) { s -> s.chapters.firstOrNull { it.id == chapter }?.let { it.mark = !it.mark } }; toast(L.t("Done.", "تم.")) }
             }
         }.create())
+    }
+
+    // ---- scrolling by itself ----
+
+    private lateinit var glideBar: LinearLayout
+    private lateinit var glideButton: TextView
+    private var glide = false
+    private var glidedAt = 0L
+    private val glider = ReaderKit.Glide()
+    private val level get() = prefs.getI("readerGlide", 4).coerceIn(1, 10)
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!glide || isDestroyed) return
+            val now = android.os.SystemClock.uptimeMillis()
+            val by = glider.step(level, resources.displayMetrics.density, now - glidedAt)
+            glidedAt = now
+            if (by > 0) strip.scrollListBy(by)
+            strip.postDelayed(this, 16)
+        }
+    }
+
+    private fun gliding(on: Boolean) {
+        if (!::glideBar.isInitialized) return
+        glide = on
+        glideButton.text = (if (on) "\u23F8 " else "\u25B6 ") + level
+        strip.removeCallbacks(tick)
+        if (on) { glidedAt = android.os.SystemClock.uptimeMillis(); strip.postDelayed(tick, 16) }
+    }
+
+    private fun speed(by: Int) { prefs.putI("readerGlide", (level + by).coerceIn(1, 10)); gliding(glide) }
+
+    // ---- night comfort ----
+
+    private lateinit var dimmer: View
+    private lateinit var warmer: View
+    private fun comfort() {
+        dimmer.setBackgroundColor(Color.argb(prefs.getI("readerDim", 0).coerceIn(0, 75) * 255 / 100, 0, 0, 0))
+        warmer.setBackgroundColor(Color.argb(prefs.getI("readerWarm", 0).coerceIn(0, 100) * 80 / 100, 255, 130, 0))
+    }
+
+    private fun comfortDialog() {
+        val column = LinearLayout(this); column.orientation = LinearLayout.VERTICAL; column.setPadding(dp(18), dp(8), dp(18), dp(8))
+        fun slider(label: String, key: String, top: Int) {
+            column.addView(TextView(this).apply { text = label; setTextColor(Night.white); textSize = 13f; setPadding(0, dp(10), 0, 0) })
+            column.addView(SeekBar(this).apply {
+                max = top; progress = prefs.getI(key, 0)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, value: Int, byUser: Boolean) { if (byUser) { prefs.putI(key, value); comfort() } }
+                    override fun onStartTrackingTouch(s: SeekBar?) {}
+                    override fun onStopTrackingTouch(s: SeekBar?) {}
+                })
+            })
+        }
+        slider(L.t("Dim the page", "تعتيم الصفحة"), "readerDim", 75)
+        slider(L.t("Warm colour (less blue)", "لون دافي (أزرق أقل)"), "readerWarm", 100)
+        darkDialog(AlertDialog.Builder(this).setView(column).setPositiveButton(L.t("OK", "تمام"), null).create())
+    }
+
+    // ---- the words of a page ----
+
+    /** The kept translation of a page: its folder and name, or null when the page is not translated. */
+    private fun kept(i: Int): Pair<File, String>? = ready[i]?.let { f -> f.parentFile?.let { it to f.nameWithoutExtension } }
+
+    private fun words(i: Int) {
+        val (dir, key) = kept(i) ?: run { toast(L.t("Translate the page first.", "ترجم الصفحة أول.")); return }
+        val lines = MangaCache.lines(dir, key).orEmpty()
+        if (lines.isEmpty()) { toast(L.t("No words on this page.", "ما بهالصفحة كلام.")); return }
+        darkDialog(AlertDialog.Builder(this).setTitle(L.t("Tap one to correct it", "اضغط على وحدة حتى تصححها"))
+            .setItems(lines.map { it.second + "\n" + it.first }.toTypedArray()) { _, k -> correct(i, k, lines[k].first, lines[k].second) }.create())
+    }
+
+    private fun correct(i: Int, k: Int, original: String, translated: String) {
+        val box = android.widget.EditText(this)
+        box.setText(translated); box.setTextColor(Night.white)
+        darkDialog(AlertDialog.Builder(this).setTitle(original).setView(box)
+            .setPositiveButton(L.t("Save", "احفظ")) { _, _ -> rewrite(i, k, original, box.text.toString().trim()) }
+            .setNeutralButton(L.t("Copy", "انسخ")) { _, _ -> (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("translation", "$original\n$translated")) }
+            .setNegativeButton(L.t("Cancel", "إلغاء"), null).create())
+    }
+
+    private fun rewrite(i: Int, k: Int, original: String, text: String) {
+        prefs.putS("mangaFixes", MangaText.addFix(prefs.getS("mangaFixes", ""), original, text))      // the same words come out your way from now on
+        val (dir, key) = kept(i) ?: return
+        val source = files.getOrNull(i) ?: return
+        val regions = MangaCache.regions(dir, key)
+        if (regions == null || k !in regions.indices) {       // an older page with no places saved: translate it again
+            File(dir, "$key.txt").delete(); ready.remove(i); failed.remove(i); cache.evictAll(); arts.evictAll(); translating = true; working++; refresh(); return
+        }
+        regions[k].out = text
+        val now = session
+        bg("reader-rewrite", applicationContext) {
+            val ok = try {
+                val bmp = MangaCache.decode(source) ?: throw Exception("not a picture")
+                val out = MangaEngine(applicationContext, prefs).reletter(bmp, regions)
+                MangaCache.store(dir, key, out, regions.map { it.text to it.out }, regions)
+                out.recycle(); bmp.recycle(); true
+            } catch (e: Throwable) { Swallow.note(e); false }
+            runOnUiThread {
+                if (now != session || isDestroyed) return@runOnUiThread
+                if (ok) { cache.evictAll(); arts.evictAll(); refresh() } else toast(L.t("Couldn't rewrite the page.", "ما قدرت أعيد كتابة الصفحة."))
+            }
+        }
+    }
+
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private fun speaking() = tts?.isSpeaking == true
+    private fun hush() { try { tts?.stop() } catch (e: Exception) { Swallow.note(e) } }
+
+    private fun readAloud(i: Int) {
+        val lines = kept(i)?.let { (dir, key) -> MangaCache.lines(dir, key) }?.map { it.second }?.filter { it.isNotBlank() }.orEmpty()
+        if (lines.isEmpty()) { toast(L.t("Translate the page first.", "ترجم الصفحة أول.")); return }
+        fun go() {
+            val engine = tts ?: return
+            Lens.tag(prefs.getS("translateTo", "").ifBlank { Translate.defaultTarget(L.ar) })?.let { engine.language = java.util.Locale.forLanguageTag(it) }
+            engine.setSpeechRate(prefs.getI("ttsSpeed", 100) / 100f)
+            for ((n, line) in lines.withIndex()) engine.speak(line, if (n == 0) android.speech.tts.TextToSpeech.QUEUE_FLUSH else android.speech.tts.TextToSpeech.QUEUE_ADD, null, "p$n")
+        }
+        if (tts != null) { go(); return }
+        tts = android.speech.tts.TextToSpeech(this) { st ->
+            if (st == android.speech.tts.TextToSpeech.SUCCESS) go() else toast(L.t("This phone has no voice for reading.", "هالجوال ما بيه صوت للقراءة."))
+        }
+    }
+
+    /** A reminder of the story from the pages already translated, up to the one you are on, so nothing ahead is given away. */
+    private fun recap(i: Int) {
+        if (prefs.getB("noAI", false)) { toast(L.t("AI is turned off in the settings.", "الذكاء مطفي بالإعدادات.")); return }
+        val id = series; val here = chapter; val upTo = files.take(i + 1); val now = session
+        val setup = MangaCache.settings(this, prefs)
+        status.text = L.t("Gathering the story...", "ألملم القصة...")
+        bg("reader-recap", applicationContext) {
+            val app = applicationContext
+            var answer = ""
+            var why = ""
+            try {
+                val s = ShelfStore.load(app, id) ?: throw Exception("gone")
+                fun said(c: String, pages: List<File>): List<String> {
+                    val done = ShelfStore.done(app, id, c)
+                    return pages.filter { it.isFile }.flatMap { f -> MangaCache.lines(done, MangaCache.key(f, setup))?.map { it.second }.orEmpty() }
+                }
+                var lines = said(here, upTo)
+                var before = Shelf.step(s, here, -1)
+                var chapters = 0
+                while (before != null && chapters < 3 && lines.sumOf { it.length } < 6000) {
+                    lines = said(before.id, ShelfStore.pages(app, id, before.id)) + lines
+                    before = Shelf.step(s, before.id, -1); chapters++
+                }
+                if (lines.isEmpty()) why = L.t("Translate some pages first; I tell the story from them.", "ترجم كم صفحة أول، أني أحچي القصة منها.")
+                else answer = Brain(app, prefs).completeBlocking(Manga.recapSystem(prefs.getS("translateTo", "").ifBlank { Translate.defaultTarget(L.ar) }, prefs.getI("translateDialect", 0)),
+                    Manga.recapAsk(Manga.about(s.title, s.genre, s.about), lines), null).trim()
+            } catch (e: Exception) { Swallow.note(e); why = ApiErrors.clean(e, L.ar) }
+            runOnUiThread {
+                if (now != session || isDestroyed) return@runOnUiThread
+                status.text = ""
+                darkDialog(AlertDialog.Builder(this).setTitle(L.t("So far", "لحد هسه")).setMessage(answer.ifEmpty { why }).setPositiveButton(L.t("OK", "تمام"), null).create())
+            }
+        }
     }
 
     private fun save(f: File) {

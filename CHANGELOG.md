@@ -6,6 +6,11 @@ Newest first. Older notes were moved here from the README. / الأحدث أول
 
 Not yet run on a phone.
 
+- Manga: optional notification of new chapters for followed series (More). Reader: scroll by itself with adjustable speed, dim and warm night comfort.
+- The library backup now includes each series' names, genders and translator note.
+- Manga translation: every series has its own names, genders and notes (series menu, "Translation: names and style"); the translator is told what the story is; better Arabic instructions; optional careful second pass.
+- Reader: see a page's words and correct one without translating again, read the page aloud, and "What happened so far?" from the pages you have translated.
+- Correcting a line no longer discards the other translated pages.
 - Fixed: series from extension sources did not open ("Invalid URL host"). The title and the address of each search result were swapped.
 - Series page: "Go to chapter" for long series, and "Download the next ones" (1, 5, 10 or all unread) in its menu.
 - **Capri tells you about updates:** when a newer build is out, a window on opening the app (and a notification while it is closed) gives the download link. It works for new builds under the same version number too. Older installs cannot know yet: install this one by hand once. Switch it off under More.
